@@ -1,0 +1,131 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { X, Eye, EyeOff } from 'lucide-react'
+import { api } from './api'
+
+export default function Auth({ fa, mode, close, success }) {
+  const dialog = useRef()
+  const [signup, setSignup] = useState(mode === 'signup')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const el = dialog.current
+    el.showModal()
+    return () => el.close()
+  }, [])
+  async function submit(e) {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const data = Object.fromEntries(new FormData(e.currentTarget))
+      const { user } = await api(signup ? '/signup' : '/signin', data)
+      success(user)
+    } catch (e) {
+      const messages = {
+        'Incorrect email or password.': 'ایمیل یا رمز عبور اشتباه است.',
+        'An account already exists for this email. Please sign in.':
+          'این ایمیل قبلاً ثبت شده است. لطفاً وارد شوید.',
+        'Enter a valid email address.': 'ایمیل معتبر وارد کنید.',
+        'Use a password with 8 to 128 characters.': 'رمز عبور باید ۸ تا ۱۲۸ کاراکتر باشد.',
+      }
+      setError(fa ? messages[e.message] || 'خطایی رخ داد. لطفاً دوباره تلاش کنید.' : e.message)
+      setBusy(false)
+    }
+  }
+  const login = fa ? 'ورود' : 'Sign in'
+  const register = fa ? 'ثبت نام' : 'Sign up'
+  return (
+    <dialog
+      className="auth"
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault()
+        if (!busy) close()
+      }}
+      aria-labelledby="modal-title"
+      onClick={(e) => {
+        if (e.target === dialog.current && !busy) close()
+      }}
+    >
+      <div>
+        <button className="close" disabled={busy} onClick={close} aria-label={fa ? 'بستن' : 'Close'}>
+          <X size={21} />
+        </button>
+        <img src="/nava.svg" width="48" alt="Nava" />
+        <h2 id="modal-title">
+          {signup
+            ? fa
+              ? 'ساخت حساب کاربری'
+              : 'Create your account'
+            : fa
+              ? 'خوش آمدید'
+              : 'Welcome back'}
+        </h2>
+        <form onSubmit={submit}>
+          {signup && (
+            <label className="field">
+              {fa ? 'نام و نام خانوادگی' : 'Full name'}
+              <input name="name" autoComplete="name" maxLength={100} required dir="auto" />
+            </label>
+          )}
+          <label className="field">
+            {fa ? 'ایمیل' : 'Email address'}
+            <input name="email" autoComplete="email" type="email" maxLength={254} required dir="ltr" />
+          </label>
+          <label className="field">
+            {fa ? 'رمز عبور' : 'Password'}
+            <div className="password">
+              <input
+                name="password"
+                dir="ltr"
+                minLength={8}
+                maxLength={128}
+                required
+                type={show ? 'text' : 'password'}
+                placeholder={signup ? (fa ? 'حداقل ۸ کاراکتر' : 'At least 8 characters') : ''}
+                autoComplete={signup ? 'new-password' : 'current-password'}
+              />
+              <button
+                type="button"
+                onClick={() => setShow(!show)}
+                aria-label={show ? (fa ? 'مخفی کردن' : 'Hide password') : fa ? 'نمایش' : 'Show password'}
+              >
+                {show ? <EyeOff size={19} /> : <Eye size={19} />}
+              </button>
+            </div>
+          </label>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="btn" disabled={busy}>
+            {busy ? '…' : signup ? register : login}
+          </button>
+        </form>
+        <p>
+          {signup
+            ? fa
+              ? 'حساب دارید؟'
+              : 'Already have an account?'
+            : fa
+              ? 'حساب ندارید؟'
+              : 'New to Nava?'}{' '}
+          <button
+            className="link"
+            disabled={busy}
+            onClick={() => {
+              setShow(false)
+              setSignup(!signup)
+              setError('')
+            }}
+          >
+            {signup ? login : register}
+          </button>
+        </p>
+      </div>
+    </dialog>
+  )
+}

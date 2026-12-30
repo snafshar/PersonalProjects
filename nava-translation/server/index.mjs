@@ -1,0 +1,92 @@
+import { createServer } from 'node:http'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { extname, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createApi, HttpError } from './api.mjs'
+import { openDatabase } from './db.mjs'
+
+const mime = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.avif': 'image/avif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+}
+
+async function serveApp(req, res, dist, path) {
+  if (!['GET', 'HEAD'].includes(req.method)) throw new HttpError(405, 'Method not allowed.')
+  const file = resolve(dist, extname(path) ? '.' + path : 'index.html')
+  if (!file.startsWith(dist + sep)) throw new HttpError(404, 'Not found.')
+  const info = await stat(file).catch(() => null)
+  if (!info?.isFile()) throw new HttpError(404, 'Not found.')
+  res.setHeader('Content-Type', mime[extname(file)] || 'application/octet-stream')
+  res.setHeader('Cache-Control', 'no-cache')
+  res.setHeader('Content-Length', info.size)
+  if (req.method === 'HEAD') return res.end()
+  createReadStream(file)
+    .on('error', () => res.destroy())
+    .pipe(res)
+}
+
+export function createApp({
+  directory,
+  dist = fileURLToPath(new URL('../dist', import.meta.url)),
+} = {}) {
+  const db = openDatabase(directory)
+  const api = createApi(db)
+  const server = createServer({ requestTimeout: 90_000, headersTimeout: 15_000 }, async (req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Referrer-Policy', 'same-origin')
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",
+    )
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    try {
+      let path
+      try {
+        path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+      } catch {
+        throw new HttpError(400, 'Invalid URL.')
+      }
+      if (!path.startsWith('/api/')) return await serveApp(req, res, resolve(dist), path)
+      const result = await api(req, res, path)
+      if (!res.writableEnded) res.end(JSON.stringify(result))
+    } catch (error) {
+      if (res.headersSent) return res.destroy()
+      if (!(error instanceof HttpError)) {
+        console.error('Server error:', error.code || error.name)
+        error = new HttpError(500, 'An unexpected error occurred. Please try again.')
+      }
+      res.statusCode = error.status
+      res.end(JSON.stringify({ error: error.message }))
+    }
+  })
+  server.on('close', () => db.close())
+  return server
+}
+
+if (import.meta.main) {
+  const server = createApp()
+  const host = process.env.HOST || '0.0.0.0'
+  server.listen(Number(process.env.PORT || 3000), host, () => {
+    console.log(`Listening on http://${host}:${server.address().port}`)
+  })
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => server.close())
+  }
+}
