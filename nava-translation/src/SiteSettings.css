@@ -407,3 +407,61 @@
 .site-copy-item textarea {
   min-width: 0;
 }
+.site-stack p {
+  overflow-wrap: anywhere;
+}
+.site-seo small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 450;
+}
+.site-seo a {
+  margin-inline-end: 18px;
+}
+.search-preview {
+  background: var(--wash);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-width: 0;
+  font-size: 14px;
+}
+.search-preview > div {
+  max-width: 620px;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+  padding: 16px 18px;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.search-preview > div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #444d5e;
+  font-size: 13px;
+}
+.search-preview span,
+.search-preview p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.search-preview span {
+  color: #1a0dab;
+  font-size: 20px;
+  line-height: 1.4;
+  margin: 8px 0 3px;
+}
+.search-preview p {
+  color: #454b52;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.search-preview small {
+  font-size: 13px;
+  color: var(--muted);
+}

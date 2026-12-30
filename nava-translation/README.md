@@ -18,9 +18,9 @@ npm run build
 npm start
 ```
 
-Open [localhost:3000](http://localhost:3000). Create an account with the Sign up button. There are no default users. After changing React code, rebuild the frontend. Rates and site content can be published from the control panel without a rebuild.
+Open [localhost:3000](http://localhost:3000). Create an account with the Sign up button. There are no default users. After changing React code, run `npm run build` and restart the server. It serves the matching server-rendered HTML, browser bundle and API from one origin. Rates, articles and site content can be published from the control panel without a rebuild.
 
-The server serves the Vite build and the API from the same origin. It defaults to `HOST=0.0.0.0`, `PORT=3000` and `DATA_DIR=./data`. Use `HOST=127.0.0.1` for local-only access. The SQLite database includes accounts, session hashes, tickets and both source and delivered documents. Keep the data directory private and outside the served `dist` directory.
+The server defaults to `HOST=0.0.0.0`, `PORT=3000` and `DATA_DIR=./data`. Use `HOST=127.0.0.1` for local-only access. The SQLite database includes accounts, session hashes, tickets, contact messages, blog drafts and both source and delivered documents. Keep the data directory private and outside the served `dist` directory.
 
 ### Docker
 
@@ -47,7 +47,26 @@ The named volume persists the database. For console commands in a running contai
 - **Payments** lets staff paste a dedicated HTTPS link from their payment provider. Select the order, verify the amount and payee, and save the link. A customer who has already submitted the order can refresh **Payment details** or reopen it through **My orders**. Customers can request a link through a ticket while they wait. Opening a link does not mark the order paid. Mark payments or refunds only after verifying them externally. Remove or disable stale links with the provider.
 - **Customers** manages profile data, roles, suspensions and session revocation. Administrator access includes all customer documents, links and tickets.
 - **Tickets** supports replies and closing or reopening threads. **Activity** shows the last 500 audit entries. The searchable lists offer CSV export. Keep exported data private.
-- **Site settings** manages branding, accent color, announcements, homepage copy, pricing, registration and ordering, social links, About us and website rules. Edit both languages as needed and select **Review changes → Publish**. Desktop and mobile previews illustrate the homepage. Use full profile URLs such as `https://wa.me/15550123456`, `https://t.me/username` and `https://www.instagram.com/username/`. Until configured, WhatsApp and Telegram share the homepage URL and Instagram opens its home page.
+- **Blog** starts with four English and Persian articles. Select an article or create one. Save a draft in either language, then complete both versions to publish. The last published version stays visible while you edit. Add section headings with `## ` and separate paragraphs with blank lines. Long articles have a linked contents list. Preview the page and the search snippet before publishing. The slug becomes permanent on first publication. Unpublish an article to remove it from public pages, the sitemap and both feeds. Only private articles can be deleted.
+- **Contact inbox** receives messages from the public [Contact us page](http://localhost:3000/contact). Guests complete a one-use CAPTCHA. Mark messages new, read or resolved. **Reply by email** opens the staff member's mail app. Send the reply there. A visitor's email address is self-reported, so use an authenticated ticket to discuss order details.
+- **Site settings** manages branding, accent color, announcements, homepage copy, pricing, registration, ordering, contact details, search settings, About us and website rules. Edit both languages as needed and select **Review changes → Publish**. Desktop and mobile previews illustrate the homepage.
+
+### Connect direct chats
+
+Under **Site settings → Social links**, enter the business WhatsApp number with its international country code or paste a direct `https://wa.me/…` link. For Telegram, enter the business username, `@username` or `https://t.me/username`. Choose an account that can receive messages. Check both destinations on the homepage and the contact page.
+
+The server normalizes both chat links, removes query strings and rejects sharing endpoints. Blank chat fields hide their buttons. Add a public contact email to offer a mail link on Contact us. The contact form works independently. Set the Instagram profile URL to replace the generic Instagram link.
+
+### Search visibility and launch
+
+English pages start at `/` and their right-to-left Persian equivalents at `/fa`. Each has its own server-rendered title, description, canonical URL, language alternatives, structured data and social link preview. Public routes include `/english-to-persian`, `/persian-to-english`, `/blog`, `/blog/<slug>`, `/contact`, `/about` and `/rules`. Readers can browse published articles with JavaScript disabled. Signing in, ordering and sending a message require JavaScript.
+
+1. Deploy the application at the root of a public HTTPS domain with a persistent data volume. Serve the Node app for page requests. The Vite output alone is a template. Preserve the public Host header through the reverse proxy and redirect alternative hosts and plain HTTP to the preferred HTTPS domain.
+2. In **Site settings → SEO**, save the public HTTPS address. Customize the English and Persian homepage titles and descriptions or keep the defaults. The article editor uses each translation's own title and description. Search engines may rewrite these snippets.
+3. Check `/robots.txt` and `/sitemap.xml` on the public domain. The production hostname must match the saved domain. An empty domain, local requests, preview hosts and mismatched hosts keep indexing disabled. API responses and missing pages are also excluded. Crawling controls are separate from sign-in and data access controls.
+4. To use Google Search Console's HTML tag method for a URL-prefix property, paste the public verification tag's content value into the SEO field and publish. Verify ownership in Search Console, submit `/sitemap.xml` and inspect representative English and Persian URLs. Recheck coverage and Core Web Vitals after launch. A sitemap helps discovery but cannot guarantee inclusion or ranking.
+
+The sitemap contains both language versions of each public page and published article. The latest 30 articles appear in `/feed.xml` and `/fa/feed.xml`. Publication updates HTML, search metadata, feeds and the sitemap together. The server compresses public text responses, supports conditional requests, and caches versioned assets. Use `node tests/cards.mjs` after a build to recapture the bundled social preview artwork in Chromium if its design changes, then rebuild and restart.
 
 ### Authentication and consent
 
@@ -95,11 +114,10 @@ Customers can reopen a closed ticket by replying. Use `node server/operator.mjs 
 
 ```sh
 npm test
-npm run build
 CHROMIUM=/usr/bin/chromium npm run test:browser
 ```
 
-The tests use isolated temporary databases. The browser suite uses Playwright Core with an installed Chromium executable. It covers Persian uploads, price changes, CAPTCHA, consent, account access, payment link assignment, customer checkout, delivery, profile updates, tickets, publication of bilingual homepage changes and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server.
+The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The browser suite uses Playwright Core with an installed Chromium executable. It covers Persian uploads, price changes, CAPTCHA, consent, account access, payment link assignment, customer checkout, delivery, profile updates, tickets, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server.
 
 ## Before accepting customer documents
 

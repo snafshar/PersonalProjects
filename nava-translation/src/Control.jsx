@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import {
   LayoutDashboard,
+  BookOpen,
+  Mail,
   Files,
   Users,
   Ticket,
@@ -19,6 +21,8 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { api } from './api'
+import BlogEditor from './BlogEditor'
+import { Inbox } from './Contact'
 import SiteSettings from './SiteSettings'
 import './Control.css'
 
@@ -28,6 +32,8 @@ const tabs = [
   ['payments', Wallet, 'Payments', 'پرداخت‌ها'],
   ['customers', Users, 'Customers', 'کاربران'],
   ['tickets', Ticket, 'Tickets', 'تیکت‌ها'],
+  ['inbox', Mail, 'Contact inbox', 'پیام‌های تماس'],
+  ['blog', BookOpen, 'Blog', 'وبلاگ'],
   ['settings', Settings2, 'Site settings', 'تنظیمات سایت'],
   ['activity', History, 'Activity', 'رویدادها'],
 ]
@@ -492,6 +498,7 @@ function Editor({ item, section, person, fa, user, save, busy }) {
 export default function Control({ fa, user, setUser, settings, setSettings }) {
   const t = tFor(fa)
   const [section, setSection] = useState('overview')
+  const [unread, setUnread] = useState(0)
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -506,6 +513,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
     try {
       const [result, site] = await Promise.all([api('/admin/overview'), api('/settings')])
       setData(result)
+      setUnread(result.unread)
       setSettings(site.settings)
     } catch (e) {
       setError(e.message)
@@ -603,6 +611,11 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
               >
                 <Icon size={18} />
                 {t(en, ir)}
+                {key === 'inbox' && unread > 0 && (
+                  <span className="inbox-count" aria-hidden="true">
+                    {unread.toLocaleString(fa ? 'fa' : 'en')}
+                  </span>
+                )}
               </button>
             ))}
             <a href="#account/orders">
@@ -623,7 +636,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                 title
               )}
             </h1>
-            {section !== 'settings' && !item && (
+            {!['settings', 'blog', 'inbox'].includes(section) && !item && (
               <button
                 className="ctl-refresh"
                 aria-label={t('Refresh', 'به‌روزرسانی')}
@@ -646,6 +659,10 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
           )}
           {!data ? (
             busy && <p>{t('Loading…', 'در حال بارگیری…')}</p>
+          ) : section === 'blog' ? (
+            <BlogEditor fa={fa} settings={settings} />
+          ) : section === 'inbox' ? (
+            <Inbox fa={fa} onUnread={setUnread} />
           ) : section === 'settings' ? (
             <SiteSettings {...{ settings, fa }} save={publish} history={data.rulesHistory} />
           ) : section === 'overview' ? (

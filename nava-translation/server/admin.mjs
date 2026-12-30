@@ -1,3 +1,5 @@
+import { newInquiryCount } from './contact.mjs'
+import { chatUrl } from '../shared/chats.js'
 import { currentUser } from './auth.mjs'
 import { audit, maxFileSize, orderFields, ticketThread, userFields, write } from './db.mjs'
 import { field, HttpError, readJson } from './api.mjs'
@@ -41,23 +43,26 @@ function https(value) {
 
 function social(key, value) {
   if (value === '') return ''
-  const url = https(value)
-  const host = url.hostname.replace(/^www\./, '')
-  const valid = {
-    telegram: ['t.me', 'telegram.me'].includes(host) && /^\/[A-Za-z0-9_]{3,32}\/?$/.test(url.pathname),
-    instagram: host === 'instagram.com' && /^\/[A-Za-z0-9._]{1,30}\/?$/.test(url.pathname),
-    whatsapp:
-      (host === 'wa.me' && /^\/[1-9]\d{6,14}\/?$/.test(url.pathname)) ||
-      (host === 'api.whatsapp.com' &&
-        /^\/send\/?$/.test(url.pathname) &&
-        /^[1-9]\d{6,14}$/.test(url.searchParams.get('phone'))),
+  if (key !== 'instagram') {
+    const link = chatUrl(key, value)
+    if (!link)
+      throw new HttpError(400, 'Enter a WhatsApp number or Telegram username for a direct chat.')
+    return link
   }
-  if (!valid[key] || url.port) throw new HttpError(400, 'Check the ' + key + ' profile link.')
-  return url.href
+  const url = https(value)
+  if (
+    !['instagram.com', 'www.instagram.com'].includes(url.hostname) ||
+    url.port ||
+    !/^\/[A-Za-z0-9._]{1,30}\/?$/.test(url.pathname)
+  )
+    throw new HttpError(400, 'Check the Instagram profile link.')
+  return url.origin + url.pathname
 }
 
 export function getSettings(db) {
-  return JSON.parse(db.prepare('SELECT data FROM settings WHERE id = 1').get().data)
+  const settings = JSON.parse(db.prepare('SELECT data FROM settings WHERE id=1').get().data)
+  for (const key of ['telegram', 'whatsapp']) settings[key] = chatUrl(key, settings[key])
+  return settings
 }
 
 function saveSettings(db, actor, input) {
@@ -65,6 +70,40 @@ function saveSettings(db, actor, input) {
   const settings = { ...saved }
   if (input.revision !== undefined && input.revision !== saved.revision) {
     throw new HttpError(409, 'Settings have changed. Refresh before editing.')
+  }
+  if (input.contactEmail !== undefined) {
+    const value = field(input.contactEmail, 'a contact email', 254, false)
+    if (value && !/^[a-zA-Z0-9_.+%-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value))
+      throw new HttpError(400, 'Check your public contact email.')
+    settings.contactEmail = value
+  }
+  if (input.siteUrl !== undefined) {
+    const url = input.siteUrl ? https(input.siteUrl) : null
+    if (
+      url &&
+      (url.pathname !== '/' ||
+        url.port ||
+        url.search ||
+        url.hash ||
+        (url.hostname.endsWith('.chatgpt.site') && url.hostname.includes('--preview')))
+    )
+      throw new HttpError(400, 'Use the root HTTPS address of the public website.')
+    settings.siteUrl = url?.origin || ''
+  }
+  for (const lang of ['En', 'Fa']) {
+    for (const [key, n] of [
+      ['siteTitle', 100],
+      ['siteDescription', 250],
+    ]) {
+      const k = key + lang
+      if (input[k] !== undefined) settings[k] = field(input[k], k, n, false)
+    }
+  }
+  if (input.searchVerification !== undefined) {
+    const token = field(input.searchVerification, 'a verification token', 160, false)
+    if (token && !/^[A-Za-z0-9_-]+$/.test(token))
+      throw new HttpError(400, 'Use the Search Console verification token only.')
+    settings.searchVerification = token
   }
   if (input.brand !== undefined) settings.brand = field(input.brand, 'the brand name', 60)
   if (input.accent !== undefined) {
@@ -268,6 +307,7 @@ function overview(db) {
     byId.get(ticketId).messages.push(msg)
   }
   return {
+    unread: newInquiryCount(db),
     users: db.prepare(`SELECT ${accountColumns} FROM users ORDER BY id DESC`).all(),
     orders: db.prepare(`SELECT ${orderFields} FROM orders ORDER BY id DESC`).all(),
     tickets,

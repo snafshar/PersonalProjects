@@ -6,7 +6,8 @@
     "node": ">=24.2"
   },
   "scripts": {
-    "build": "vite build",
+    "build": "node server/build.mjs",
+    "pretest": "npm run build",
     "start": "node server/index.mjs",
     "test": "node --test server/*.test.mjs",
     "test:browser": "node tests/browser.mjs"

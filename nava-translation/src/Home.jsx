@@ -1,6 +1,6 @@
 import React from 'react'
 import { FileUp, ListChecks, Download, Plus, LockKeyhole } from 'lucide-react'
-import { Socials } from './Policies'
+import { Latest, ServiceLinks } from './PublicPages'
 import { Estimator, Pricing } from './Estimate'
 
 function HowItWorks({ fa, settings }) {
@@ -50,13 +50,16 @@ function FAQ({ fa, support, settings }) {
   )
 }
 
-export default function Home({ fa, choose, support, policy, settings, ...estimator }) {
+export default function Home({ fa, choose, support, posts, settings, ...estimator }) {
   return (
     <>
       <main>
         <section className="hero">
           <div className="scenery" aria-hidden="true" />
           <h1>
+            <span className="visually-hidden">
+              {fa ? 'ترجمه دوطرفه ' : 'Document translation between '}
+            </span>
             {fa ? 'انگلیسی' : 'English'}
             <svg
               className="arrows"
@@ -66,10 +69,11 @@ export default function Home({ fa, choose, support, policy, settings, ...estimat
               strokeWidth="3.3"
               strokeLinecap="round"
               strokeLinejoin="round"
-              aria-label={fa ? 'به و از' : 'to and from'}
+              aria-hidden="true"
             >
               <path d="M6 17h57L50 4M64 33H7l13 13" />
             </svg>
+            <span className="visually-hidden">{fa ? ' و ' : ' and '}</span>
             <em>{fa ? 'فارسی' : 'Persian'}</em>
           </h1>
           <p className="tagline">{fa ? settings.taglineFa : settings.taglineEn}</p>
@@ -88,22 +92,10 @@ export default function Home({ fa, choose, support, policy, settings, ...estimat
             </section>
           </div>
         )}
+        <ServiceLinks fa={fa} />
+        <Latest posts={posts} fa={fa} />
         <FAQ settings={settings} fa={fa} support={support} />
       </main>
-      <footer>
-        <a className="brand" dir="ltr" href="#top">
-          <img src="/nava.svg" alt="" width="34" />
-          {settings.brand}
-        </a>
-        <div className="footer-links">
-          <button onClick={() => policy('about')}>{fa ? 'درباره ما' : 'About us'}</button>
-          <button onClick={() => policy('rules')}>{fa ? 'قوانین وب‌سایت' : 'Website rules'}</button>
-        </div>
-        <Socials fa={fa} settings={settings} />
-        <span>
-          © {new Date().getFullYear()} {settings.brand}
-        </span>
-      </footer>
     </>
   )
 }

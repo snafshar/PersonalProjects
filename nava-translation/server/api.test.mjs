@@ -74,9 +74,11 @@ async function setup(t) {
   return { request, api, register, start, stop, directory, operator }
 }
 
-test('SPA fallback and same-origin assets isolate private data', async (t) => {
+test('Missing pages and same-origin assets isolate private data', async (t) => {
   const { request } = await setup(t)
-  assert.equal(await (await request('/account/profile')).text(), '<main>Hello</main>')
+  const missing = await request('/account/profile')
+  assert.equal(missing.status, 404)
+  assert.match(missing.headers.get('x-robots-tag'), /noindex/)
   assert.equal(
     (await request('/assets.js')).headers.get('content-type'),
     'text/javascript; charset=utf-8',

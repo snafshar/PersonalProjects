@@ -9,7 +9,7 @@ import { createCaptcha } from '../server/captcha.mjs'
 
 const directory = mkdtempSync(join(tmpdir(), 'nava-browser-'))
 // Only this temporary server uses a known answer. The normal challenge and
-// one-use verification paths still execute for both registration and sign-in.
+// one-use verification paths still execute for registration, sign-in and contact.
 const captchaAnswer = '12345'
 const server = createApp({ directory, captcha: createCaptcha({ generate: () => captchaAnswer }) })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -27,42 +27,32 @@ try {
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const link = (name) => page.getByRole('link', { name, exact: true })
   const check = (s) => page.getByText(s, { exact: true }).first().waitFor()
-  const capture = async (name) => {
-    await page.evaluate(() => document.fonts.ready)
+  const capture = async (name, target = page) => {
+    await target.evaluate(() => document.fonts.ready)
     assert.equal(
-      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      await target.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,
       'Horizontal overflow in ' + name,
     )
-    if (process.env.CAPTURES) await page.screenshot({ path: join(process.env.CAPTURES, name + '.png') })
+    if (process.env.CAPTURES)
+      await target.screenshot({ path: join(process.env.CAPTURES, name + '.png') })
   }
-  await page.goto('http://127.0.0.1:' + server.address().port, { waitUntil: 'networkidle' })
+  const origin = 'http://127.0.0.1:' + server.address().port
+  await page.goto(origin, { waitUntil: 'networkidle' })
   await capture('home')
   const footer = page.locator('footer')
-  for (const [platform, expected] of [
-    ['WhatsApp', 'wa.me'],
-    ['Telegram', 't.me'],
-    ['Instagram', 'www.instagram.com'],
-  ]) {
-    const url = new URL(
-      await page
-        .locator('.nava-socials')
-        .getByRole('link', { name: new RegExp(platform, 'i') })
-        .getAttribute('href'),
-    )
-    assert.equal(url.protocol, 'https:')
-    assert.equal(url.hostname, expected)
-  }
-  await footer.getByText(/about us/i).click()
-  const policy = page.locator('dialog.nava-policy[open]')
-  await policy.getByRole('heading', { name: 'About us' }).waitFor()
+  // A fresh site has no direct chat destinations. It must not expose share links.
+  assert.equal(await footer.getByRole('link', { name: /WhatsApp|Telegram/i }).count(), 0)
+  assert.equal(await link('Instagram').getAttribute('href'), 'https://www.instagram.com/')
+  await footer.getByRole('link', { name: 'About us' }).click()
+  await page.waitForURL(origin + '/about')
+  await page.getByRole('heading', { name: 'About us', level: 1 }).waitFor()
   await capture('about')
-  await policy.getByRole('button', { name: 'Close' }).click()
-  await footer.getByText(/rules/i).click()
-  await policy.getByRole('heading', { name: 'Rules of the website' }).waitFor()
-  await page.keyboard.press('Escape')
-  await policy.waitFor({ state: 'detached' })
-  await page.evaluate(() => window.scrollTo(0, 0))
+  await footer.getByRole('link', { name: 'Website rules' }).click()
+  await page.waitForURL(origin + '/rules')
+  await page.getByRole('heading', { name: 'Website rules and disclaimer', level: 1 }).waitFor()
+  await link('Home').click()
+  await page.waitForURL(origin + '/')
   await click('Swap languages')
   assert.equal(await page.getByLabel('Source language').inputValue(), 'fa')
   await page.locator('input[type=file]').setInputFiles({
@@ -81,6 +71,8 @@ try {
   assert.equal(await consent.isChecked(), false)
   assert.equal(await consent.evaluate((e) => e.validity.valueMissing), true)
   await page.locator('.nava-consent button').click()
+  const policy = page.locator('dialog.nava-policy[open]')
+  await policy.getByRole('heading', { name: 'Rules of the website' }).waitFor()
   await policy.getByRole('combobox').selectOption('8')
   await capture('rules')
   await page.keyboard.press('Escape')
@@ -170,30 +162,166 @@ try {
   }
   await page.locator('.locale').click()
   await page.waitForSelector('html[dir=ltr]')
-  for (const section of ['Customers', 'Payments', 'Tickets', 'Site settings', 'Activity', 'Orders']) {
+  for (const section of [
+    'Customers',
+    'Payments',
+    'Tickets',
+    'Blog',
+    'Site settings',
+    'Activity',
+    'Orders',
+  ]) {
     await sidebar.getByRole('button', { name: section, exact: true }).click()
     await capture('admin-' + section.toLowerCase().replace(' ', '-'))
   }
+  await sidebar.getByRole('button', { name: 'Blog', exact: true }).click()
+  await page.locator('.post-list button').first().click()
+  await page.locator('.post-form .search-preview span').waitFor()
+  await page.locator('.post-languages button[lang="fa"]').click()
+  assert.match(await page.locator('.post-form .search-preview span').innerText(), /[آ-ی]/)
+  await capture('admin-blog-edit')
+  await click('All articles')
   await sidebar.getByRole('button', { name: 'Site settings', exact: true }).click()
   await click('Homepage content')
   await page.fill('#title-stepsEn0', 'Submit a document')
   await page.fill('#title-faqEn0', 'Which file types are accepted?')
   await click('Social links')
+  await page.getByLabel('Public contact email', { exact: true }).fill('contact@example.org')
+  await page.getByLabel('WhatsApp', { exact: true }).fill('+1 (202) 555-0142')
+  await page.getByLabel('Telegram', { exact: true }).fill('@example_support')
   await page.getByLabel('Instagram', { exact: true }).fill('https://www.instagram.com/example/')
+  await click('SEO')
+  const homeTitle = 'English and Persian document translation | Nava'
+  await page.getByLabel('Homepage title').fill(homeTitle)
+  await page.locator('.search-preview span').filter({ hasText: homeTitle }).waitFor()
+  await capture('admin-seo')
+  await page.locator('.site-language button[lang="fa"]').click()
+  assert.match(await page.locator('.search-preview span').innerText(), /ترجمه/)
   await click('Review changes')
   await click('Publish')
   await check('Published')
-  const visitor = await browser.newPage()
-  await visitor.goto('http://127.0.0.1:' + server.address().port, { waitUntil: 'networkidle' })
+  const visitor = await browser.newPage({ viewport: { width: 1366, height: 900 } })
+  visitor.on('pageerror', (e) => errors.push(e.message))
+  visitor.setDefaultTimeout(5000)
+  await visitor.goto(origin, { waitUntil: 'networkidle' })
+  assert.equal(await visitor.title(), homeTitle)
   await visitor.getByText('Submit a document', { exact: true }).waitFor()
   await visitor.getByText('Which file types are accepted?', { exact: true }).waitFor()
+  const checkSocials = async () => {
+    const destinations = await visitor
+      .locator('.nava-socials a')
+      .evaluateAll((links) => links.map((a) => a.href))
+    assert.deepEqual(destinations.sort(), [
+      'https://t.me/example_support',
+      'https://wa.me/12025550142',
+      'https://www.instagram.com/example/',
+    ])
+  }
+  await checkSocials()
+  const nav = visitor.locator('header nav')
+  await nav.getByRole('link', { name: 'Blog' }).click()
+  await visitor.waitForURL(origin + '/blog')
+  await capture('blog', visitor)
+  const featured = visitor.locator('.post-card.feature')
+  const slugPath = await featured.getAttribute('href')
+  assert.match(slugPath, /^\/blog\/[a-z0-9-]+$/)
+  const openArticle = async (path, lang) => {
+    const title = await featured.locator('h2').innerText()
+    await featured.click()
+    await visitor.waitForURL(origin + path)
+    await visitor.locator('article .read-copy h2').first().waitFor()
+    assert.equal(await visitor.locator('article h1').innerText(), title)
+    assert.equal(await visitor.locator('link[rel=canonical]').getAttribute('href'), origin + path)
+    assert.equal(await visitor.locator('html').getAttribute('lang'), lang)
+    const json = JSON.parse(await visitor.locator('script[type="application/ld+json"]').textContent())
+    assert.equal(json['@graph'].find((item) => item['@type'] === 'BlogPosting').headline, title)
+    await capture('article-' + lang, visitor)
+  }
+  await openArticle(slugPath, 'en')
+  await visitor.locator('.article-outline summary').click()
+  const chapter = visitor.locator('.article-outline a').first()
+  await chapter.click()
+  assert.equal(await visitor.locator('article h2:target').textContent(), await chapter.textContent())
+  await visitor.evaluate(() => history.replaceState(null, '', location.pathname))
+  await visitor.locator('.locale').click()
+  await visitor.waitForURL(origin + '/fa' + slugPath)
+  await visitor.locator('html[dir=rtl]').waitFor()
+  await visitor.setViewportSize({ width: 320, height: 740 })
+  await visitor.getByRole('button', { name: 'منو' }).click()
+  await nav.getByRole('link', { name: 'وبلاگ' }).click()
+  await visitor.waitForURL(origin + '/fa/blog')
+  await capture('blog-mobile-fa', visitor)
+  await openArticle('/fa' + slugPath, 'fa')
+  await visitor.locator('article').getByRole('link', { name: 'تماس با ما' }).click()
+  await visitor.waitForURL(origin + '/fa/contact')
+  await visitor.locator('.captcha-entry img').waitFor()
+  await capture('contact-mobile-fa', visitor)
+  await checkSocials()
   assert.equal(
-    await visitor.locator('.nava-socials a').last().getAttribute('href'),
-    'https://www.instagram.com/example/',
+    await visitor.locator('.contact-email').getAttribute('href'),
+    'mailto:contact@example.org',
   )
+  await visitor.locator('.locale').click()
+  await visitor.waitForURL(origin + '/contact')
+  await visitor.setViewportSize({ width: 1366, height: 900 })
+  const inquiry = visitor.locator('.contact-form')
+  await inquiry.locator('.captcha-entry img').waitFor()
+  await capture('contact', visitor)
+  const subject = 'Short Persian letter'
+  const message = 'آیا می‌توانید این نامه را تا فردا ترجمه کنید؟'
+  await inquiry.getByLabel('Name').fill('Guest User')
+  await inquiry.getByLabel('Email').fill('guest@example.org')
+  await inquiry.getByLabel('Subject').fill(subject)
+  await inquiry.getByLabel('Message', { exact: true }).fill(message)
+  const send = inquiry.getByRole('button', { name: 'Send message' })
+  const answer = inquiry.locator('[name=captchaAnswer]')
+  await answer.fill('99999')
+  await send.click()
+  await inquiry
+    .getByRole('alert')
+    .filter({ hasText: /security code/i })
+    .waitFor()
+  await inquiry.locator('.captcha-entry img').waitFor()
+  await answer.fill(captchaAnswer)
+  await send.click()
+  await visitor.getByRole('heading', { name: 'Message received' }).waitFor()
+  await visitor.locator('header .brand').click()
   await visitor.locator('.locale').click()
   await visitor.getByText('بارگذاری فایل', { exact: true }).waitFor()
   await visitor.close()
+  // The article and direct links must also be readable without client JavaScript.
+  const reader = await browser.newPage({ javaScriptEnabled: false })
+  reader.setDefaultTimeout(5000)
+  await reader.goto(origin + '/fa/blog')
+  await reader.locator('.post-card.feature').click()
+  await reader.waitForURL(origin + '/fa' + slugPath)
+  await reader.locator('article .read-copy p').first().waitFor()
+  await reader.locator('footer').getByRole('link', { name: 'تماس با ما' }).click()
+  await reader.waitForURL(origin + '/fa/contact')
+  assert.equal(await reader.locator('a[href="https://t.me/example_support"]').count(), 1)
+  assert.equal(await reader.locator('a[href="https://wa.me/12025550142"]').count(), 1)
+  assert.equal((await reader.content()).includes(message), false)
+  await reader.close()
+  await sidebar.getByRole('button', { name: 'Contact inbox', exact: true }).click()
+  const row = page.locator('.inbox-row')
+  await row.getByText(subject).click()
+  assert.equal(await sidebar.locator('.inbox-count').textContent(), '1')
+  assert.equal(await row.count(), 1)
+  await check(message)
+  await check('guest@example.org')
+  const reply = new URL(await link('Reply by email').getAttribute('href'))
+  assert.equal(reply.protocol, 'mailto:')
+  assert.equal(reply.pathname, 'guest@example.org')
+  assert.equal(reply.searchParams.get('subject'), 'Re: ' + subject)
+  await page.locator('.inbox-actions select').selectOption('resolved')
+  await row.getByText('Resolved').waitFor()
+  assert.equal(await sidebar.locator('.inbox-count').count(), 0)
+  await capture('contact-inbox')
+  const refreshed = page.waitForResponse(origin + '/api/admin/inbox')
+  await click('Refresh inbox')
+  assert.equal((await (await refreshed).json()).messages[0].status, 'resolved')
+  await row.getByText('Resolved').waitFor()
+  assert.equal(await sidebar.locator('.inbox-count').count(), 0)
   await sidebar.getByRole('button', { name: 'Orders', exact: true }).click()
   await page.locator('button.admin-row').first().click()
   const paymentUrl = 'https://example.com/pay/123'
@@ -234,7 +362,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Passed policies, CAPTCHA, consent, orders, payments, delivery, profile, tickets, admin and responsive RTL checks.',
+    'Passed policies, CAPTCHA, consent, orders, payments, delivery, profile, tickets, admin, direct chats, bilingual blog, contact inbox and responsive RTL checks.',
   )
 } finally {
   await browser?.close()

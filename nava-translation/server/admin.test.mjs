@@ -234,3 +234,57 @@ test('existing accounts, sessions and documents survive the upgrade without retr
   assert.equal(Buffer.from(order.source).toString(), 'Hello')
   assert.equal(db.prepare('SELECT count(*) AS total FROM rulesHistory').get().total, 1)
 })
+
+test('public settings only expose direct chat destinations and validated search settings', async (t) => {
+  const { request, db } = await setup(t)
+  const path = 'admin/settings'
+  for (const body of [
+    { whatsapp: 'https://wa.me/?text=Hello' },
+    { whatsapp: 'https://api.whatsapp.com/send?text=Message' },
+    { whatsapp: 'https://wa.me.evil.org/15551234567' },
+    { whatsapp: 'https://wa.me/invalid' },
+    { telegram: 'https://t.me/share/url?url=https://example.com' },
+    { telegram: 'https://t.me/share?url=https://example.com' },
+    { telegram: 'https://t.me/proxy' },
+    { telegram: 'https://t.me/foo/bar' },
+    { telegram: 'https://example.com@t.me/username' },
+    { siteUrl: 'https://example.org/blog' },
+    { siteUrl: 'http://example.org' },
+    { siteUrl: 'https://localhost:3000' },
+    { siteUrl: 'https://nava--3000--preview.chatgpt.site' },
+    { contactEmail: 'me@example.org?cc=bad@example.com' },
+    { searchVerification: '<meta name="invalid">' },
+  ])
+    await request(path, { body, status: 400 })
+  const { settings } = await request(path, {
+    body: {
+      whatsapp: '+۱ (٢٠٢) 555-0123',
+      telegram: '@translation_test',
+      contactEmail: 'support@example.org',
+      siteUrl: 'https://Example.org/',
+      siteTitleFa: 'ترجمه مدارک',
+      siteDescriptionEn: 'English and Persian',
+      searchVerification: 'abc_0-_',
+    },
+  })
+  assert.equal(settings.whatsapp, 'https://wa.me/12025550123')
+  assert.equal(settings.telegram, 'https://t.me/translation_test')
+  assert.equal(settings.siteUrl, 'https://example.org')
+  assert.equal(settings.siteTitleFa, 'ترجمه مدارک')
+  assert.equal(settings.contactEmail, 'support@example.org')
+  const next = await request(path, {
+    body: {
+      whatsapp: 'https://api.whatsapp.com/send?phone=12025550124&text=share',
+      telegram: 'https://telegram.me/nava_test/?text=share',
+    },
+  })
+  assert.equal(next.settings.telegram, 'https://t.me/nava_test')
+  assert.equal(next.settings.whatsapp, 'https://wa.me/12025550124')
+  db.prepare("UPDATE settings SET data=json_set(data,'$.telegram',?,'$.whatsapp',?)").run(
+    'https://t.me/share/url?url=example.org',
+    'https://wa.me/?text=example.org',
+  )
+  const legacy = await request('settings')
+  assert.equal(legacy.settings.whatsapp, '')
+  assert.equal(legacy.settings.telegram, '')
+})

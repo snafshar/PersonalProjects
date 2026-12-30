@@ -1,3 +1,4 @@
+import SearchPreview from './SearchPreview'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeftRight, Check, Eye, Monitor, Smartphone, Plus, Trash2 } from 'lucide-react'
 import { api } from './api'
@@ -9,6 +10,13 @@ const hex = /^#[0-9a-f]{6}$/i
 const lists = ['stepsEn', 'stepsFa', 'faqEn', 'faqFa']
 const keys = [
   'brand',
+  'contactEmail',
+  'siteUrl',
+  'siteTitleEn',
+  'siteTitleFa',
+  'siteDescriptionEn',
+  'siteDescriptionFa',
+  'searchVerification',
   'accent',
   'taglineEn',
   'taglineFa',
@@ -301,7 +309,12 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
       fa ? 'خدمات و قیمت' : 'Service & pricing',
       ['ordersOpen', 'signupOpen', 'showPrices', 'cents'],
     ],
-    ['social', fa ? 'شبکه‌های اجتماعی' : 'Social links', ['whatsapp', 'telegram', 'instagram']],
+    [
+      'social',
+      fa ? 'راه‌های ارتباطی' : 'Social links',
+      ['whatsapp', 'telegram', 'instagram', 'contactEmail'],
+    ],
+    ['seo', fa ? 'سئو' : 'SEO', ['siteUrl', 'siteTitle', 'siteDescription', 'searchVerification']],
     ['about', fa ? 'درباره ما' : 'About us', ['about']],
     ['rules', fa ? 'قوانین' : 'Website rules', ['rules']],
   ]
@@ -552,15 +565,73 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
             ))}
           </div>
         )}
+        {tab === 'seo' && (
+          <div className="site-stack site-seo">
+            <h2>{fa ? 'نمایش در موتورهای جستجو' : 'Search appearance'}</h2>
+            <label className="field">
+              {fa ? 'نشانی عمومی سایت' : 'Public website URL'}
+              <input dir="ltr" type="url" placeholder="https://example.com" {...control('siteUrl')} />
+              <small>
+                {fa
+                  ? 'دامنه عمومی HTTPS را وارد کنید. تا آن زمان صفحات پیش‌نمایش از نمایه‌سازی خارج می‌مانند.'
+                  : 'Enter the public HTTPS domain after deployment. Only requests on that domain are eligible for indexing. Private previews stay excluded.'}
+              </small>
+            </label>
+            {languages}
+            <label className="field">
+              {fa ? 'عنوان صفحه اصلی' : 'Homepage title'}
+              <input dir={copyDirection} maxLength={100} {...control('siteTitle' + language)} />
+              <small>
+                {draft['siteTitle' + language].length} ·{' '}
+                {fa ? 'خالی برای عنوان خودکار' : 'Leave empty for the default title'}
+              </small>
+            </label>
+            <label className="field">
+              {fa ? 'توضیح صفحه اصلی' : 'Homepage search description'}
+              <textarea
+                dir={copyDirection}
+                maxLength={250}
+                rows={3}
+                {...control('siteDescription' + language)}
+              />
+              <small>
+                {draft['siteDescription' + language].length} ·{' '}
+                {fa ? 'خالی برای توضیحات خودکار' : 'Leave empty for the default description'}
+              </small>
+            </label>
+            <SearchPreview fa={fa} settings={draft} language={language} />
+            <label className="field">
+              {fa ? 'کد تأیید گوگل' : 'Google Search Console verification token'}
+              <input dir="ltr" maxLength={160} {...control('searchVerification')} />
+              <small>
+                {fa
+                  ? 'فقط مقدار محتوای تگ تأیید را وارد کنید.'
+                  : 'Use the public verification tag’s content value. Never enter an API key.'}
+              </small>
+            </label>
+            <p>
+              <a className="link" href="/sitemap.xml" target="_blank" rel="noopener">
+                Sitemap
+              </a>
+              <a href="/robots.txt" className="link" target="_blank" rel="noopener">
+                robots.txt
+              </a>
+              <a href="/feed.xml" className="link" target="_blank" rel="noopener">
+                RSS
+              </a>
+            </p>
+          </div>
+        )}
         {tab === 'social' && (
           <div className="site-stack">
             <h2>{fa ? 'راه‌های ارتباطی صفحه اصلی' : 'Homepage contact links'}</h2>
             <p>
               {fa
-                ? 'با خالی گذاشتن فیلد، لینک پیش‌فرض اشتراک‌گذاری یا صفحه اصلی اینستاگرام نمایش داده می‌شود.'
-                : 'Leave a field empty to use the default sharing link or Instagram homepage.'}
+                ? 'شماره واتس‌اپ همراه با کد کشور و نام کاربری تلگرام را وارد کنید. گفت‌وگوهای بدون مقصد نمایش داده نمی‌شوند.'
+                : 'Use a WhatsApp number with country code and a Telegram username, or paste direct chat URLs. Blank chat destinations are hidden.'}
             </p>
             {[
+              ['contactEmail', fa ? 'ایمیل عمومی' : 'Public contact email', 'hello@example.com'],
               ['whatsapp', fa ? 'واتس‌اپ' : 'WhatsApp', 'https://wa.me/15550123456'],
               ['telegram', fa ? 'تلگرام' : 'Telegram', 'https://t.me/username'],
               ['instagram', fa ? 'اینستاگرام' : 'Instagram', 'https://www.instagram.com/username/'],
@@ -568,8 +639,8 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
               <label className="field" key={key}>
                 {label}
                 <input
-                  type="url"
-                  maxLength={2048}
+                  type={key === 'instagram' ? 'url' : key === 'contactEmail' ? 'email' : 'text'}
+                  maxLength={key === 'contactEmail' ? 254 : 2048}
                   dir="ltr"
                   placeholder={placeholder}
                   {...control(key)}

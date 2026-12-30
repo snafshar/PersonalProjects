@@ -1,3 +1,4 @@
+import { chatUrl } from '../shared/chats'
 import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, ArrowUpRight } from 'lucide-react'
@@ -161,30 +162,20 @@ function SocialIcon({ platform }) {
 }
 
 export function Socials({ fa, settings }) {
-  // Never include an account route, payment reference or query string in a share link.
-  const homepage = encodeURIComponent(location.origin + '/')
   const links = [
-    ['whatsapp', fa ? 'واتس‌اپ' : 'WhatsApp', 'https://wa.me/?text=' + homepage],
-    ['telegram', fa ? 'تلگرام' : 'Telegram', 'https://t.me/share/url?url=' + homepage],
-    ['instagram', fa ? 'اینستاگرام' : 'Instagram', 'https://www.instagram.com/'],
-  ]
+    ['whatsapp', fa ? 'گفت‌وگو در واتس‌اپ' : 'Chat on WhatsApp', chatUrl('whatsapp', settings.whatsapp)],
+    ['telegram', fa ? 'گفت‌وگو در تلگرام' : 'Chat on Telegram', chatUrl('telegram', settings.telegram)],
+    ['instagram', fa ? 'اینستاگرام' : 'Instagram', settings.instagram || 'https://www.instagram.com/'],
+  ].filter(([, , url]) => url)
   return (
     <nav className="nava-socials" aria-label={fa ? 'شبکه‌های اجتماعی' : 'Social links'}>
-      {links.map(([platform, name, fallback]) => {
-        const configured = settings?.[platform]
-        const generic =
-          platform === 'instagram' ? (fa ? 'رفتن به ' : 'Open ') : fa ? 'اشتراک در ' : 'Share via '
-        return (
-          <a key={platform} href={configured || fallback} target="_blank" rel="noopener noreferrer">
-            <SocialIcon platform={platform} />
-            <span>
-              {!configured && generic}
-              {name}
-            </span>
-            <ArrowUpRight size={13} aria-hidden="true" />
-          </a>
-        )
-      })}
+      {links.map(([platform, name, url]) => (
+        <a key={platform} href={url} target="_blank" rel="noopener noreferrer">
+          <SocialIcon platform={platform} />
+          <span>{name}</span>
+          <ArrowUpRight size={13} aria-hidden="true" />
+        </a>
+      ))}
     </nav>
   )
 }

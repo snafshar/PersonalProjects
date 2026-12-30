@@ -1,3 +1,5 @@
+import { blogAdmin, setupBlog } from './blog.mjs'
+import { contactAdmin, setupContact, submitContact } from './contact.mjs'
 import { analyze } from './analyze.mjs'
 import { authenticate, currentUser, register, setSession } from './auth.mjs'
 import { maxFileSize, orderFields, postMessage, ticketThread, userFields } from './db.mjs'
@@ -141,6 +143,8 @@ function createLimiter() {
 }
 
 export function createApi(db, captcha = createCaptcha()) {
+  setupBlog(db)
+  setupContact(db)
   const limit = createLimiter()
   return async function api(req, res, path) {
     const key = req.method + ' ' + path
@@ -161,6 +165,12 @@ export function createApi(db, captcha = createCaptcha()) {
     if (key === 'GET /api/settings') return { settings: getSettings(db) }
     if (key === 'GET /api/captcha') return limit(req, 'writes', () => captcha.issue())
 
+    if (key === 'POST /api/contact')
+      return limit(req, 'writes', async () => {
+        const result = await submitContact(db, req, captcha)
+        res.statusCode = 201
+        return result
+      })
     if (key === 'POST /api/signin' || key === 'POST /api/signup') {
       return limit(req, 'accounts', async () => {
         const input = await readJson(req)
@@ -214,7 +224,11 @@ export function createApi(db, captcha = createCaptcha()) {
 
     if (path.startsWith('/api/admin/')) {
       if (!user.admin) throw new HttpError(403, 'Administrator access required.')
-      const action = () => adminApi(db, req, res, path, user)
+      const action = () => {
+        if (path.startsWith('/api/admin/blog')) return blogAdmin(db, req, path, user)
+        if (path.startsWith('/api/admin/inbox')) return contactAdmin(db, req, path, user)
+        return adminApi(db, req, res, path, user)
+      }
       return req.method === 'GET'
         ? action()
         : limit(req, path.endsWith('/delivery') ? 'uploads' : 'writes', action)

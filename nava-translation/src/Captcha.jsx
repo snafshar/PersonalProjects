@@ -4,6 +4,7 @@ import { api } from './api'
 import './Captcha.css'
 
 export default function Captcha({ fa }) {
+  const id = React.useId()
   const [challenge, setChallenge] = useState(null)
   const [request, setRequest] = useState(0)
   const [problem, setProblem] = useState('')
@@ -61,7 +62,7 @@ export default function Captcha({ fa }) {
   return (
     <div className="nava-captcha field">
       <div className="captcha-toolbar">
-        <label htmlFor="captcha-answer">{label}</label>
+        <label htmlFor={id}>{label}</label>
         <button
           type="button"
           disabled={!challenge}
@@ -91,7 +92,7 @@ export default function Captcha({ fa }) {
           <span role="status">{problem ? '—' : fa ? 'در حال بارگیری…' : 'Loading…'}</span>
         )}
         <input
-          id="captcha-answer"
+          id={id}
           ref={field}
           name="captchaAnswer"
           autoComplete="off"

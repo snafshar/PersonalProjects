@@ -5,6 +5,9 @@ import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApi, HttpError } from './api.mjs'
 import { openDatabase } from './db.mjs'
+import { createPublicPages } from './seo.mjs'
+import { createGzip } from 'node:zlib'
+import { pipeline } from 'node:stream'
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -26,19 +29,38 @@ const mime = {
   '.txt': 'text/plain; charset=utf-8',
 }
 
-async function serveApp(req, res, dist, path) {
+async function serveApp(req, res, dist, path, publicPages) {
   if (!['GET', 'HEAD'].includes(req.method)) throw new HttpError(405, 'Method not allowed.')
-  const file = resolve(dist, extname(path) ? '.' + path : 'index.html')
-  if (!file.startsWith(dist + sep)) throw new HttpError(404, 'Not found.')
+  if (/^\/\/|[\\\x00-\x1f\x7f]/.test(path)) throw new HttpError(400, 'Invalid URL.')
+  const clean = path.replace(/\/+$/, '').replace(/^\/index\.html$/, '/') || '/'
+  if (clean !== path) {
+    const target = new URL(req.url, 'http://localhost')
+    target.pathname = clean
+    res.writeHead(308, { Location: target.pathname + target.search })
+    return res.end()
+  }
+  if (!extname(path) || ['/robots.txt', '/sitemap.xml', '/feed.xml', '/fa/feed.xml'].includes(path)) {
+    return publicPages(req, res, path)
+  }
+  const file = resolve(dist, '.' + path)
+  if (!file.startsWith(dist + sep) || extname(file) === '.html') throw new HttpError(404, 'Not found.')
   const info = await stat(file).catch(() => null)
   if (!info?.isFile()) throw new HttpError(404, 'Not found.')
-  res.setHeader('Content-Type', mime[extname(file)] || 'application/octet-stream')
-  res.setHeader('Cache-Control', 'no-cache')
-  res.setHeader('Content-Length', info.size)
+  const extension = extname(file)
+  const compress = ['.js', '.css', '.svg', '.json'].includes(extension) && info.size > 1024
+  res.setHeader('Content-Type', mime[extension] || 'application/octet-stream')
+  res.setHeader(
+    'Cache-Control',
+    path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+  )
+  if (compress) res.setHeader('Vary', 'Accept-Encoding')
+  const gzip = compress && /(?:^|,)\s*gzip\s*(?:,|$)/.test(req.headers['accept-encoding'] || '')
+  if (gzip) res.setHeader('Content-Encoding', 'gzip')
+  else res.setHeader('Content-Length', info.size)
   if (req.method === 'HEAD') return res.end()
-  createReadStream(file)
-    .on('error', () => res.destroy())
-    .pipe(res)
+  pipeline(createReadStream(file), ...(gzip ? [createGzip()] : []), res, (error) => {
+    if (error) res.destroy()
+  })
 }
 
 export function createApp({
@@ -48,6 +70,7 @@ export function createApp({
 } = {}) {
   const db = openDatabase(directory)
   const api = createApi(db, captcha)
+  const publicPages = createPublicPages(db, dist)
   const server = createServer({ requestTimeout: 90_000, headersTimeout: 15_000 }, async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'same-origin')
@@ -64,7 +87,8 @@ export function createApp({
       } catch {
         throw new HttpError(400, 'Invalid URL.')
       }
-      if (!path.startsWith('/api/')) return await serveApp(req, res, resolve(dist), path)
+      if (!path.startsWith('/api/')) return await serveApp(req, res, resolve(dist), path, publicPages)
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow')
       const result = await api(req, res, path)
       if (!res.writableEnded) res.end(JSON.stringify(result))
     } catch (error) {
@@ -73,6 +97,7 @@ export function createApp({
         console.error('Server error:', error.code || error.name)
         error = new HttpError(500, 'An unexpected error occurred. Please try again.')
       }
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow')
       res.statusCode = error.status
       res.end(JSON.stringify({ error: error.message }))
     }
