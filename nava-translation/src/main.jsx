@@ -11,12 +11,16 @@ import { emptyDraft, Estimator, Pricing } from './Estimate'
 import Home from './Home'
 import Auth from './Auth'
 import Account from './Account'
+import Payment from './Payment'
+import { Policy } from './Policies'
+import './extras.css'
+const Control = React.lazy(() => import('./Control'))
 
-function Header({ fa, toggle, user, dashboard, open, signout }) {
+function Header({ fa, toggle, user, dashboard, open, signout, settings, policy }) {
   const [menu, setMenu] = useState(false)
   const links = [
     ['#how', fa ? 'نحوه سفارش' : 'How it works'],
-    ['#pricing', fa ? 'تعرفه‌ها' : 'Pricing'],
+    ...(settings.showPrices ? [['#pricing', fa ? 'تعرفه‌ها' : 'Pricing']] : []),
     ['#faq', fa ? 'سؤالات متداول' : 'FAQ'],
   ]
   return (
@@ -33,7 +37,7 @@ function Header({ fa, toggle, user, dashboard, open, signout }) {
           }}
         >
           <img src="/nava.svg" alt="" width="42" />
-          Nava
+          <span dir="auto">{settings.brand}</span>
         </a>
         {!dashboard && (
           <nav className={menu ? 'visible' : ''} onClick={() => setMenu(false)}>
@@ -42,6 +46,7 @@ function Header({ fa, toggle, user, dashboard, open, signout }) {
                 {label}
               </a>
             ))}
+            <button onClick={() => policy('about')}>{fa ? 'درباره ما' : 'About us'}</button>
             <button onClick={() => open('tickets')}>{fa ? 'پشتیبانی' : 'Support'}</button>
           </nav>
         )}
@@ -115,8 +120,30 @@ function App() {
   const [auth, setAuth] = useState(null)
   const [user, setUser] = useState(undefined)
   const [draft, setDraft] = useState(emptyDraft)
+  const [settings, setSettings] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+  const [policy, setPolicy] = useState(null)
+  async function refresh() {
+    try {
+      const data = await api('/settings')
+      setSettings(data.settings)
+      setLoadError(false)
+    } catch {
+      setLoadError(true)
+    }
+  }
+  useEffect(() => {
+    refresh()
+  }, [])
+  useEffect(() => {
+    if (settings) {
+      document.title =
+        settings.brand + ' — ' + (fa ? 'ترجمه انگلیسی و فارسی' : 'English & Persian Translation')
+      document.documentElement.style.setProperty('--blue', settings.accent)
+    }
+  }, [settings, fa])
   const [notice, setNotice] = useState('')
-  const tab = /^account\/(orders|new|profile|tickets|pricing)$/.exec(page)?.[1]
+  const tab = /^account\/(orders|new|profile|tickets|pricing|admin|payment\/\d+)$/.exec(page)?.[1]
   function go(tab) {
     location.hash = 'account/' + tab
   }
@@ -128,7 +155,7 @@ function App() {
     function navigate() {
       setPage(current())
       setAuth(null)
-      if (current() !== 'account/orders') setNotice('')
+      if (!current().startsWith('account/payment/')) setNotice('')
     }
     function expired() {
       setUser(null)
@@ -182,30 +209,69 @@ function App() {
   const estimateProps = {
     fa,
     draft,
+    settings,
+    refresh,
     setDraft,
     onContinue: () => open('new'),
     onSubmit: (order) => {
       setDraft(emptyDraft)
-      go('orders')
+      go('payment/' + order.id)
       setNotice(fa ? 'سفارش ثبت شد' : 'Order #' + order.id + ' submitted')
     },
   }
+  if (!settings)
+    return (
+      <main className="app-load">
+        {loadError ? (
+          <button className="btn" onClick={refresh}>
+            {fa ? 'تلاش مجدد' : 'Retry connection'}
+          </button>
+        ) : (
+          <img src="/nava.svg" width="56" alt="Nava" />
+        )}
+      </main>
+    )
+  const banner = fa ? settings.bannerFa : settings.bannerEn
   return (
     <>
-      <Header {...{ fa, user, open, signout }} dashboard={user && tab} toggle={() => setFa(!fa)} />
-      {user && tab ? (
+      {banner && !tab && <p className="site-banner">{banner}</p>}
+      <Header
+        settings={settings}
+        policy={setPolicy}
+        {...{ fa, user, open, signout }}
+        dashboard={user && tab}
+        toggle={() => setFa(!fa)}
+      />
+      {user && tab === 'admin' ? (
+        user.admin ? (
+          <React.Suspense fallback={<div className="app-load">…</div>}>
+            <Control {...{ fa, user, setUser, settings, setSettings }} />
+          </React.Suspense>
+        ) : (
+          <main className="app-load">
+            <a href="#account/orders">
+              {fa ? 'بازگشت به حساب کاربری' : 'Administrator access required · My account'}
+            </a>
+          </main>
+        )
+      ) : user && tab?.startsWith('payment/') ? (
+        <Payment fa={fa} id={tab.split('/')[1]} />
+      ) : user && tab ? (
         <Account {...{ user, setUser, tab, go, signout, fa }}>
           {tab === 'pricing' ? (
-            <Pricing fa={fa} choose={choose} />
+            <Pricing settings={settings} fa={fa} choose={choose} />
           ) : tab === 'new' ? (
             <Estimator {...estimateProps} checkout />
           ) : null}
         </Account>
       ) : (
-        <Home {...estimateProps} choose={choose} support={() => open('tickets')} />
+        <Home policy={setPolicy} {...estimateProps} choose={choose} support={() => open('tickets')} />
       )}
+      {policy && <Policy kind={policy} settings={settings} fa={fa} close={() => setPolicy(null)} />}
       {auth && (
         <Auth
+          settings={settings}
+          refresh={refresh}
           mode={auth.mode}
           fa={fa}
           close={() => {

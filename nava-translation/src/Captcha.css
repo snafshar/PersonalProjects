@@ -1,0 +1,55 @@
+.nava-captcha {
+  min-width: 0;
+  gap: 5px;
+}
+.captcha-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.captcha-toolbar label {
+  margin-inline-end: auto;
+}
+.captcha-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  color: var(--blue);
+  border-radius: 9px;
+}
+.captcha-toolbar button:hover {
+  background: #edf4ff;
+}
+.captcha-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.captcha-entry img,
+.captcha-entry span {
+  width: 100%;
+  height: 50px;
+  border-radius: 10px;
+}
+.captcha-entry span {
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+}
+.captcha-entry input:not([hidden]) {
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+  letter-spacing: 0.12em;
+  padding-inline: 5px;
+}
+.captcha-entry input::placeholder {
+  letter-spacing: 0.03em;
+  font-size: 15px;
+  color: #aab8cf;
+}

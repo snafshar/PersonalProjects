@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { once } from 'node:events'
 import { execFileSync } from 'node:child_process'
+import { createCaptcha } from './captcha.mjs'
 import { createApp } from './index.mjs'
 
 const customer = { name: 'Customer A', email: 'A@Example.com', password: 'testing-example-245' }
@@ -26,7 +27,7 @@ async function setup(t) {
   let server
   let url
   async function start() {
-    server = createApp({ directory, dist })
+    server = createApp({ directory, dist, captcha: createCaptcha({ generate: () => '12345' }) })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
     url = 'http://127.0.0.1:' + server.address().port
@@ -46,6 +47,10 @@ async function setup(t) {
     endpoint,
     { cookie = '', body, status = 200, method = body ? 'POST' : 'GET', headers = {} } = {},
   ) {
+    if (['signup', 'signin'].includes(endpoint) && body && !Object.hasOwn(body, 'captchaId')) {
+      const { id } = await api('captcha')
+      body = { acceptedRules: true, consentVersion: 1, captchaId: id, captchaAnswer: '12345', ...body }
+    }
     const response = await request('/api/' + endpoint, {
       method,
       headers: { 'Content-Type': 'application/json', cookie, ...headers },
@@ -89,7 +94,16 @@ test('registration, session recovery, profile editing and signout across restart
   await api('signup', { body: customer, headers: { 'Content-Type': 'text/plain' }, status: 415 })
   const { cookie, user, session } = await register(customer)
   assert.match(session, /HttpOnly; SameSite=Lax/)
-  assert.deepEqual(user, { id: 1, name: customer.name, email: 'a@example.com', phone: '' })
+  assert.ok(Date.parse(user.consentAt))
+  assert.deepEqual(user, {
+    id: 1,
+    name: customer.name,
+    email: 'a@example.com',
+    phone: '',
+    admin: 0,
+    consentVersion: 1,
+    consentAt: user.consentAt,
+  })
   await api('signup', { body: { ...customer, email: 'a@example.com' }, status: 409 })
   await api('signin', { body: { ...customer, password: 'incorrect' }, status: 401 })
   const profile = { name: 'آریا', phone: '+1234567890' }
@@ -143,7 +157,14 @@ test('private orders, independently priced submissions and operator document del
   const second = await register(another)
   const { order } = await api('orders', {
     cookie,
-    body: { ...upload, price: 99, notes: 'Keep formatting' },
+    body: {
+      ...upload,
+      acceptedRules: true,
+      consentVersion: 1,
+      quoteCents: 25,
+      price: 99,
+      notes: 'Keep formatting',
+    },
     status: 201,
   })
   assert.equal(order.price, 0.25)
@@ -196,4 +217,24 @@ test('private ticket threads, support replies, closure and reopening', async (t)
   const reopened = await api(path, { cookie, body: { body: 'Which types?' }, status: 201 })
   assert.equal(reopened.ticket.status, 'open')
   assert.equal(reopened.ticket.messages.length, 3)
+})
+
+test('server requires a fresh challenge and explicit acceptance of current terms', async (t) => {
+  const { api, register } = await setup(t)
+  const { id } = await api('captcha')
+  const body = { ...customer, captchaId: id, acceptedRules: true, consentVersion: 1 }
+  await api('signup', { body: { ...body, captchaAnswer: '00000' }, status: 400 })
+  await api('signup', { body: { ...body, captchaAnswer: '12345' }, status: 400 })
+  await api('signup', { body: { ...customer, acceptedRules: false }, status: 400 })
+  await api('signup', { body: { ...customer, consentVersion: 0 }, status: 409 })
+  const { cookie } = await register(customer)
+  await api('signin', { body: { ...customer, captchaId: null }, status: 400 })
+  await api('orders', { cookie, body: upload, status: 400 })
+  await api('orders', {
+    cookie,
+    body: { ...upload, acceptedRules: true, consentVersion: 1, quoteCents: 99 },
+    status: 409,
+  })
+  assert.deepEqual((await api('orders', { cookie })).orders, [])
+  await api('admin/overview', { cookie, status: 403 })
 })

@@ -1,0 +1,212 @@
+.app-load {
+  display: grid;
+  place-items: center;
+  min-height: 80vh;
+  color: var(--blue);
+}
+.brand span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16vw;
+}
+.nav-wrap nav {
+  gap: clamp(15px, 2.1vw, 36px);
+  margin-inline-start: 3vw;
+}
+.site-banner {
+  font-size: 14px;
+  text-align: center;
+  background: var(--ink);
+  color: white;
+  padding: 10px 24px;
+  overflow-wrap: anywhere;
+}
+.tagline {
+  max-width: min(610px, 63vw);
+  overflow-wrap: anywhere;
+}
+footer {
+  flex-wrap: wrap;
+  gap: 14px 32px;
+}
+footer .brand {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.footer-links,
+.pay-foot,
+.pay-foot button,
+.account-payment,
+.admin-access {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.footer-links {
+  color: var(--ink);
+  font-weight: 550;
+  gap: 25px;
+}
+.admin-access {
+  color: var(--blue);
+  font-size: 15px;
+  font-weight: 600;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.admin-access:hover {
+  text-decoration: underline;
+}
+.account-payment {
+  margin-block: 0 20px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.account-payment .btn {
+  min-height: 37px;
+  padding: 6px 16px;
+}
+.pay-page {
+  background: var(--wash);
+  padding: clamp(26px, 6vw, 80px) 4%;
+  min-height: calc(100dvh - 84px);
+}
+.pay-card {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 100%;
+  max-width: 515px;
+  margin: auto;
+  background: white;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 55px #214fa40b;
+  padding: clamp(20px, 4vw, 42px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pay-card h1 {
+  font-size: 29px;
+  font-weight: 660;
+  letter-spacing: -0.03em;
+}
+.pay-card h1 + p {
+  margin-top: -17px;
+}
+.pay-card p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.75;
+}
+.pay-icon {
+  width: 53px;
+  height: 53px;
+  border-radius: 50%;
+  background: #edf3ff;
+  display: grid;
+  place-items: center;
+  margin: auto;
+  color: var(--blue);
+}
+.pay-summary {
+  display: grid;
+  background: var(--wash);
+  padding: 20px;
+  gap: 16px;
+  text-align: start;
+  border-radius: 14px;
+  font-size: 15px;
+}
+.pay-summary > div,
+.pay-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pay-summary > div b {
+  color: var(--blue);
+}
+.pay-summary > b {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.pay-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  font-size: 14px;
+}
+.pay-foot button {
+  gap: 6px;
+}
+.auth {
+  max-height: 94dvh;
+}
+.auth > div {
+  padding-block: 26px;
+}
+.auth form {
+  gap: 14px;
+}
+.auth h2 {
+  margin-block: 6px 20px;
+}
+@media (max-width: 1160px) {
+  .nav-wrap nav {
+    gap: 16px;
+    margin-inline-start: 0;
+  }
+  .nav-wrap {
+    font-size: 14px;
+  }
+}
+@media (max-width: 960px) {
+  .nav-wrap nav.visible {
+    gap: 0;
+  }
+  .admin-access {
+    margin-top: 5px;
+    padding: 9px 0 4px;
+    font-size: 14px;
+  }
+  footer {
+    justify-content: center;
+  }
+  .nava-socials {
+    width: 100%;
+  }
+}
+@media (max-width: 550px) {
+  .brand span {
+    max-width: 20vw;
+  }
+  .auth > div {
+    padding: 20px;
+  }
+  .auth h2 {
+    font-size: 27px;
+  }
+  .auth form {
+    gap: 10px;
+  }
+  .auth > div > img {
+    width: 36px;
+  }
+  .pay-summary {
+    font-size: 14px;
+    padding: 16px;
+  }
+  .footer-links {
+    gap: 14px;
+  }
+}
+.steps article,
+.faq details,
+footer {
+  overflow-wrap: anywhere;
+}

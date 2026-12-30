@@ -2,7 +2,8 @@ import { analyze } from './analyze.mjs'
 import { authenticate, currentUser, register, setSession } from './auth.mjs'
 import { maxFileSize, orderFields, postMessage, ticketThread, userFields } from './db.mjs'
 
-import { cents } from '../shared/rates.js'
+import { getSettings, adminApi } from './admin.mjs'
+import { createCaptcha } from './captcha.mjs'
 const KiB = 1024
 const encodedLimit = Math.ceil(maxFileSize / 3) * 4
 
@@ -13,7 +14,7 @@ export class HttpError extends Error {
   }
 }
 
-function field(value, name, limit, required = true) {
+export function field(value, name, limit, required = true) {
   if (value == null && !required) return ''
   if (typeof value !== 'string' || (required && !value.trim())) {
     throw new HttpError(400, `Enter ${name}.`)
@@ -24,7 +25,7 @@ function field(value, name, limit, required = true) {
   return value.trim()
 }
 
-async function readJson(req, limit = 48 * KiB) {
+export async function readJson(req, limit = 48 * KiB) {
   if (Number(req.headers['content-length']) > limit) throw new HttpError(413, 'The upload is too large.')
   const chunks = []
   let size = 0
@@ -42,8 +43,18 @@ async function readJson(req, limit = 48 * KiB) {
   throw new HttpError(400, 'Send a valid JSON object.')
 }
 
-async function documentInput(req) {
-  const { fileName, base64, direction, plan, notes } = await readJson(req, encodedLimit + 48 * KiB)
+function requireConsent(input, settings) {
+  if (input.acceptedRules !== true)
+    throw new HttpError(400, 'Accept the website rules and disclaimer to continue.')
+  if (input.consentVersion !== settings.rulesVersion)
+    throw new HttpError(409, 'The rules have changed. Please review them again.')
+}
+
+async function documentInput(req, db, submit = false) {
+  const cents = getSettings(db).cents
+  const input = await readJson(req, encodedLimit + 48 * KiB)
+  const { fileName, base64, direction, plan, notes } = input
+  if (submit) requireConsent(input, getSettings(db))
   const name = field(fileName, 'the file name', 255)
   if (/[\\/\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name)) {
     throw new HttpError(400, 'Choose a different file name.')
@@ -68,7 +79,23 @@ async function documentInput(req) {
     if (error.status === 400 || error.status === 503) throw new HttpError(error.status, error.message)
     throw error
   }
-  return { name, source, direction, plan, notes: cleanNotes, words, price: (words * cents[plan]) / 100 }
+  const settings = getSettings(db)
+  if (submit) {
+    if (!settings.ordersOpen) throw new HttpError(403, 'New orders are paused.')
+    requireConsent(input, settings)
+    if (input.quoteCents !== words * settings.cents[plan])
+      throw new HttpError(409, 'The price changed. Review the new estimate before submitting.')
+  }
+  return {
+    name,
+    source,
+    direction,
+    plan,
+    notes: cleanNotes,
+    words,
+    price: (words * settings.cents[plan]) / 100,
+    consentVersion: settings.rulesVersion,
+  }
 }
 
 function download(db, res, user, orderId, part) {
@@ -113,7 +140,7 @@ function createLimiter() {
   }
 }
 
-export function createApi(db) {
+export function createApi(db, captcha = createCaptcha()) {
   const limit = createLimiter()
   return async function api(req, res, path) {
     const key = req.method + ' ' + path
@@ -131,9 +158,14 @@ export function createApi(db) {
       }
     }
 
+    if (key === 'GET /api/settings') return { settings: getSettings(db) }
+    if (key === 'GET /api/captcha') return limit(req, 'writes', () => captcha.issue())
+
     if (key === 'POST /api/signin' || key === 'POST /api/signup') {
       return limit(req, 'accounts', async () => {
         const input = await readJson(req)
+        if (!captcha.verify(input.captchaId, input.captchaAnswer))
+          throw new HttpError(400, 'The security code is incorrect or expired.')
         const email = field(input.email, 'your email address', 254).toLowerCase()
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
           throw new HttpError(400, 'Enter a valid email address.')
@@ -149,7 +181,10 @@ export function createApi(db) {
         let user
         if (key === 'POST /api/signup') {
           const name = field(input.name, 'your name', 100)
-          user = await register(db, name, email, password)
+          const settings = getSettings(db)
+          if (!settings.signupOpen) throw new HttpError(403, 'Registration is paused.')
+          requireConsent(input, settings)
+          user = await register(db, name, email, password, settings.rulesVersion)
           if (!user)
             throw new HttpError(409, 'An account already exists for this email. Please sign in.')
           res.statusCode = 201
@@ -168,7 +203,7 @@ export function createApi(db) {
 
     if (key === 'POST /api/estimate') {
       return limit(req, 'uploads', async () => {
-        const { words, price } = await documentInput(req)
+        const { words, price } = await documentInput(req, db)
         return { words, price }
       })
     }
@@ -176,6 +211,14 @@ export function createApi(db) {
     const user = currentUser(db, req)
     if (key === 'GET /api/me') return { user }
     if (!user) throw new HttpError(401, 'Please sign in to continue.')
+
+    if (path.startsWith('/api/admin/')) {
+      if (!user.admin) throw new HttpError(403, 'Administrator access required.')
+      const action = () => adminApi(db, req, res, path, user)
+      return req.method === 'GET'
+        ? action()
+        : limit(req, path.endsWith('/delivery') ? 'uploads' : 'writes', action)
+    }
 
     if (key === 'PATCH /api/me') {
       return limit(req, 'writes', async () => {
@@ -191,13 +234,25 @@ export function createApi(db) {
 
     if (key === 'POST /api/orders') {
       return limit(req, 'uploads', async () => {
-        const { name, source, direction, plan, notes, words, price } = await documentInput(req)
+        const { name, source, direction, plan, notes, words, price, consentVersion } =
+          await documentInput(req, db, true)
         const order = db
           .prepare(
-            `INSERT INTO orders (userId, fileName, source, direction, plan, notes, words, price)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${orderFields}`,
+            `INSERT INTO orders (userId, fileName, source, direction, plan, notes, words, price, consentVersion, consentAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${orderFields}`,
           )
-          .get(user.id, name, source, direction, plan, notes, words, price)
+          .get(
+            user.id,
+            name,
+            source,
+            direction,
+            plan,
+            notes,
+            words,
+            price,
+            consentVersion,
+            new Date().toISOString(),
+          )
         res.statusCode = 201
         return { order }
       })

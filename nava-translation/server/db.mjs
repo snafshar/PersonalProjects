@@ -2,11 +2,119 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stepsFa, stepsEn, faqFa, faqEn } from '../shared/home.js'
+import { cents } from '../shared/rates.js'
+import { aboutEn, aboutFa, rulesEn, rulesFa } from '../shared/content.js'
 
 export const maxFileSize = 10 * 1024 * 1024
-export const userFields = 'id, name, email, phone'
+export const userFields = 'id, name, email, phone, admin, consentVersion, consentAt'
 export const orderFields =
-  'id, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName'
+  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt'
+
+// Keep related changes and their audit entry atomic, including when a separate
+// operator process is active. The callback must be synchronous.
+export function write(db, operation) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = operation()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    if (db.isTransaction) db.exec('ROLLBACK')
+    throw error
+  }
+}
+
+export function audit(db, actorId, action, target) {
+  db.prepare('INSERT INTO audit (actorId, action, target) VALUES (?, ?, ?)').run(
+    actorId,
+    action,
+    String(target),
+  )
+}
+
+// Upgrades existing customer databases without inventing consent for old records.
+function migrate(db) {
+  const consent = { consentVersion: 'INTEGER', consentAt: 'TEXT' }
+  const columns = {
+    users: {
+      ...consent,
+      admin: 'INTEGER NOT NULL DEFAULT 0 CHECK(admin IN (0, 1))',
+      suspended: 'INTEGER NOT NULL DEFAULT 0 CHECK(suspended IN (0, 1))',
+    },
+    orders: {
+      ...consent,
+      paymentStatus:
+        "TEXT NOT NULL DEFAULT 'unpaid' CHECK(paymentStatus IN ('unpaid','paid','refunded'))",
+      paymentUrl: 'TEXT',
+    },
+  }
+  for (const [table, additions] of Object.entries(columns)) {
+    const names = db
+      .prepare(`PRAGMA table_info(${table})`)
+      .all()
+      .map((row) => row.name)
+    for (const [name, type] of Object.entries(additions)) {
+      if (!names.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
+    }
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS settings (
+      id INTEGER PRIMARY KEY CHECK(id=1),
+      data TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS rulesHistory (
+      version INTEGER PRIMARY KEY,
+      createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      rulesEn TEXT NOT NULL,
+      rulesFa TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS audit (
+      id INTEGER PRIMARY KEY,
+      actorId INTEGER REFERENCES users(id),
+      action TEXT NOT NULL,
+      target TEXT NOT NULL,
+      createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    ) STRICT;
+  `)
+  const defaults = {
+    stepsFa,
+    stepsEn,
+    faqFa,
+    faqEn,
+    cents,
+    whatsapp: '',
+    telegram: '',
+    instagram: '',
+    aboutEn,
+    aboutFa,
+    rulesEn,
+    rulesFa,
+    rulesVersion: 1,
+    ordersOpen: true,
+    signupOpen: true,
+    bannerEn: '',
+    bannerFa: '',
+    brand: 'Nava',
+    accent: '#315eea',
+    taglineEn: 'Professional human translation in both directions.',
+    taglineFa: 'ترجمه تخصصی توسط مترجمان حرفه‌ای در هر دو جهت',
+    showPrices: true,
+    revision: 1,
+  }
+  const row = db.prepare('SELECT data FROM settings WHERE id = 1').get()
+  if (!row) {
+    db.prepare('INSERT INTO settings (id,data) VALUES (1,?)').run(JSON.stringify(defaults))
+    db.prepare('INSERT INTO rulesHistory (version,rulesEn,rulesFa) VALUES (1,?,?)').run(rulesEn, rulesFa)
+  } else {
+    const saved = JSON.parse(row.data)
+    if (Object.keys(defaults).some((key) => !Object.hasOwn(saved, key))) {
+      db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(
+        JSON.stringify({ ...defaults, ...saved }),
+      )
+    }
+  }
+}
 
 export function openDatabase(
   directory = process.env.DATA_DIR || fileURLToPath(new URL('../data', import.meta.url)),
@@ -63,11 +171,14 @@ export function openDatabase(
     ) STRICT;
     CREATE INDEX IF NOT EXISTS ticket_messages ON messages(ticketId);
   `)
+  write(db, () => migrate(db))
   return db
 }
 
 export function ticketThread(db, id) {
-  const ticket = db.prepare('SELECT id, subject, createdAt, status FROM tickets WHERE id = ?').get(id)
+  const ticket = db
+    .prepare('SELECT id, userId, subject, createdAt, status FROM tickets WHERE id = ?')
+    .get(id)
   if (ticket) {
     ticket.messages = db
       .prepare('SELECT body, createdAt, role FROM messages WHERE ticketId = ? ORDER BY id')
@@ -77,8 +188,7 @@ export function ticketThread(db, id) {
 }
 
 export function postMessage(db, { userId, subject, ticketId, role, body }) {
-  db.exec('BEGIN IMMEDIATE')
-  try {
+  return write(db, () => {
     if (subject) {
       ticketId = db
         .prepare('INSERT INTO tickets (userId, subject) VALUES (?, ?)')
@@ -87,10 +197,7 @@ export function postMessage(db, { userId, subject, ticketId, role, body }) {
     const status = role === 'customer' ? 'open' : 'answered'
     db.prepare('UPDATE tickets SET status = ? WHERE id = ?').run(status, ticketId)
     db.prepare('INSERT INTO messages (ticketId, role, body) VALUES (?, ?, ?)').run(ticketId, role, body)
-    db.exec('COMMIT')
+    if (role === 'support') audit(db, null, 'Ticket reply', 'Ticket #' + ticketId)
     return ticketThread(db, ticketId)
-  } catch (error) {
-    if (db.isTransaction) db.exec('ROLLBACK')
-    throw error
-  }
+  })
 }

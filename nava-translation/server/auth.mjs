@@ -20,7 +20,7 @@ export function currentUser(db, req) {
     db
       .prepare(
         `SELECT ${userFields} FROM users JOIN sessions ON users.id = sessions.userId
-    WHERE tokenHash = ? AND expiresAt > ?`,
+    WHERE tokenHash = ? AND expiresAt > ? AND suspended = 0`,
       )
       .get(session, Date.now()) || null
   )
@@ -48,24 +48,35 @@ export function setSession(db, req, res, userId) {
   )
 }
 
-export async function register(db, name, email, password) {
+export async function register(db, name, email, password, consentVersion = null) {
   const salt = randomBytes(16)
   const passwordHash = await hashPassword(password, salt)
   return db
     .prepare(
-      `INSERT INTO users (name, email, salt, passwordHash) VALUES (?, ?, ?, ?)
+      `INSERT INTO users (name, email, salt, passwordHash, consentVersion, consentAt) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(email) DO NOTHING RETURNING ${userFields}`,
     )
-    .get(name, email, salt, passwordHash)
+    .get(
+      name,
+      email,
+      salt,
+      passwordHash,
+      consentVersion,
+      consentVersion == null ? null : new Date().toISOString(),
+    )
 }
 
 export async function authenticate(db, email, password) {
   const account = db
-    .prepare(`SELECT ${userFields}, salt, passwordHash FROM users WHERE email = ?`)
+    .prepare('SELECT id, salt, passwordHash FROM users WHERE email = ? AND suspended = 0')
     .get(email)
   // Run scrypt even on an unknown address to avoid an obvious timing difference.
   const key = await hashPassword(password, account?.salt || randomBytes(16))
   if (!account || !timingSafeEqual(key, account.passwordHash)) return null
-  const { salt, passwordHash, ...user } = account
-  return user
+  // Re-read privileges after the asynchronous password derivation.
+  return (
+    db
+      .prepare(`SELECT ${userFields} FROM users WHERE id = ? AND email = ? AND suspended = 0`)
+      .get(account.id, email) ?? null
+  )
 }

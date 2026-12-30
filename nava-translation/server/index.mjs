@@ -43,16 +43,17 @@ async function serveApp(req, res, dist, path) {
 
 export function createApp({
   directory,
+  captcha,
   dist = fileURLToPath(new URL('../dist', import.meta.url)),
 } = {}) {
   const db = openDatabase(directory)
-  const api = createApi(db)
+  const api = createApi(db, captcha)
   const server = createServer({ requestTimeout: 90_000, headersTimeout: 15_000 }, async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'same-origin')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",
     )
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Content-Type', 'application/json; charset=utf-8')

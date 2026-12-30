@@ -1,10 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { X, Eye, EyeOff } from 'lucide-react'
+import Captcha from './Captcha'
+import { Consent } from './Policies'
 import { api } from './api'
 
-export default function Auth({ fa, mode, close, success }) {
+export default function Auth({ fa, mode, close, success, settings, refresh }) {
   const dialog = useRef()
   const [signup, setSignup] = useState(mode === 'signup')
+  const [challenge, setChallenge] = useState(0)
+  const [accepted, setAccepted] = useState(false)
+  useEffect(() => setAccepted(false), [settings.rulesVersion, signup])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [show, setShow] = useState(false)
@@ -20,10 +25,18 @@ export default function Auth({ fa, mode, close, success }) {
     setError('')
     try {
       const data = Object.fromEntries(new FormData(e.currentTarget))
+      if (signup) {
+        data.acceptedRules = accepted
+        data.consentVersion = settings.rulesVersion
+      }
       const { user } = await api(signup ? '/signup' : '/signin', data)
       success(user)
     } catch (e) {
+      setChallenge((n) => n + 1)
+      if (e.status === 409) refresh()
       const messages = {
+        'The security code is incorrect or expired.': 'کد امنیتی اشتباه است یا منقضی شده است.',
+        'The rules have changed. Please review them again.': 'قوانین تغییر کرده است. دوباره بررسی کنید.',
         'Incorrect email or password.': 'ایمیل یا رمز عبور اشتباه است.',
         'An account already exists for this email. Please sign in.':
           'این ایمیل قبلاً ثبت شده است. لطفاً وارد شوید.',
@@ -53,7 +66,7 @@ export default function Auth({ fa, mode, close, success }) {
         <button className="close" disabled={busy} onClick={close} aria-label={fa ? 'بستن' : 'Close'}>
           <X size={21} />
         </button>
-        <img src="/nava.svg" width="48" alt="Nava" />
+        <img src="/nava.svg" width="48" alt={settings.brand} />
         <h2 id="modal-title">
           {signup
             ? fa
@@ -96,12 +109,17 @@ export default function Auth({ fa, mode, close, success }) {
               </button>
             </div>
           </label>
+          <Captcha fa={fa} key={signup + '-' + challenge} />
+          {signup && <Consent fa={fa} settings={settings} checked={accepted} onChange={setAccepted} />}
+          {signup && !settings.signupOpen && (
+            <p>{fa ? 'ثبت نام موقتاً بسته است' : 'Registration is paused.'}</p>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <button className="btn" disabled={busy}>
+          <button className="btn" disabled={busy || (signup && !settings.signupOpen)}>
             {busy ? '…' : signup ? register : login}
           </button>
         </form>

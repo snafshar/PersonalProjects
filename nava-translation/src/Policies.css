@@ -1,0 +1,194 @@
+.nava-policy {
+  --inset: clamp(20px, 5vw, 40px);
+  width: min(94vw, 700px);
+  max-width: 94vw;
+  max-height: 88vh;
+  max-height: 88dvh;
+  padding: 0;
+  background: white;
+  color: var(--ink);
+  overflow: hidden;
+  border: none;
+  border-radius: 24px;
+  box-shadow: 0 24px 70px #16265530;
+}
+.nava-policy[open] {
+  display: flex;
+  flex-direction: column;
+}
+.nava-policy::backdrop {
+  background: #07183d65;
+  backdrop-filter: blur(5px);
+}
+.policy-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 26px var(--inset) 21px;
+  gap: 16px;
+  background: linear-gradient(130deg, var(--wash), white);
+  border-bottom: 1px solid var(--line);
+}
+.policy-head button {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+  background: white;
+  border: 1px solid var(--line);
+}
+.policy-head button:hover {
+  background: var(--wash);
+  color: var(--blue);
+}
+.policy-label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 700;
+}
+.policy-label span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-inline-start: 5px;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 11px;
+}
+.policy-head h2 {
+  font: 500 clamp(28px, 5vw, 40px)/1.14 var(--serif);
+  font-variation-settings: 'opsz' 60;
+  letter-spacing: -0.04em;
+  margin-top: 10px;
+}
+.policy-jump {
+  padding: 14px var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+.policy-jump select {
+  font-weight: 550;
+  padding: 7px 11px;
+  min-height: 40px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  color: var(--blue);
+}
+.policy-copy {
+  position: relative;
+  padding: 24px var(--inset) var(--inset);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-size: 16px;
+  line-height: 1.75;
+  color: #435471;
+}
+.policy-copy:focus-visible {
+  outline-offset: -4px;
+}
+.policy-copy h3 {
+  font-size: 19px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+  color: var(--ink);
+  margin: 26px 0 7px;
+}
+.policy-copy h3:first-child {
+  margin-top: 0;
+}
+.policy-copy p + p {
+  margin-top: 14px;
+}
+.policy-copy p:first-child {
+  color: var(--ink);
+  font-weight: 500;
+}
+.policy-copy:lang(fa) {
+  line-height: 2;
+}
+
+.nava-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.6;
+  font-size: 14px;
+  text-align: start;
+}
+.nava-consent input[type='checkbox'] {
+  width: 17px;
+  min-height: 17px;
+  height: 17px;
+  padding: 0;
+  margin: 3px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.nava-consent label {
+  cursor: pointer;
+}
+.nava-consent button {
+  display: inline;
+  text-align: inherit;
+  font-weight: 600;
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #adc0fc;
+}
+.nava-consent button:hover {
+  text-decoration-color: currentColor;
+}
+.nava-socials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.nava-socials a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 550;
+  color: #435471;
+  min-height: 42px;
+  padding-inline: 4px;
+  border-radius: 8px;
+}
+.nava-socials a:hover {
+  color: var(--blue);
+}
+.nava-socials a svg:first-child {
+  color: var(--blue);
+}
+.nava-socials a svg:last-child {
+  opacity: 0.68;
+}
+.nava-socials:dir(rtl) a svg:last-child {
+  transform: scaleX(-1);
+}
+@media (max-height: 500px) {
+  .policy-label {
+    display: none;
+  }
+  .policy-head {
+    padding-block: 10px;
+    align-items: center;
+  }
+  .policy-head h2 {
+    margin-top: 0;
+    font-size: 26px;
+  }
+  .policy-jump {
+    padding-block: 8px;
+  }
+}

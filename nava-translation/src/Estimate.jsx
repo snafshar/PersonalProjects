@@ -13,9 +13,9 @@ import {
   BookOpenCheck,
 } from 'lucide-react'
 import { api } from './api'
-import { cents } from '../shared/rates'
+import { Consent } from './Policies'
 
-function plans(fa) {
+function plans(fa, cents) {
   return [
     {
       id: 'standard',
@@ -57,10 +57,10 @@ function money(n) {
   return '$' + (n / 100).toFixed(2)
 }
 
-export function Pricing({ fa, choose }) {
+export function Pricing({ fa, choose, settings }) {
   return (
     <div className="plans">
-      {plans(fa).map(({ id, name, cents, description, features, icon: Icon }) => (
+      {plans(fa, settings.cents).map(({ id, name, cents, description, features, icon: Icon }) => (
         <article key={id} className={'plan ' + id}>
           <div className="plan-icon">
             <Icon size={23} />
@@ -147,7 +147,12 @@ function readFile(file) {
 
 export const emptyDraft = { direction: 'en-fa', plan: 'standard', notes: '', doc: null }
 
-export function Estimator({ fa, draft, setDraft, checkout, onSubmit, onContinue }) {
+export function Estimator({ fa, draft, setDraft, checkout, onSubmit, onContinue, settings, refresh }) {
+  const [accepted, setAccepted] = useState(false)
+  React.useEffect(
+    () => setAccepted(false),
+    [settings.rulesVersion, settings.cents[draft.plan], draft.doc],
+  )
   const input = useRef(null)
   const [busy, setBusy] = useState(false)
   const [drag, setDrag] = useState(false)
@@ -155,7 +160,7 @@ export function Estimator({ fa, draft, setDraft, checkout, onSubmit, onContinue 
   const { direction, plan, notes, doc, chosen } = draft
   const change = (props) => setDraft((old) => ({ ...old, ...props }))
   const swap = () => change({ direction: direction === 'en-fa' ? 'fa-en' : 'en-fa' })
-  const selected = plans(fa).find((p) => p.id === plan)
+  const selected = plans(fa, settings.cents).find((p) => p.id === plan)
   const remove = () => {
     change({ doc: null, notes: '' })
     setError('')
@@ -188,9 +193,21 @@ export function Estimator({ fa, draft, setDraft, checkout, onSubmit, onContinue 
     setBusy(true)
     setError('')
     try {
-      const { order } = await api('/orders', { ...doc, plan, direction, notes })
+      const { order } = await api('/orders', {
+        ...doc,
+        plan,
+        direction,
+        notes,
+        acceptedRules: accepted,
+        consentVersion: settings.rulesVersion,
+        quoteCents: doc.words * selected.cents,
+      })
       onSubmit(order)
     } catch (e) {
+      if (e.status === 409) {
+        refresh()
+        setAccepted(false)
+      }
       setError(e.message)
     } finally {
       setBusy(false)
@@ -273,7 +290,7 @@ export function Estimator({ fa, draft, setDraft, checkout, onSubmit, onContinue 
               disabled={busy}
               onChange={(e) => change({ plan: e.target.value, chosen: true })}
             >
-              {plans(fa).map((p) => (
+              {plans(fa, settings.cents).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} · {money(p.cents)} {fa ? 'برای هر کلمه' : 'per word'}
                 </option>
@@ -297,7 +314,15 @@ export function Estimator({ fa, draft, setDraft, checkout, onSubmit, onContinue 
             {fa ? 'هزینه تخمینی' : 'Estimated price'}
             <strong dir="ltr">{money(doc.words * selected.cents)}</strong>
           </div>
-          <button className="btn" disabled={busy} onClick={submit}>
+          {checkout && <Consent fa={fa} settings={settings} checked={accepted} onChange={setAccepted} />}
+          {!settings.ordersOpen && (
+            <p>{fa ? 'پذیرش سفارش موقتاً متوقف است' : 'New orders are paused.'}</p>
+          )}
+          <button
+            className="btn"
+            disabled={busy || !settings.ordersOpen || (checkout && !accepted)}
+            onClick={submit}
+          >
             {busy ? (
               <LoaderCircle className="spin" />
             ) : checkout ? (
@@ -315,7 +340,9 @@ export function Estimator({ fa, draft, setDraft, checkout, onSubmit, onContinue 
           </button>
           {checkout && (
             <small>
-              {fa ? 'پرداخت در این مرحله انجام نمی‌شود.' : 'No payment is taken at submission.'}
+              {fa
+                ? 'پس از ثبت سفارش، جزئیات پرداخت نمایش داده می‌شود.'
+                : 'Payment details follow submission.'}
             </small>
           )}
         </div>

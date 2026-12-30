@@ -1,0 +1,685 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { ArrowLeftRight, Check, Eye, Monitor, Smartphone, Plus, Trash2 } from 'lucide-react'
+import { api } from './api'
+import { Policy } from './Policies'
+import './SiteSettings.css'
+
+const plans = ['standard', 'professional', 'express']
+const hex = /^#[0-9a-f]{6}$/i
+const lists = ['stepsEn', 'stepsFa', 'faqEn', 'faqFa']
+const keys = [
+  'brand',
+  'accent',
+  'taglineEn',
+  'taglineFa',
+  'bannerEn',
+  'bannerFa',
+  'signupOpen',
+  'ordersOpen',
+  'showPrices',
+  'whatsapp',
+  'telegram',
+  'instagram',
+  'aboutEn',
+  'aboutFa',
+  'rulesEn',
+  'rulesFa',
+]
+
+function edit(settings) {
+  return {
+    ...settings,
+    rates: Object.fromEntries(plans.map((k) => [k, (settings.cents[k] / 100).toFixed(2)])),
+  }
+}
+function changes(base, draft) {
+  const patch = {}
+  for (const key of keys) {
+    if (draft[key] !== base[key]) patch[key] = draft[key]
+  }
+  for (const key of lists) {
+    if (draft[key] !== base[key] && JSON.stringify(draft[key]) !== JSON.stringify(base[key])) {
+      patch[key] = draft[key]
+    }
+  }
+  for (const key of plans) {
+    const value = Number(draft.rates[key]) * 100
+    if (Math.abs(value - base.cents[key]) > 0.00001) {
+      patch.cents ??= {}
+      patch.cents[key] = Math.round(value)
+    }
+  }
+  return patch
+}
+
+function HomepagePreview({ draft, fa, language }) {
+  const [small, setSmall] = useState(false)
+  const persian = language === 'Fa'
+  return (
+    <div className="site-sample">
+      <div className="site-sample-toolbar">
+        <strong>{fa ? 'پیش‌نمایش صفحه اصلی' : 'Homepage preview'}</strong>
+        {[
+          [false, Monitor, fa ? 'رایانه' : 'Desktop'],
+          [true, Smartphone, fa ? 'موبایل' : 'Mobile'],
+        ].map(([value, Icon, title]) => (
+          <button
+            type="button"
+            key={title}
+            aria-label={title}
+            aria-pressed={small === value}
+            title={title}
+            onClick={() => setSmall(value)}
+          >
+            <Icon size={16} />
+          </button>
+        ))}
+      </div>
+      <div
+        className={'site-mini' + (small ? ' site-mini-phone' : '')}
+        style={{ '--sample': hex.test(draft.accent) ? draft.accent : '#315eea' }}
+        dir={persian ? 'rtl' : 'ltr'}
+        lang={persian ? 'fa' : 'en'}
+      >
+        {draft['banner' + language] && (
+          <div className="site-mini-banner">{draft['banner' + language]}</div>
+        )}
+        <div className="site-mini-head">
+          <b>
+            <img src="/nava.svg" width="17" alt="" />
+            {draft.brand}
+          </b>
+          {draft.showPrices && <span>{persian ? 'تعرفه‌ها' : 'Pricing'}</span>}
+          <span>{persian ? 'ورود' : 'Sign in'}</span>
+          {draft.signupOpen && <span className="site-mini-btn">{persian ? 'ثبت نام' : 'Sign up'}</span>}
+        </div>
+        <div className="site-mini-body">
+          <div>
+            {persian ? 'انگلیسی' : 'English'} <ArrowLeftRight size={14} />{' '}
+            <em>{persian ? 'فارسی' : 'Persian'}</em>
+          </div>
+          <small>{draft['tagline' + language]}</small>
+          <div className="site-mini-upload">
+            <img alt="" width="31" src="/folder.svg" />
+            <span className="site-mini-btn">
+              {draft.ordersOpen
+                ? persian
+                  ? 'انتخاب فایل'
+                  : 'Choose file'
+                : persian
+                  ? 'ثبت سفارش بسته است'
+                  : 'Orders paused'}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function HomepageCopy({ fa, language, draft, update }) {
+  const languageDir = language === 'Fa' ? 'rtl' : 'ltr'
+  const questionInputs = useRef([])
+  const followAdd = useRef(false)
+  const count = draft['faq' + language].length
+  useEffect(() => {
+    if (followAdd.current) questionInputs.current[count - 1]?.focus()
+    followAdd.current = false
+  }, [count])
+  function group(kind) {
+    const faq = kind === 'faq'
+    const key = kind + language
+    const entries = draft[key]
+    function change(index, part, value) {
+      const next = entries.slice()
+      next[index] = [...next[index]]
+      next[index][part] = value
+      update(key, next)
+    }
+    function remove(index) {
+      if (
+        entries[index].some((s) => s.trim()) &&
+        !window.confirm(fa ? 'این پرسش از پیش‌نویس حذف شود؟' : 'Remove this question from the draft?')
+      )
+        return
+      update(
+        key,
+        entries.filter((_, i) => i !== index),
+      )
+    }
+    return (
+      <div className="site-copy-group">
+        <div className="site-tools">
+          <h2>
+            {faq
+              ? fa
+                ? 'سؤالات متداول'
+                : 'Frequently asked questions'
+              : fa
+                ? 'مراحل سفارش'
+                : 'How it works'}
+          </h2>
+          {faq && <span>{entries.length} / 12</span>}
+        </div>
+        {entries.map(([title, body], i) => {
+          const number = (i + 1).toLocaleString(fa ? 'fa' : 'en')
+          return (
+            <div className="site-copy-item" key={key + i}>
+              <div className="site-tools">
+                <label htmlFor={'title-' + key + i}>
+                  {faq ? (fa ? 'پرسش ' : 'Question ') : fa ? 'عنوان مرحله ' : 'Step title '}
+                  {number}
+                </label>
+                {faq && entries.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={(fa ? 'حذف پرسش ' : 'Remove question ') + number}
+                    onClick={() => remove(i)}
+                  >
+                    <Trash2 size={16} /> {fa ? 'حذف' : 'Remove'}
+                  </button>
+                )}
+              </div>
+              <input
+                id={'title-' + key + i}
+                ref={
+                  faq
+                    ? (el) => {
+                        questionInputs.current[i] = el
+                      }
+                    : undefined
+                }
+                dir={languageDir}
+                lang={language.toLowerCase()}
+                required
+                maxLength={140}
+                value={title}
+                onChange={(event) => change(i, 0, event.target.value)}
+              />
+              <label className="field">
+                {faq ? (fa ? 'پاسخ ' : 'Answer ') : fa ? 'توضیح مرحله ' : 'Step description '}
+                {number}
+                <textarea
+                  required
+                  maxLength={1500}
+                  dir={languageDir}
+                  lang={language.toLowerCase()}
+                  rows={3}
+                  value={body}
+                  onChange={(event) => change(i, 1, event.target.value)}
+                />
+              </label>
+            </div>
+          )
+        })}
+        {faq && entries.length < 12 && (
+          <button
+            type="button"
+            className="btn compact secondary"
+            onClick={() => {
+              followAdd.current = true
+              update(key, [...entries, ['', '']])
+            }}
+          >
+            <Plus size={16} />
+            {fa ? 'افزودن پرسش' : 'Add question'}
+          </button>
+        )}
+      </div>
+    )
+  }
+  return (
+    <>
+      {group('steps')}
+      {group('faq')}
+    </>
+  )
+}
+
+function Confirm({ fa, close, publish, topics, version }) {
+  const panel = useRef(null)
+  useEffect(() => {
+    const el = panel.current
+    el.showModal()
+    return () => el.close()
+  }, [])
+  return (
+    <dialog className="site-confirm" ref={panel} onCancel={close} aria-labelledby="confirm-title">
+      <h2 id="confirm-title">{fa ? 'تغییرات منتشر شوند؟' : 'Publish changes?'}</h2>
+      <p>
+        {fa
+          ? 'تغییرات این بخش‌ها برای کاربران اعمال می‌شود.'
+          : 'These sections will update for visitors.'}
+      </p>
+      <ul>
+        {topics.map((title) => (
+          <li key={title}>{title}</li>
+        ))}
+      </ul>
+      {version && (
+        <p>
+          {fa
+            ? 'نسخه جدید قوانین برای ثبت نام و سفارش‌های جدید اعمال خواهد شد.'
+            : 'New sign-ups and orders will require acceptance of rules version ' + version + '.'}
+        </p>
+      )}
+      <div>
+        <button type="button" className="btn secondary" onClick={close}>
+          {fa ? 'انصراف' : 'Cancel'}
+        </button>
+        <button type="button" className="btn" onClick={publish}>
+          {fa ? 'انتشار' : 'Publish'}
+        </button>
+      </div>
+    </dialog>
+  )
+}
+
+export default function SiteSettings({ settings, fa, history = [], save, onDirtyChange }) {
+  const [base, setBase] = useState(settings)
+  const [draft, setDraft] = useState(() => edit(settings))
+  const [tab, setTab] = useState('style')
+  const [language, setLanguage] = useState(fa ? 'Fa' : 'En')
+  const [preview, setPreview] = useState(null)
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const patch = changes(base, draft)
+  const dirty = Object.keys(patch).length > 0
+  const conflict = settings.revision > base.revision
+  const ruleChange = patch.rulesEn !== undefined || patch.rulesFa !== undefined
+  const persian = language === 'Fa'
+  const copyDirection = persian ? 'rtl' : 'ltr'
+  const about = tab === 'about'
+  const tabs = [
+    ['style', fa ? 'ظاهر' : 'Appearance', ['brand', 'tagline', 'banner', 'accent']],
+    ['homepage', fa ? 'محتوای صفحه اصلی' : 'Homepage content', ['steps', 'faq']],
+    [
+      'service',
+      fa ? 'خدمات و قیمت' : 'Service & pricing',
+      ['ordersOpen', 'signupOpen', 'showPrices', 'cents'],
+    ],
+    ['social', fa ? 'شبکه‌های اجتماعی' : 'Social links', ['whatsapp', 'telegram', 'instagram']],
+    ['about', fa ? 'درباره ما' : 'About us', ['about']],
+    ['rules', fa ? 'قوانین' : 'Website rules', ['rules']],
+  ]
+  const changedTitles = tabs
+    .filter(([, , fields]) => fields.some((f) => Object.keys(patch).some((k) => k.startsWith(f))))
+    .map(([, name]) => name)
+  const discard = fa ? 'تغییرات ذخیره نشده کنار گذاشته شود؟' : 'Discard your unpublished changes?'
+  function reset(next) {
+    setBase(next)
+    setDraft(edit(next))
+    setError('')
+    setSaved(false)
+  }
+  function update(key, value) {
+    setDraft((old) => ({ ...old, [key]: value }))
+    setSaved(false)
+    setError('')
+  }
+
+  useEffect(() => {
+    if (!dirty && settings.revision > base.revision) reset(settings)
+  }, [settings, base.revision, dirty])
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    if (!dirty) return
+    function warn(e) {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    function leave(e) {
+      if (
+        !e.target.closest(
+          '.control-sidebar button, .control-sidebar a, header button:not(.locale), header a',
+        )
+      )
+        return
+      if (!window.confirm(discard)) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    document.addEventListener('click', leave, true)
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      document.removeEventListener('click', leave, true)
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [dirty, onDirtyChange, discard])
+
+  function review(e) {
+    e.preventDefault()
+    if (!dirty || busy || conflict) return
+    setError('')
+    for (const key of ['brand', 'taglineEn', 'taglineFa', 'rulesEn', 'rulesFa', 'aboutEn', 'aboutFa']) {
+      if (!draft[key].trim()) {
+        setTab(key.startsWith('rules') ? 'rules' : key.startsWith('about') ? 'about' : 'style')
+        if (key !== 'brand') setLanguage(key.slice(-2))
+        return setError(
+          fa ? 'فیلدهای الزامی را تکمیل کنید.' : 'Fill in the required text before publishing.',
+        )
+      }
+    }
+    for (const key of lists) {
+      if (
+        patch[key]?.some(
+          ([title, body]) => !title.trim() || !body.trim() || title.length > 140 || body.length > 1500,
+        )
+      ) {
+        setTab('homepage')
+        setLanguage(key.slice(-2))
+        return setError(
+          fa
+            ? 'عنوان و متن همه مراحل و پرسش‌ها را کامل کنید.'
+            : 'Complete all titles, descriptions, questions and answers before publishing.',
+        )
+      }
+    }
+    if (!hex.test(draft.accent)) {
+      setTab('style')
+      return setError(fa ? 'کد رنگ شش‌رقمی وارد کنید.' : 'Enter a color like #315eea.')
+    }
+    if (
+      plans.some((k) => {
+        const value = Number(draft.rates[k]) * 100
+        return (
+          !Number.isFinite(value) ||
+          value < 1 ||
+          value > 100000 ||
+          Math.abs(value - Math.round(value)) > 0.00001
+        )
+      })
+    ) {
+      setTab('service')
+      return setError(
+        fa
+          ? 'نرخ با دو رقم اعشار، از ۰٫۰۱ تا ۱۰۰۰ دلار وارد کنید.'
+          : 'Use USD rates from $0.01 to $1,000 with up to two decimals.',
+      )
+    }
+    setConfirming(true)
+  }
+
+  async function publish() {
+    if (busy) return
+    setConfirming(false)
+    setBusy(true)
+    try {
+      const latest = await save({ ...patch, revision: base.revision })
+      reset(latest)
+      setSaved(true)
+    } catch (e) {
+      setError(fa ? 'ذخیره انجام نشد. ورودی‌ها و به‌روز بودن نسخه را بررسی کنید.' : e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function oldRules(version) {
+    setLoading(true)
+    setError('')
+    try {
+      const { rules } = await api('/admin/rules/' + version)
+      setPreview({ kind: 'rules', settings: { ...draft, ...rules, rulesVersion: version } })
+    } catch (e) {
+      setError(fa ? 'بازیابی این نسخه ممکن نیست.' : e.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function control(key) {
+    return { value: draft[key], onChange: (e) => update(key, e.target.value) }
+  }
+  const languages = (
+    <div className="site-language" role="group" aria-label={fa ? 'زبان محتوا' : 'Content language'}>
+      {['En', 'Fa'].map((lang) => (
+        <button
+          type="button"
+          lang={lang.toLowerCase()}
+          key={lang}
+          aria-pressed={language === lang}
+          onClick={() => setLanguage(lang)}
+        >
+          {lang === 'En' ? 'English' : 'فارسی'}
+        </button>
+      ))}
+    </div>
+  )
+
+  return (
+    <form className="site-settings" onSubmit={review}>
+      <fieldset disabled={busy}>
+        <div className="site-tabs">
+          {tabs.map(([id, label]) => (
+            <button type="button" key={id} onClick={() => setTab(id)} aria-pressed={tab === id}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === 'style' && (
+          <div className="site-style">
+            <div className="site-stack">
+              <label className="field">
+                {fa ? 'نام برند' : 'Brand name'}
+                <input dir="auto" required maxLength={60} {...control('brand')} />
+              </label>
+              <div className="site-accent">
+                <label className="field">
+                  {fa ? 'رنگ اصلی' : 'Accent color'}
+                  <input dir="ltr" maxLength={7} required {...control('accent')} />
+                </label>
+                <input
+                  type="color"
+                  aria-label={fa ? 'انتخاب رنگ' : 'Pick a color'}
+                  value={hex.test(draft.accent) ? draft.accent : '#315eea'}
+                  onChange={(e) => update('accent', e.target.value)}
+                />
+              </div>
+              {languages}
+              <label className="field">
+                {fa ? 'توضیح کوتاه' : 'Tagline'}
+                <textarea
+                  rows={2}
+                  dir={copyDirection}
+                  maxLength={200}
+                  required
+                  {...control('tagline' + language)}
+                />
+              </label>
+              <label className="field">
+                {fa ? 'اطلاعیه (اختیاری)' : 'Announcement (optional)'}
+                <textarea
+                  rows={2}
+                  dir={copyDirection}
+                  maxLength={500}
+                  {...control('banner' + language)}
+                />
+              </label>
+            </div>
+            <HomepagePreview draft={draft} fa={fa} language={language} />
+          </div>
+        )}
+        {tab === 'homepage' && (
+          <div className="site-stack">
+            {languages}
+            <HomepageCopy fa={fa} language={language} draft={draft} update={update} />
+          </div>
+        )}
+        {tab === 'service' && (
+          <div className="site-stack">
+            <h2>{fa ? 'نرخ هر کلمه به دلار آمریکا' : 'Price per word in USD'}</h2>
+            <div className="site-plans">
+              {plans.map((k, i) => (
+                <label className="field" key={k}>
+                  {(fa ? ['استاندارد', 'حرفه‌ای', 'فوری'] : ['Standard', 'Professional', 'Express'])[i]}
+                  <input
+                    required
+                    type="number"
+                    dir="ltr"
+                    min="0.01"
+                    max="1000"
+                    inputMode="decimal"
+                    step="0.01"
+                    value={draft.rates[k]}
+                    onChange={(e) => update('rates', { ...draft.rates, [k]: e.target.value })}
+                  />
+                </label>
+              ))}
+            </div>
+            <p>
+              {fa
+                ? 'تغییر نرخ روی سفارش‌های قبلی اثر ندارد.'
+                : 'Existing orders keep their original price.'}
+            </p>
+            {[
+              ['ordersOpen', fa ? 'پذیرش سفارش جدید' : 'Accept new orders'],
+              ['signupOpen', fa ? 'امکان ثبت نام' : 'Allow new registrations'],
+              ['showPrices', fa ? 'نمایش طرح‌ها در صفحه اصلی' : 'Show pricing on the homepage'],
+            ].map(([key, title]) => (
+              <label key={key} className="site-switch">
+                {title}
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={draft[key]}
+                  onChange={(e) => update(key, e.target.checked)}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+        {tab === 'social' && (
+          <div className="site-stack">
+            <h2>{fa ? 'راه‌های ارتباطی صفحه اصلی' : 'Homepage contact links'}</h2>
+            <p>
+              {fa
+                ? 'با خالی گذاشتن فیلد، لینک پیش‌فرض اشتراک‌گذاری یا صفحه اصلی اینستاگرام نمایش داده می‌شود.'
+                : 'Leave a field empty to use the default sharing link or Instagram homepage.'}
+            </p>
+            {[
+              ['whatsapp', fa ? 'واتس‌اپ' : 'WhatsApp', 'https://wa.me/15550123456'],
+              ['telegram', fa ? 'تلگرام' : 'Telegram', 'https://t.me/username'],
+              ['instagram', fa ? 'اینستاگرام' : 'Instagram', 'https://www.instagram.com/username/'],
+            ].map(([key, label, placeholder]) => (
+              <label className="field" key={key}>
+                {label}
+                <input
+                  type="url"
+                  maxLength={2048}
+                  dir="ltr"
+                  placeholder={placeholder}
+                  {...control(key)}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+        {(tab === 'about' || tab === 'rules') && (
+          <div className="site-stack">
+            <div className="site-tools">
+              {languages}
+              <button
+                type="button"
+                className="link"
+                disabled={!draft[tab + language].trim()}
+                onClick={() =>
+                  setPreview({
+                    kind: tab,
+                    settings: { ...draft, rulesVersion: base.rulesVersion + Number(ruleChange) },
+                  })
+                }
+              >
+                <Eye size={16} />
+                {fa ? 'پیش‌نمایش' : 'Preview'}
+              </button>
+            </div>
+            <label className="field">
+              {about ? (fa ? 'درباره ما' : 'About us') : fa ? 'قوانین وب‌سایت' : 'Rules of the website'}
+              <textarea
+                rows={14}
+                dir={copyDirection}
+                maxLength={about ? 20000 : 50000}
+                required
+                {...control(tab + language)}
+              />
+            </label>
+            <p>
+              {fa
+                ? 'عنوان‌ها را با ## و یک فاصله شروع کنید. بین بندها یک سطر خالی بگذارید.'
+                : 'Start headings with ## and a space. Separate paragraphs with a blank line.'}
+            </p>
+            {!about && history.length > 0 && (
+              <div className="site-history">
+                <h2>{fa ? 'نسخه‌های منتشر شده' : 'Published versions'}</h2>
+                {history.map(({ version, createdAt }) => (
+                  <button
+                    key={version}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => oldRules(version)}
+                  >
+                    <span>
+                      {fa ? 'نسخه ' : 'Version '}
+                      {version} · {new Date(createdAt).toLocaleDateString(fa ? 'fa-IR' : 'en-US')}
+                    </span>
+                    <Eye size={17} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </fieldset>
+      {conflict && (
+        <p role="alert" className="error">
+          {fa
+            ? 'تنظیمات تغییر کرده است. قبل از ادامه پیش‌نویس خود را کپی کرده و نسخه جدید را بارگیری کنید.'
+            : 'Settings changed elsewhere. Copy your edits before reloading the latest version.'}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="site-actions">
+        <div role="status">
+          {saved && (
+            <>
+              <Check size={17} />
+              {fa ? 'منتشر شد' : 'Published'}
+            </>
+          )}
+          {dirty && !saved && (fa ? 'تغییرات ذخیره نشده' : 'Unpublished changes')}
+        </div>
+        <button
+          type="button"
+          className="btn secondary"
+          disabled={!dirty || busy}
+          onClick={() => {
+            if (window.confirm(discard)) reset(settings)
+          }}
+        >
+          {conflict ? (fa ? 'بارگیری مجدد' : 'Reload') : fa ? 'انصراف' : 'Discard'}
+        </button>
+        <button className="btn" disabled={!dirty || busy || conflict}>
+          {busy ? (fa ? 'در حال انتشار…' : 'Publishing…') : fa ? 'مرور تغییرات' : 'Review changes'}
+        </button>
+      </div>
+      {preview && <Policy {...preview} fa={persian} close={() => setPreview(null)} />}
+      {confirming && (
+        <Confirm
+          fa={fa}
+          close={() => setConfirming(false)}
+          publish={publish}
+          topics={changedTitles}
+          version={ruleChange ? base.rulesVersion + 1 : null}
+        />
+      )}
+    </form>
+  )
+}

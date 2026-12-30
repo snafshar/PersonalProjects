@@ -7,7 +7,7 @@ export async function api(path, body, method = body === undefined ? 'GET' : 'POS
   const data = await res.json()
   if (!res.ok) {
     if (res.status === 401 && path !== '/signin') window.dispatchEvent(new Event('sessionexpired'))
-    throw new Error(data.error || 'Please try again.')
+    throw Object.assign(new Error(data.error || 'Please try again.'), { status: res.status })
   }
   return data
 }

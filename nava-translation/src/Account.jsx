@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import { api } from './api.js'
 import './Account.css'
+import { PaymentStatus } from './Payment'
+import { Settings2 } from 'lucide-react'
 
 const tabs = [
   ['orders', Files, 'My orders', 'سفارش‌های من', 'Orders', 'سفارش‌ها'],
@@ -51,6 +53,12 @@ export default function Account({ user, setUser, tab, go, fa, children }) {
               </button>
             ))}
           </nav>
+          {Boolean(user.admin) && (
+            <a className="admin-access" href="#account/admin">
+              <Settings2 size={18} />
+              {fa ? 'پنل مدیریت' : 'Control panel'}
+            </a>
+          )}
         </aside>
         <div className="account-body" key={tab}>
           {tab === 'orders' || tab === 'tickets' ? (
@@ -250,6 +258,19 @@ function Order({ item, fa }) {
           <p dir="auto">{item.notes}</p>
         </div>
       )}
+      <div className="account-payment">
+        <span>
+          <PaymentStatus item={item} fa={fa} />
+        </span>
+        <a className="link" href={'#account/payment/' + item.id}>
+          {fa ? 'جزئیات پرداخت' : 'Payment details'}
+        </a>
+        {item.paymentStatus === 'unpaid' && item.status !== 'cancelled' && item.paymentUrl && (
+          <a href={item.paymentUrl} className="btn" target="_blank" rel="noopener noreferrer">
+            {fa ? 'پرداخت' : 'Pay now'}
+          </a>
+        )}
+      </div>
       <div className="account-actions">
         <a className="btn secondary" href={'/api/orders/' + item.id + '/file'} download>
           <Download size={17} /> {fa ? 'دانلود فایل اصلی' : 'Download original'}
