@@ -2,6 +2,8 @@
 
 Nava is a bilingual web app for ordering English–Persian document translations. Customers can get an estimate before registration, select a plan, submit an order, download the result and exchange support messages. The language switch changes the interface and reading direction independently of the selected translation direction.
 
+![Nava homepage with the document estimate form between illustrations of London and Isfahan](docs/homepage.png)
+
 A human operator fulfills orders using the server console. The app does not generate translations, collect payments or send email.
 
 ## Run locally
