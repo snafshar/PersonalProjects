@@ -1,3 +1,4 @@
+import { parseMinor } from '../shared/currency.js'
 import React, { useState } from 'react'
 
 // Resolve the *chosen zone's* wall time, independently of the device zone.
@@ -31,14 +32,13 @@ function deadlineUTC(wall, timeZone) {
 }
 
 function budgetCents(text) {
-  const value = text
-    .trim()
-    .replace(/[۰-۹٠-٩]/g, (n) => String(n.charCodeAt(0) % 16))
-    .replace('٫', '.')
-  if (!value) return undefined
-  if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(value)) return null
-  const cents = Math.round(Number(value) * 100)
-  return cents > 0 && cents <= 100000000 ? cents : null
+  if (!text.trim()) return undefined
+  try {
+    const cents = parseMinor(text, 'USD')
+    return cents <= 100000000 ? cents : null
+  } catch {
+    return null
+  }
 }
 
 export function proposalInput(draft, fa, available) {

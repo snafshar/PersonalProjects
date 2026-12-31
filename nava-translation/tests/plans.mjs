@@ -138,7 +138,7 @@ try {
   await button(sidebar, 'Custom proposals').click()
   await staff.locator('.proposal-summary').first().click()
   const review = staff.locator('.proposal-review')
-  await review.locator('[name=quotePrice]').fill('264.75')
+  await review.locator('[name=quotePrice]').fill('۲۶۴٫۷۵')
   await review.locator('[name=quoteHours]').fill('38')
   assert.ok(await review.locator('[name=quoteCertificate]').isChecked())
   await review.locator('[name=quoteNotes]').fill('Includes the requested glossary.')

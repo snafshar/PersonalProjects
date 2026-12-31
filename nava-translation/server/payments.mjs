@@ -1,3 +1,4 @@
+import { orderUsdCents } from '../shared/currency.js'
 import { createHash } from 'node:crypto'
 import { audit, orderFields, write } from './db.mjs'
 import { currentUser } from './auth.mjs'
@@ -106,10 +107,11 @@ function reference(value) {
 }
 
 function amount(order) {
-  const cents = Math.round(order.price * 100)
-  if (!Number.isSafeInteger(cents) || cents < 1 || cents / 100 !== order.price)
+  try {
+    return orderUsdCents(order.price)
+  } catch {
     throw new HttpError(409, 'Check this order total with support.')
-  return cents
+  }
 }
 
 function verifiedReference(db, order, input, refund) {

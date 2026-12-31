@@ -1,3 +1,4 @@
+import { parseMinor, decimalMinor } from '../shared/currency.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, ClipboardList, Download, Plus, RefreshCw } from 'lucide-react'
 import { api } from './api'
@@ -46,9 +47,24 @@ function Review({ proposal: p, fa, save, settings, busy }) {
         save({ action: 'decline', quoteNotes })
       return
     }
+    let quoteCents
+    try {
+      quoteCents = parseMinor(form.get('quotePrice'), 'USD')
+      if (quoteCents > 100000000) throw new RangeError()
+    } catch {
+      const price = event.currentTarget.elements.namedItem('quotePrice')
+      price.setCustomValidity(
+        t(
+          'Enter $0.01 to $1,000,000 with up to two decimal places.',
+          'مبلغی بین ۰٫۰۱ و ۱٬۰۰۰٬۰۰۰ دلار با حداکثر دو رقم اعشار وارد کنید.',
+        ),
+      )
+      price.reportValidity()
+      return
+    }
     save({
       action: 'quote',
-      quoteCents: Math.round(Number(form.get('quotePrice')) * 100),
+      quoteCents,
       quoteHours: Number(form.get('quoteHours')),
       quoteCertificate: form.has('quoteCertificate'),
       quoteNotes,
@@ -63,14 +79,13 @@ function Review({ proposal: p, fa, save, settings, busy }) {
             {t('Total price (USD)', 'مبلغ کل (دلار آمریکا)')}
             <input
               name="quotePrice"
-              type="number"
+              type="text"
               dir="ltr"
               inputMode="decimal"
-              min="0.01"
-              step="0.01"
-              max="1000000"
+              maxLength={24}
+              onInput={(e) => e.currentTarget.setCustomValidity('')}
               required
-              defaultValue={quoted ? (p.quoteCents / 100).toFixed(2) : ''}
+              defaultValue={quoted ? decimalMinor(p.quoteCents, 'USD') : ''}
             />
           </label>
           <label className="field">

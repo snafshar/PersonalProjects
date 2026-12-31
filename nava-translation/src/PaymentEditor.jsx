@@ -1,3 +1,4 @@
+import { parseMinor, orderUsdCents } from '../shared/currency.js'
 import React, { useEffect, useState } from 'react'
 import { api } from './api'
 import { PaymentHistory, PaymentStatus } from './Payment'
@@ -9,17 +10,17 @@ export function paymentChange(item, body, fa) {
   if (paymentStatus === 'reject') return { ...change, rejectReport: true, paymentNote }
   if (paymentStatus && paymentStatus !== item.paymentStatus) {
     const refund = paymentStatus === 'refunded'
-    const text = total
-      .trim()
-      .replace(/[۰-۹٠-٩]/g, (n) => String(n.charCodeAt(0) % 16))
-      .replace('٫', '.')
-    const cents = Math.round(Number(text) * 100)
-    if (!/^\d+(?:\.\d{1,2})?$/.test(text) || cents !== Math.round(item.price * 100) || !verified)
+    let cents
+    try {
+      cents = parseMinor(total, 'USD')
+      if (!verified || cents !== orderUsdCents(item.price)) throw new Error()
+    } catch {
       throw Error(
         fa
           ? 'مبلغ تأییدشده باید دقیقاً با مبلغ سفارش یکسان باشد.'
           : 'Enter the exact order total you verified with the provider.',
       )
+    }
     const title = refund
       ? fa
         ? 'ثبت بازپرداخت کامل'
