@@ -1,7 +1,7 @@
 import React from 'react'
 import { ArrowRight, ArrowUpRight, ArrowLeft, Rss, BookOpen, CalendarDays } from 'lucide-react'
 import { localized, pages, coverIndex } from '../shared/routes'
-import { Socials } from './Policies'
+import { Socials, PolicyParagraph } from './Policies'
 import { Estimator } from './Estimate'
 
 export function Footer({ fa, settings, route }) {
@@ -25,12 +25,21 @@ export function Footer({ fa, settings, route }) {
         <span>
           © {new Date().getUTCFullYear()} {settings.brand}
         </span>
-        <a href={to('/english-to-persian')}>
-          {fa ? 'ترجمه انگلیسی به فارسی' : 'English to Persian translation'}
-        </a>
-        <a href={to('/persian-to-english')}>
-          {fa ? 'ترجمه فارسی به انگلیسی' : 'Persian to English translation'}
-        </a>
+        {route === '/' ? (
+          <>
+            <a href="#how">{fa ? 'مراحل سفارش' : 'How it works'}</a>
+            <a href="#faq">{fa ? 'پرسش‌های متداول' : 'FAQ'}</a>
+          </>
+        ) : (
+          <>
+            <a href={to('/english-to-persian')}>
+              {fa ? 'ترجمه انگلیسی به فارسی' : 'English to Persian translation'}
+            </a>
+            <a href={to('/persian-to-english')}>
+              {fa ? 'ترجمه فارسی به انگلیسی' : 'Persian to English translation'}
+            </a>
+          </>
+        )}
         <a href={localized(route, !fa)} hrefLang={fa ? 'en' : 'fa'} lang={fa ? 'en' : 'fa'}>
           {fa ? 'English' : 'فارسی'}
         </a>
@@ -39,7 +48,7 @@ export function Footer({ fa, settings, route }) {
   )
 }
 
-export function ServiceLinks({ fa }) {
+function ServiceLinks({ fa }) {
   return (
     <div className="service-links">
       {['/english-to-persian', '/persian-to-english'].map((path) => (
@@ -106,20 +115,12 @@ function PostCard({ post, fa, feature = false }) {
   )
 }
 
-export function Latest({ posts, fa, related = false }) {
+function Related({ posts, fa }) {
   if (!posts.length) return null
   return (
     <section className="post-strip">
       <div className="post-section-head">
-        <h2>
-          {related
-            ? fa
-              ? 'مقالات مرتبط'
-              : 'More to read'
-            : fa
-              ? 'تازه‌های وبلاگ'
-              : 'Latest from the blog'}
-        </h2>
+        <h2>{fa ? 'مقالات مرتبط' : 'More to read'}</h2>
         <a href={localized('/blog', fa)} className="link">
           {fa ? 'همه مقاله‌ها' : 'All articles'} <ArrowRight size={17} className="next-arrow" />
         </a>
@@ -144,8 +145,8 @@ function Blog({ posts, fa }) {
           </h1>
           <p>
             {fa
-              ? 'راهنماهای کاربردی برای نوشتن و ترجمه به فارسی و انگلیسی'
-              : 'Practical guides to writing and translating in English and Persian.'}
+              ? 'راهنماهای کاربردی برای آماده‌سازی فایل، انتخاب لحن و سفارش ترجمه'
+              : 'Practical guides to preparing documents, choosing a tone and ordering translations.'}
           </p>
         </div>
         {posts.length > 0 ? (
@@ -198,7 +199,7 @@ function Copy({ text, outline = false, fa }) {
             {part.slice(3)}
           </h2>
         ) : (
-          <p key={i}>{part}</p>
+          <PolicyParagraph key={i} text={part} />
         ),
       )}
     </div>
@@ -247,7 +248,7 @@ function Article({ post, posts, fa, settings }) {
         <Copy text={text} outline fa={fa} />
         <CTA fa={fa} />
       </article>
-      <Latest posts={posts} fa={fa} related />
+      <Related posts={posts} fa={fa} />
     </main>
   )
 }
@@ -324,13 +325,19 @@ export function PublicPage({ route, fa, post, posts, settings, estimateProps }) 
         ) : (
           info && (
             <>
+              {route === '/rules' && (
+                <small className="policy-version">
+                  {fa ? 'نسخه ' : 'Version '}
+                  {settings.rulesVersion.toLocaleString(fa ? 'fa' : 'en')}
+                </small>
+              )}
               <Copy text={settings[route.slice(1) + (fa ? 'Fa' : 'En')]} />
               <CTA fa={fa} />
             </>
           )
         )}
       </article>
-      {service && <Latest {...{ fa, posts }} related />}
+      {service && <Related {...{ fa, posts }} />}
     </main>
   )
 }

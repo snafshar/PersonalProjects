@@ -25,14 +25,43 @@ try {
   }
   for (const lang of ['', '/fa']) {
     await page.goto(base + lang, { waitUntil: 'networkidle' })
+    await page.evaluate(async (fa) => {
+      const logo = document.querySelector('header .brand').cloneNode(true)
+      const print = document.createElement('main')
+      print.className = 'social-card'
+      print.innerHTML = `
+        <div class="card-name"></div>
+        <h1>${fa ? 'واژه‌های شما،' : 'Your words,'}
+          <em>${fa ? 'به هر زبانی' : 'in any language.'}</em>
+        </h1>
+        <p>${fa ? 'سفارش ترجمه اسناد' : 'Document translation'}</p>
+        <div class="landmark west"></div>
+        <div class="landmark east"></div>
+        <svg viewBox="0 0 1200 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M288 90 C400 188 536 161 603 124 C718 63 611 16 585 75 C548 157 823 204 913 75" stroke="#315eea" stroke-dasharray="6 8" stroke-linecap="round" stroke-width="2.5"/>
+          <circle cx="288" cy="90" r="7" fill="#e25534"/><circle cx="913" cy="75" r="7" fill="#e25534"/>
+        </svg>`
+      print.querySelector('.card-name').append(logo)
+      document.body.replaceChildren(print)
+      const atlas = new Image()
+      atlas.src = '/atlas.webp'
+      await atlas.decode()
+    }, !!lang)
     await page.addStyleTag({
       content: `
-    .hero {min-height:630px;height:630px;padding-top:115px;background:url('/landscape.webp') no-repeat center bottom/100% auto;display:flex;flex-direction:column;justify-content:start;align-items:center}
-    .hero h1{font-size:85px}
-    .hero h1:lang(fa){font-size:63px}
-    .hero::before{content:'';display:block;width:87px;height:78px;background:url('/nava.svg') center/contain no-repeat;margin-bottom:26px}
-    .hero > :not(h1,.tagline),header,footer,main > :not(.hero){display:none}
-  `,
+      .social-card{position:relative;isolation:isolate;text-align:center;background:#fcf8ef;height:630px;width:1200px;overflow:hidden;padding-top:74px;color:#162744}
+      .social-card .brand{display:inline-flex;font:740 44px/1 'DM Sans Variable';letter-spacing:-.055em;gap:12px}
+      .card-name img{width:63px;height:auto}
+      .social-card h1{font:500 99px/1.04 var(--serif);font-variation-settings:'opsz' 60;margin:55px auto 31px;letter-spacing:-.055em}
+      .social-card h1 em{display:block;color:#2453d5}
+      .social-card:lang(fa) h1{font:670 80px/1.35 'Vazirmatn Variable';letter-spacing:-.02em;margin-top:45px;margin-bottom:19px}
+      .social-card:lang(fa) em{font-style:normal}
+      .social-card p{font-size:25px;font-weight:550;letter-spacing:.015em}
+      .social-card .landmark{position:absolute;bottom:15px;width:346px;height:346px;background:url('/atlas.webp') no-repeat 0 0 / 400% 400%;mix-blend-mode:multiply;clip-path:inset(5px);z-index:-1}
+      .social-card .west{left:-51px}
+      .social-card .east{right:-55px;background-position:33.333% 0}
+      .social-card svg{position:absolute;bottom:19px;left:0;width:1200px;z-index:-1}
+      `,
     })
     await capture(lang ? 'translation-fa' : 'translation')
   }

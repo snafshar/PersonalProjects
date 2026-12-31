@@ -1,3 +1,5 @@
+import { dataApi } from './data-admin.mjs'
+import { parsePair } from '../shared/languages.js'
 import { ticketApi } from './tickets.mjs'
 import { paymentRoute } from '../shared/currency.js'
 import { queueNotice, createMailService } from './mail-queue.mjs'
@@ -10,7 +12,7 @@ import { blogAdmin, setupBlog } from './blog.mjs'
 import { contactAdmin, setupContact, submitContact } from './contact.mjs'
 import { analyze } from './analyze.mjs'
 import { authenticate, currentUser, register, setSession } from './auth.mjs'
-import { maxFileSize, orderFields, write, audit, userFields } from './db.mjs'
+import { maxFileSize, orderFields, orderListFields, write, audit, userFields } from './db.mjs'
 
 import { getSettings, adminApi } from './admin.mjs'
 import { createCaptcha } from './captcha.mjs'
@@ -25,7 +27,7 @@ export function requireConsent(input, settings) {
     throw new HttpError(409, 'The rules have changed. Please review them again.')
 }
 
-export async function analyzeUpload({ fileName, base64 }) {
+export async function analyzeUpload({ fileName, base64, direction }) {
   const name = field(fileName, 'the file name', 255)
   if (/[\\/\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name)) {
     throw new HttpError(400, 'Choose a different file name.')
@@ -37,7 +39,7 @@ export async function analyzeUpload({ fileName, base64 }) {
   if (source.toString('base64') !== base64) throw new HttpError(400, 'Invalid document encoding.')
   let words
   try {
-    words = await analyze(name, source)
+    words = await analyze(name, source, direction)
   } catch (error) {
     if (error.status === 400 || error.status === 503) throw new HttpError(error.status, error.message)
     throw error
@@ -45,10 +47,20 @@ export async function analyzeUpload({ fileName, base64 }) {
   return { name, source, words }
 }
 
+function validatedPair(input, settings) {
+  try {
+    return parsePair(input, settings)
+  } catch (e) {
+    if (e instanceof RangeError) throw new HttpError(400, e.message)
+    throw e
+  }
+}
+
 async function documentInput(req, db, submit = false) {
   const input = await readJson(req, uploadLimit)
   const { direction, plan = 'standard' } = input
-  if (!['en-fa', 'fa-en'].includes(direction) || !(submit ? fixedPlans : allPlans).includes(plan))
+  validatedPair(input, getSettings(db))
+  if (!(submit ? fixedPlans : allPlans).includes(plan))
     throw new HttpError(400, 'Choose a language direction and a translation plan.')
   if (submit) requireConsent(input, getSettings(db))
   const notes = field(input.notes, 'the notes', 4000, false)
@@ -199,6 +211,7 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
     if (path.startsWith('/api/admin/')) {
       if (!user.admin) throw new HttpError(403, 'Administrator access required.')
       const action = () => {
+        if (/^\/api\/admin\/data(?:\/|$)/.test(path)) return dataApi(db, req, res, path, user)
         if (path === '/api/admin/mail' || path.startsWith('/api/admin/mail/'))
           return mail.api(req, path, user)
         if (/^\/api\/admin\/tickets(?:\/|$)/.test(path)) return ticketApi(db, req, res, path, user, true)
@@ -256,6 +269,7 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
           const settings = getSettings(db)
           if (!settings.ordersOpen) throw new HttpError(403, 'New orders are paused.')
           requireConsent(input, settings)
+          const { sourceName, targetName } = validatedPair(input, settings)
           const { price, hours, certificate } = estimateFor(settings, plan, words)
           if (
             input.quoteCents !== words * settings.cents[plan] ||
@@ -269,8 +283,8 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
           const currency = requestedCurrency(input.paymentCurrency)
           const order = db
             .prepare(
-              `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,paymentCurrency,paymentMethod)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING ${orderFields}`,
+              `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,paymentCurrency,paymentMethod,sourceName,targetName)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING ${orderFields}`,
             )
             .get(
               user.id,
@@ -287,6 +301,8 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
               Number(certificate),
               currency,
               paymentRoute(currency),
+              sourceName,
+              targetName,
             )
           queueNotice(db, 'order.received', order)
           res.statusCode = 201
@@ -297,7 +313,7 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
     if (key === 'GET /api/orders') {
       return {
         orders: db
-          .prepare(`SELECT ${orderFields} FROM orders WHERE userId = ? ORDER BY id DESC`)
+          .prepare(`SELECT ${orderListFields} FROM orders WHERE userId = ? ORDER BY id DESC`)
           .all(user.id)
           .map(customerOrder),
       }
@@ -309,7 +325,7 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
       const handle = () => ticketApi(db, req, res, path, user)
       return req.method === 'GET' ? handle() : limit(req, 'writes', handle)
     }
-    if (/^\/api\/orders\/\d+\/(?:payment|report|currency|pay\/\d+)$/.test(path)) {
+    if (/^\/api\/orders\/\d+\/(?:payment|report|currency|offer|pay\/\d+)$/.test(path)) {
       const handle = () => paymentApi(db, req, res, path, user)
       return req.method === 'GET' ? handle() : limit(req, 'writes', handle)
     }

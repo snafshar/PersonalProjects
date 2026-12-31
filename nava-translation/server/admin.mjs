@@ -1,9 +1,10 @@
+import { languages } from '../shared/languages.js'
 import { currencySettings, updateOrder } from './payments.mjs'
 import { listTickets } from './tickets.mjs'
 import { newInquiryCount } from './contact.mjs'
 import { chatUrl } from '../shared/chats.js'
 import { currentUser } from './auth.mjs'
-import { siteSettings, audit, maxFileSize, orderFields, userFields, write } from './db.mjs'
+import { siteSettings, audit, maxFileSize, orderListFields, userFields, write } from './db.mjs'
 import { completeOrder } from './delivery.mjs'
 import { fixedPlans, allPlans } from '../shared/rates.js'
 import { field, HttpError, readJson, downloadOrder } from './api.mjs'
@@ -110,6 +111,19 @@ function saveSettings(db, actor, input) {
   if (input.rulesVersion !== undefined && input.rulesVersion !== saved.rulesVersion) {
     throw new HttpError(409, 'The rules have changed. Refresh before editing.')
   }
+  if (input.disabledLanguages !== undefined) {
+    const disabled = input.disabledLanguages
+    const known = new Set(languages.map((x) => x.code))
+    if (
+      !Array.isArray(disabled) ||
+      disabled.some((code) => !known.has(code)) ||
+      new Set(disabled).size !== disabled.length ||
+      known.size - disabled.length < 2
+    )
+      throw new HttpError(400, 'Keep at least two available languages and use valid language codes.')
+    settings.disabledLanguages = disabled
+  }
+  if (input.allowUnlisted !== undefined) settings.allowUnlisted = Boolean(flag(input.allowUnlisted))
   if (input.currencies !== undefined) settings.currencies = currencySettings(input.currencies)
   if (input.cents !== undefined) {
     const rates = input.cents
@@ -271,7 +285,7 @@ function overview(db) {
   return {
     unread: newInquiryCount(db),
     users: db.prepare(`SELECT ${accountColumns} FROM users ORDER BY id DESC`).all(),
-    orders: db.prepare(`SELECT ${orderFields} FROM orders ORDER BY id DESC`).all(),
+    orders: db.prepare(`SELECT ${orderListFields} FROM orders ORDER BY id DESC`).all(),
     tickets,
     audit: db
       .prepare('SELECT id,actorId,action,target,createdAt FROM audit ORDER BY id DESC LIMIT 500')

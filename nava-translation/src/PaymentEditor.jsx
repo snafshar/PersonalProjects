@@ -1,3 +1,4 @@
+import { StaffOffer, awaitingQuote } from './Requote'
 import {
   convertUsd,
   formatMinor,
@@ -183,12 +184,13 @@ function LocalTerms({ item, fa, rate, total, setTotal, enabled, canEdit, assigni
   )
 }
 
-export default function PaymentEditor({ item, fa, groups, label, currencies }) {
+export default function PaymentEditor({ item, fa, groups, label, currencies, save, busy }) {
   const t = (en, ir) => (fa ? ir : en)
   const [action, setAction] = useState(item.paymentStatus)
   const [state, setState] = useState(item.status)
   const [link, setLink] = useState(item.paymentUrl || '')
   const changedLink = link.trim() !== (item.paymentUrl || '')
+  const [offer, setOffer] = useState(null)
   const [events, setEvents] = useState([])
   const [currentCurrencies, setCurrentCurrencies] = useState(null)
   const [total, setTotal] = useState('')
@@ -204,12 +206,20 @@ export default function PaymentEditor({ item, fa, groups, label, currencies }) {
   const paid = item.paymentStatus === 'paid'
   const refunded = item.paymentStatus === 'refunded'
   const verify = action !== item.paymentStatus && action !== 'reject'
-  const canEdit = !cancelled && !pending && !paid && !refunded && state !== 'cancelled' && !verify
+  const canEdit =
+    !awaitingQuote(offer) &&
+    !cancelled &&
+    !pending &&
+    !paid &&
+    !refunded &&
+    state !== 'cancelled' &&
+    !verify
   useEffect(() => {
     let active = true
     api('/admin/orders/' + item.id + '/payment')
       .then((data) => {
         if (active) {
+          setOffer(data.offer)
           setEvents(data.events)
           setCurrentCurrencies(data.currencies)
         }
@@ -223,6 +233,7 @@ export default function PaymentEditor({ item, fa, groups, label, currencies }) {
   }, [item.id, item.revision])
   return (
     <div className="admin-payment">
+      <StaffOffer {...{ item, fa, offer, busy, save }} />
       {local && <LocalTerms {...{ item, fa, rate, total, setTotal, enabled, canEdit, assigning }} />}
       {pending && (
         <div className="payment-admin-record review">

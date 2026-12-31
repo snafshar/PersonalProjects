@@ -168,8 +168,9 @@ test('public URLs render unique bilingual HTML, canonical links, social metadata
         'hreflang="en" href="' + origin + path + '"',
         'hreflang="x-default" href="' + origin + path + '"',
         'hreflang="fa" href="' + origin + faPath(path) + '"',
-        'type="application/rss+xml"',
-        'href="' + origin + (fa ? '/fa' : '') + '/feed.xml"',
+        ...(post || path === '/blog'
+          ? ['type="application/rss+xml"', 'href="' + origin + (fa ? '/fa' : '') + '/feed.xml"']
+          : []),
         'property="og:locale" content="' + (fa ? 'fa_IR' : 'en_US') + '"',
         'property="og:url" content="' + url + '"',
         'property="og:image" content="' + origin + '/',
@@ -303,7 +304,7 @@ test('publish, private revision, update and unpublish invalidate the correct pub
   const listed = async (expected) => {
     for (const route of lists) {
       const { text } = await get(route)
-      assert.equal(text.includes(path), expected, route)
+      assert.equal(text.includes(path), expected && route !== '/' && route !== '/fa', route)
       assert.ok(!text.includes('Private changes'), route)
     }
   }
@@ -384,5 +385,36 @@ test('GET, HEAD, gzip and conditional responses share a validator without duplic
     const cached = await get(path, { headers: { 'if-none-match': headers.etag }, status: 304 })
     assert.equal(cached.text, '')
     assert.equal(cached.headers.etag, headers.etag)
+  }
+})
+
+test('homepages exclude articles and RSS, with multilingual service descriptions and explicit AI rules', async (t) => {
+  const { get } = await setup(t)
+  for (const fa of [false, true]) {
+    const prefix = fa ? '/fa' : ''
+    const home = await get(prefix || '/')
+    const state = JSON.parse(
+      home.text.match(/<script id="page-data" type="application\/json">([^<]+)<\/script>/)[1],
+    )
+    assert.deepEqual(state.posts, [])
+    assert.equal(state.post, null)
+    assert.doesNotMatch(
+      home.text,
+      /Latest from the blog|تازه‌های وبلاگ|application\/rss\+xml|post-strip|BlogPosting|\/blog\//,
+    )
+    for (const post of posts) assert.equal(home.text.includes(post.slug), false)
+    const page = structured(home.text)('WebPage')
+    assert.match(page.name, fa ? /هر زبان/ : /Any Language/)
+    assert.equal(page.mainEntity['@type'], 'Service')
+    const rules = await get(prefix + '/rules')
+    assert.match(
+      rules.text,
+      fa
+        ? /تا ۱۰۰٪ ترجمه با هوش مصنوعی/
+        : /the translations may use AI up to 100% unless it is denied or limited by the customer in the notes section which may affect the price/,
+    )
+    assert.match(rules.text, /class="ai-disclosure"/)
+    const about = await get(prefix + '/about')
+    assert.match(about.text, fa ? /هوش مصنوعی/ : /AI may produce up to 100%/)
   }
 })

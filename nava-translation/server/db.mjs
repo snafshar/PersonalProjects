@@ -1,3 +1,5 @@
+import { setupOffers } from './offers.mjs'
+import { setupData } from './data-admin.mjs'
 import { setupMail } from './mail-queue.mjs'
 import { setupTickets } from './tickets.mjs'
 import { setupPayments } from './payments.mjs'
@@ -7,7 +9,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stepsFa, stepsEn, faqFa, faqEn } from '../shared/home.js'
 import { setupPlans } from './plan-schema.mjs'
-import { upgradePaymentContent, upgradePlanContent } from './plan-content.mjs'
+import { upgradeGlobalContent, upgradePaymentContent, upgradePlanContent } from './plan-content.mjs'
 import { cents, turnaround, certificates } from '../shared/rates.js'
 import { aboutEn, aboutFa, rulesEn, rulesFa } from '../shared/content.js'
 
@@ -17,7 +19,11 @@ export const maxFileSize = 10 * 1024 * 1024
 export const userFields =
   'id, name, email, phone, admin, consentVersion, consentAt, mailLanguage, emailAlerts'
 export const orderFields =
-  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId, revision, paymentReportedAt, paymentReport, paymentReference, paidAt, refundReference, refundedAt, paymentNote, paymentCurrency, paymentMethod, paymentMinor, paymentRate, acceptedAt, pausedAt'
+  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId, revision, paymentReportedAt, paymentReport, paymentReference, paidAt, refundReference, refundedAt, paymentNote, paymentCurrency, paymentMethod, paymentMinor, paymentRate, acceptedAt, pausedAt, sourceName, targetName, purgedAt'
+
+export const orderListFields =
+  orderFields +
+  ', (SELECT status FROM priceOffers WHERE orderId=orders.id ORDER BY id DESC LIMIT 1) AS offerStatus'
 
 // Keep related changes and their audit entry atomic, including when a separate
 // operator process is active. The callback must be synchronous.
@@ -92,7 +98,12 @@ function migrate(db) {
   setupTickets(db)
   setupPayments(db)
   setupMail(db)
+  setupOffers(db)
+  setupData(db)
   const defaults = {
+    globalVersion: 1,
+    disabledLanguages: [],
+    allowUnlisted: true,
     currencies: { USD: '1' },
     currencyVersion: 1,
     plansVersion: 1,
@@ -124,8 +135,9 @@ function migrate(db) {
     bannerFa: '',
     brand: 'Nava',
     accent: '#315eea',
-    taglineEn: 'Professional human translation in both directions.',
-    taglineFa: 'ترجمه تخصصی توسط مترجمان حرفه‌ای در هر دو جهت',
+    taglineEn: 'Choose two languages and upload a document for a price and delivery estimate.',
+    taglineFa:
+      'زبان‌های مبدأ و مقصد را انتخاب کنید و برای برآورد هزینه و زمان تحویل، فایل خود را بارگذاری کنید.',
     showPrices: true,
     revision: 1,
   }
@@ -136,9 +148,10 @@ function migrate(db) {
   } else {
     const saved = JSON.parse(row.data)
     const settings = { ...defaults, ...saved, cents: { ...cents, ...saved.cents } }
-    if (!saved.plansVersion || !saved.currencyVersion) {
+    if (!saved.plansVersion || !saved.currencyVersion || !saved.globalVersion) {
       if (!saved.plansVersion) upgradePlanContent(settings, defaults)
       if (!saved.currencyVersion) upgradePaymentContent(settings)
+      if (!saved.globalVersion) upgradeGlobalContent(settings, defaults)
       settings.revision++
       settings.rulesVersion++
       db.prepare('INSERT INTO rulesHistory (version,rulesEn,rulesFa) VALUES (?,?,?)').run(
@@ -149,7 +162,11 @@ function migrate(db) {
       audit(
         db,
         null,
-        !saved.currencyVersion ? 'Payment and notification policy upgrade' : 'Plan and policy upgrade',
+        !saved.globalVersion
+          ? 'Multilingual service and AI policy upgrade'
+          : !saved.currencyVersion
+            ? 'Payment and notification policy upgrade'
+            : 'Plan and policy upgrade',
         'Rules v' + settings.rulesVersion,
       )
     }
@@ -198,6 +215,17 @@ export function openDatabase(
     ) STRICT;
     CREATE INDEX IF NOT EXISTS ticket_messages ON messages(ticketId);
   `)
-  write(db, () => migrate(db))
+  // Rebuild referenced SQLite tables in one transaction. Validate all links
+  // before committing, then enforce constraints on every normal operation.
+  db.exec('PRAGMA foreign_keys=OFF')
+  try {
+    write(db, () => {
+      migrate(db)
+      if (db.prepare('PRAGMA foreign_key_check').get())
+        throw Error('Database upgrade failed referential integrity checks.')
+    })
+  } finally {
+    db.exec('PRAGMA foreign_keys=ON')
+  }
   return db
 }

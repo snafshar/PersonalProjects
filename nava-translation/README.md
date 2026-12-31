@@ -1,14 +1,29 @@
-# Nava
+# Nava 2.0
 
-Nava is a bilingual web app for ordering English–Persian document translations. Customers can estimate price and turnaround before registration, order a fixed plan or request a Custom quote, download their files and exchange support messages. The language switch changes the interface and reading direction independently of the selected translation direction.
+Nava accepts document translation requests between any two languages. Its English and Persian interfaces support both reading directions. Customers can estimate price and turnaround before registration, order a fixed plan or request a Custom quote, download their files and exchange support messages. The language switch changes the interface and reading direction independently of the selected translation direction.
 
 ![Nava homepage with the document estimate form between illustrations of London and Isfahan](docs/homepage.png)
 
 Staff manage translations through the bilingual control panel. Customers pay through a link assigned by staff to their specific order. Staff verify the transaction with the payment provider and update its status manually. Nava can send transactional email through your SMTP provider. It does not collect card data, transfer funds, issue refunds or generate translations.
 
+## Version 2
+
+- Choose a source and target by English, Persian or local name, or by language code. The [catalogue](shared/languages.js) includes 346 languages and variants. Customers can type an unlisted language or dialect on either side. **Site settings → Languages** controls the catalogue and unlisted requests. Check actual availability before committing to a job. Existing orders keep their languages if the selection later changes.
+- The cream homepage pairs the two languages with illustrated postage stamps. There are 32 landmark illustrations, some shared by regional variants. Other languages get a globe stamp with their name and initial. Blog articles stay in the standalone journal.
+- Document counts use Unicode word segmentation. Changing the source after upload refreshes the count, price and time. The server independently checks the file and terms when the customer submits.
+- The bilingual rules explain that AI may be used for up to 100% of translation unless the customer limits or prohibits it in the notes. Read those instructions before accepting work or assigning a payment link. The ordering application does not send documents to an AI service. The translation team is responsible for respecting the agreed limits.
+- If the scope, AI limits or language pair change the estimate, use **Orders → Propose a different price or delivery time**. Enter the full revised USD price, hours and reason. Customers review the latest offer in **Payment details**. An open or declined revision pauses checkout. Acceptance records the current rules version and updates the total. Only then can staff assign a payment link. For Custom, agree on the scope and price in **Custom proposals**.
+- **Control panel → Database** supports record search, record creation, protected editing and deletion, scoped CSV downloads and encrypted recovery copies. See [data management and recovery](docs/database.md).
+
+### Upgrading from version 1
+
+The `nava-v1` tag preserves the earlier source. Before upgrading, stop writes and take a verified SQLite snapshot with the SQLite backup API or the CLI's `.backup` command. Keep it outside the repository and web root. Try the upgrade on a private copy first. Install dependencies, run the build, then start with the correct `DATA_DIR`. The migration checks foreign keys before committing, expands language storage, preserves user roles, existing orders and historical consent, and adds a new bilingual rules version. Review any customized copy and confirm site settings, administrator access, order history and file downloads before opening to traffic.
+
+To roll back, stop the service, preserve the current database separately, then use the previous release with a copy of the pre-upgrade snapshot in a clean data directory. Reconcile any activity after the snapshot, including provider transactions and payment links. Running version 1 directly against a migrated database is unsupported.
+
 ## Run locally
 
-Use Linux with Node.js 24.2 or newer, npm, Python 3, Poppler's `pdftotext` and util-linux's `prlimit`. On Debian or Ubuntu, the document tools come from `python3 poppler-utils util-linux`.
+Use Linux with Node.js 24.2 or newer, npm, Python 3, Poppler's `pdftotext` and util-linux's `prlimit`. The multilingual certificate renderer uses the system Python, GdkPixbuf, SVG loader and fonts with coverage for the requested scripts. On Debian or Ubuntu, install `python3 python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common fonts-noto-core fonts-noto-cjk poppler-utils util-linux`. Add fonts for any other scripts you serve.
 
 From this directory, run
 
@@ -42,7 +57,7 @@ The named volume persists the database. For console commands in a running contai
 
 ### Daily operations
 
-- **Overview** shows active orders, payments recorded as paid, account and ticket counts, missing payment links and recent activity.
+- **Overview** shows active orders, paid totals by currency, account and ticket counts, missing payment links and recent activity.
 - **Orders** lets staff inspect order details and consent, download originals, change order status and upload or replace translations. Uploading a translation marks the order completed and makes it available to the customer.
 - **Custom proposals** lets staff review private requests, download an attached document, decline a request or send and revise a quote. Enter the total in USD and the expected turnaround in hours. Confirm the scope and whether a certificate is included. Customers can review the latest quote under **My account → Custom proposals**. Acceptance creates one order and opens its payment page. A request without an attachment can be quoted on scope alone. Arrange a secure transfer of the required documents before starting work.
 - **Payments** lists orders awaiting a link or verification and records full payments and refunds. Follow the [payment workflow](#payments-and-reconciliation) below.
@@ -90,7 +105,7 @@ The application starts with sending switched off. **Control panel → Email noti
 Verify your sender domain and provider policies, including SPF, DKIM and DMARC. Check that the account URL is reachable by intended recipients. Use **Send test email** to test your own authenticated administrator mailbox, inspect the delivery log, and enable notifications and the desired event groups. Existing events are never replayed on initial activation. The contact inbox still uses a staff email client for direct replies to guests.
 
 - Customers and active admins can change their email language and turn alerts off under **Personal information**. Existing accounts default to English. New accounts start in the sign-up language. An admin who also owns an order receives a single customer message for that event.
-- Events include order receipt and staff acceptance, progress, pauses, cancellation, reopening, delivery and replacements, payment links, reports, reviews, verification and refunds, Custom proposals and quotes, and ticket updates. Buttons lead to authenticated pages. Email excludes uploaded files, notes, payment URLs, amounts, provider references and ticket bodies. Verify account email ownership independently before enabling sensitive communications.
+- Events include order receipt and staff acceptance, progress, pauses, cancellation, reopening, delivery and replacements, revised estimates and responses, payment links, reports, reviews, verification and refunds, Custom proposals and quotes, and ticket updates. Buttons lead to authenticated pages. Email excludes uploaded files, notes, payment URLs, amounts, provider references and ticket bodies. Verify account email ownership independently before enabling sensitive communications.
 - SQLite queues events in the same transaction as the change. The running web process checks the queue every five seconds, revalidates account access and suppresses obsolete checkout invitations. It retries transient failures after 1, 5, 30 and 120 minutes. Each message keeps its ID across attempts. An interrupted send can be retried after a three-minute lease. SMTP acceptance cannot guarantee inbox delivery or exactly-once receipt if the connection drops. Investigate failures before using **Retry**. A stopped or sleeping server sends only when running again.
 - The control panel shows masked recipients and the latest 100 records. The queue stores references, delivery metadata, a masked address and an address fingerprint. Apply your retention policy to the database and its backups. Never commit environment files or customer data.
 
@@ -176,7 +191,7 @@ npm test
 CHROMIUM=/usr/bin/chromium npm run test:browser
 ```
 
-The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The browser suite uses Playwright Core with an installed Chromium executable. It covers all five plans, Persian uploads, price and time changes, proposal review and acceptance, private certificates, CAPTCHA, consent, account access, payment link assignment, private checkout redirects, USD, EUR, JPY, KWD and IRR test cases, payment verification, full refunds, simulated email delivery and retries, delivery, profile updates, ticket replies and reopening, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server.
+The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The browser suite uses Playwright Core with an installed Chromium executable. It covers all five plans, Persian uploads, price and time changes, proposal review and acceptance, private certificates, CAPTCHA, consent, account access, payment link assignment, private checkout redirects, USD, EUR, JPY, KWD and IRR test cases, payment verification, full refunds, simulated email delivery and retries, delivery, profile updates, ticket replies and reopening, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server. Additional scenarios cover bilingual language search, unlisted pairs, source changes, language availability, customer approval of revised charges, stale terms, database actions and protected downloads. Test mailers and example payment links keep the suite independent of external providers.
 
 ## Before accepting customer documents
 

@@ -192,3 +192,19 @@
     padding-block: 8px;
   }
 }
+
+.policy-copy .ai-disclosure,
+.read-copy .ai-disclosure {
+  padding: 1em 1.15em;
+  border-inline-start: 3px solid var(--blue);
+  background: #f1f5ff;
+  color: var(--ink);
+  border-radius: 0.5rem;
+}
+.ai-disclosure strong {
+  font-weight: 600;
+}
+.policy-version {
+  color: var(--muted);
+  font-size: 15px;
+}

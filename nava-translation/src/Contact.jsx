@@ -132,8 +132,8 @@ export default function Contact({ fa, settings, support }) {
           </h1>
           <p>
             {fa
-              ? 'درباره ترجمه فارسی و انگلیسی سؤالی دارید؟ برای راهنمایی درباره هزینه و زمان تحویل، نوع سند، تعداد تقریبی کلمات و مهلت مورد نظرتان را بنویسید.'
-              : 'Need help with an English or Persian translation? For questions about cost or timing, tell us the document type, approximate word count and preferred deadline.'}
+              ? 'برای پرسش درباره هزینه و زمان تحویل، زبان‌های مبدأ و مقصد، نوع سند، تعداد تقریبی کلمات و مهلت مورد نظرتان را بنویسید.'
+              : 'For a price and delivery estimate, tell us the source and target languages, document type, approximate word count and preferred deadline.'}
           </p>
           {settings.contactEmail && (
             <a className="contact-email" href={'mailto:' + settings.contactEmail}>

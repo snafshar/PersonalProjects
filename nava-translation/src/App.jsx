@@ -15,6 +15,8 @@ import Auth from './Auth'
 
 import './extras.css'
 import './public.css'
+import { initialPair } from './Languages'
+import './World.css'
 const Account = React.lazy(() => import('./Account'))
 const Payment = React.lazy(() => import('./Payment'))
 const Control = React.lazy(() => import('./Control'))
@@ -121,9 +123,12 @@ export default function App({ initial }) {
   const [user, setUser] = useState(undefined)
   const [draft, setDraft] = useState(() => ({
     ...emptyDraft,
-    direction: route === '/persian-to-english' ? 'fa-en' : 'en-fa',
+    direction: initialPair(initial.settings || {}, route === '/persian-to-english'),
   }))
   const [settings, setSettings] = useState(initial.settings)
+  function resetDraft() {
+    setDraft({ ...emptyDraft, direction: initialPair(settings, route === '/persian-to-english') })
+  }
   const [loadError, setLoadError] = useState(false)
   async function refresh() {
     try {
@@ -157,7 +162,7 @@ export default function App({ initial }) {
     }
     function expired() {
       setUser(null)
-      setDraft(emptyDraft)
+      resetDraft()
     }
     navigate()
     window.addEventListener('hashchange', navigate)
@@ -189,7 +194,7 @@ export default function App({ initial }) {
     try {
       await api('/signout', {})
       setUser(null)
-      setDraft(emptyDraft)
+      resetDraft()
       setNotice('')
       location.hash = 'top'
     } catch {
@@ -216,12 +221,12 @@ export default function App({ initial }) {
     setDraft,
     onContinue: () => open('new'),
     onProposal: (proposal) => {
-      setDraft(emptyDraft)
+      resetDraft()
       go('proposals')
       setNotice(fa ? 'درخواست سفارشی ثبت شد' : 'Proposal #' + proposal.id + ' submitted')
     },
     onSubmit: (order) => {
-      setDraft(emptyDraft)
+      resetDraft()
       go('payment/' + order.id)
       setNotice(fa ? 'سفارش ثبت شد' : 'Order #' + order.id + ' submitted')
     },
@@ -256,7 +261,7 @@ export default function App({ initial }) {
             draft.doc ||
             draft.chosen ||
             draft.custom ||
-            draft.direction !== (route === '/persian-to-english' ? 'fa-en' : 'en-fa')
+            draft.direction !== initialPair(settings, route === '/persian-to-english')
           ) {
             history.replaceState(null, '', dest)
             setFa(!fa)
@@ -275,7 +280,7 @@ export default function App({ initial }) {
             </main>
           )
         ) : user && tab?.startsWith('payment/') ? (
-          <Payment key={tab} fa={fa} id={tab.split('/')[1]} />
+          <Payment settings={settings} refresh={refresh} key={tab} fa={fa} id={tab.split('/')[1]} />
         ) : user && tab ? (
           <Account
             ticketRoute={ticketMatch?.[1] || ''}
@@ -295,7 +300,7 @@ export default function App({ initial }) {
         ) : (
           <>
             {route === '/' ? (
-              <Home {...estimateProps} choose={choose} support={() => open('tickets')} posts={posts} />
+              <Home {...estimateProps} choose={choose} support={() => open('tickets')} />
             ) : route === '/contact' ? (
               <Contact fa={fa} settings={settings} support={() => open('tickets')} />
             ) : (

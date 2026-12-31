@@ -1,3 +1,5 @@
+import { pairLabel } from '../shared/languages'
+import DataAdmin from './DataAdmin'
 import MailPanel from './MailPanel'
 import { formatMinor, minorDigits } from '../shared/currency'
 import { StaffTicket } from './Tickets'
@@ -5,6 +7,7 @@ import PaymentEditor, { paymentChange } from './PaymentEditor'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   LayoutDashboard,
+  Database,
   ClipboardList,
   BookOpen,
   Mail,
@@ -45,6 +48,7 @@ const tabs = [
   ['mail', Send, 'Email notifications', 'اعلان‌های ایمیلی'],
   ['blog', BookOpen, 'Blog', 'وبلاگ'],
   ['settings', Settings2, 'Site settings', 'تنظیمات سایت'],
+  ['data', Database, 'Database', 'پایگاه داده'],
   ['activity', History, 'Activity', 'رویدادها'],
 ]
 const groups = {
@@ -72,6 +76,13 @@ const words = {
   suspended: 'مسدود',
 }
 const label = (s, fa) => (fa ? words[s] || s : s[0].toUpperCase() + s.slice(1).replaceAll('_', ' '))
+const waitingForOffer = (order) =>
+  order.status === 'submitted' && ['pending', 'declined'].includes(order.offerStatus)
+const needsLink = (order) =>
+  order.status !== 'cancelled' &&
+  order.paymentStatus === 'unpaid' &&
+  !order.paymentUrl &&
+  !waitingForOffer(order)
 const status = (item, section) =>
   section === 'payments'
     ? item.paymentReportedAt
@@ -161,17 +172,21 @@ function Row({ item, section, people, fa, onClick }) {
         </small>
       </span>
       <span className="ctl-context">
-        {section === 'payments'
-          ? item.paidAt || item.refundedAt || item.paymentReportedAt
-            ? date(item.refundedAt || item.paidAt || item.paymentReportedAt, fa)
-            : item.paymentUrl
-              ? t('Link assigned', 'لینک ثبت شد')
-              : item.paymentStatus === 'unpaid' && item.status !== 'cancelled'
-                ? t('No link', 'بدون لینک')
-                : '—'
-          : item.createdAt
-            ? date(item.updatedAt || item.createdAt, fa)
-            : item.phone}
+        {waitingForOffer(item)
+          ? item.offerStatus === 'pending'
+            ? t('Awaiting approval', 'در انتظار تأیید مشتری')
+            : t('Estimate declined', 'برآورد رد شد')
+          : section === 'payments'
+            ? item.paidAt || item.refundedAt || item.paymentReportedAt
+              ? date(item.refundedAt || item.paidAt || item.paymentReportedAt, fa)
+              : item.paymentUrl
+                ? t('Link assigned', 'لینک ثبت شد')
+                : item.paymentStatus === 'unpaid' && item.status !== 'cancelled'
+                  ? t('No link', 'بدون لینک')
+                  : '—'
+            : item.createdAt
+              ? date(item.updatedAt || item.createdAt, fa)
+              : item.phone}
       </span>
       {item.price != null && (
         <strong dir="ltr">
@@ -211,9 +226,7 @@ function Overview({ data, fa, show, people }) {
     )
   })
   const review = data.orders.filter((o) => o.paymentReportedAt)
-  const missing = data.orders.filter(
-    (o) => o.status !== 'cancelled' && o.paymentStatus === 'unpaid' && !o.paymentUrl,
-  )
+  const missing = data.orders.filter(needsLink)
   return (
     <>
       <div className="ctl-metrics">
@@ -386,9 +399,7 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
           <div className="ctl-summary">
             <strong dir="ltr">{usd(item.price)} USD</strong>
             <span>
-              {item.direction === 'en-fa'
-                ? t('English to Persian', 'انگلیسی به فارسی')
-                : t('Persian to English', 'فارسی به انگلیسی')}
+              <bdi>{pairLabel(item, fa)}</bdi>
             </span>
             <span>
               {planName(item.plan, fa)}
@@ -434,59 +445,61 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
           )}
         </>
       )}
-      <form onSubmit={submit} onChange={() => setFormError('')}>
-        {order && <PaymentEditor {...{ item, fa, groups, label, currencies }} />}
-        {customer && (
-          <>
-            <label className="field">
-              {t('Full name', 'نام کامل')}
-              <input name="name" dir="auto" required maxLength={100} defaultValue={item.name} />
-            </label>
-            <div className="ctl-pair">
+      {(!item.purgedAt || item.paymentStatus === 'paid') && (
+        <form onSubmit={submit} onChange={() => setFormError('')}>
+          {order && <PaymentEditor {...{ item, fa, groups, label, currencies, save, busy }} />}
+          {customer && (
+            <>
               <label className="field">
-                {t('Email', 'ایمیل')}
-                <input
-                  name="email"
-                  type="email"
-                  dir="ltr"
-                  disabled={own}
-                  required
-                  maxLength={254}
-                  defaultValue={item.email}
-                />
+                {t('Full name', 'نام کامل')}
+                <input name="name" dir="auto" required maxLength={100} defaultValue={item.name} />
               </label>
-              <label className="field">
-                {t('Phone', 'تلفن')}
-                <input name="phone" type="tel" dir="ltr" maxLength={40} defaultValue={item.phone} />
-              </label>
-            </div>
-            {!own && (
-              <div className="ctl-permissions">
-                {[
-                  ['admin', t('Administrator', 'مدیر')],
-                  ['suspended', t('Suspend account', 'مسدود کردن حساب')],
-                  ['revokeSessions', t('Sign out all devices', 'خروج از همه دستگاه‌ها')],
-                ].map(([key, title]) => (
-                  <label key={key}>
-                    <input type="checkbox" name={key} defaultChecked={!!item[key]} />
-                    {title}
-                  </label>
-                ))}
+              <div className="ctl-pair">
+                <label className="field">
+                  {t('Email', 'ایمیل')}
+                  <input
+                    name="email"
+                    type="email"
+                    dir="ltr"
+                    disabled={own}
+                    required
+                    maxLength={254}
+                    defaultValue={item.email}
+                  />
+                </label>
+                <label className="field">
+                  {t('Phone', 'تلفن')}
+                  <input name="phone" type="tel" dir="ltr" maxLength={40} defaultValue={item.phone} />
+                </label>
               </div>
-            )}
-          </>
-        )}
-        {formError && (
-          <span className="error" role="alert">
-            {formError}
-          </span>
-        )}
-        <button className="btn" disabled={busy}>
-          <Check size={18} />
-          {t('Save changes', 'ذخیره تغییرات')}
-        </button>
-      </form>
-      {order && item.status !== 'cancelled' && (
+              {!own && (
+                <div className="ctl-permissions">
+                  {[
+                    ['admin', t('Administrator', 'مدیر')],
+                    ['suspended', t('Suspend account', 'مسدود کردن حساب')],
+                    ['revokeSessions', t('Sign out all devices', 'خروج از همه دستگاه‌ها')],
+                  ].map(([key, title]) => (
+                    <label key={key}>
+                      <input type="checkbox" name={key} defaultChecked={!!item[key]} />
+                      {title}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {formError && (
+            <span className="error" role="alert">
+              {formError}
+            </span>
+          )}
+          <button className="btn" disabled={busy}>
+            <Check size={18} />
+            {t('Save changes', 'ذخیره تغییرات')}
+          </button>
+        </form>
+      )}
+      {order && !item.purgedAt && item.status !== 'cancelled' && (
         <div className="ctl-deliver">
           <h3>{t('Delivery', 'تحویل ترجمه')}</h3>
           {item.plan === 'premium' && (
@@ -647,6 +660,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
     const text = [
       '#' + o.id,
       o.fileName,
+      o.direction && pairLabel(o, fa),
       o.subject,
       o.orderId && '#' + o.orderId,
       o.category,
@@ -669,7 +683,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
         : filter === 'urgent'
           ? o.priority === 'urgent'
           : filter === 'missing'
-            ? o.status !== 'cancelled' && o.paymentStatus === 'unpaid' && !o.paymentUrl
+            ? needsLink(o)
             : !filter || status(o, section) === filter
     return matches && text.includes(query.toLowerCase().trim())
   })
@@ -726,7 +740,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                 title
               )}
             </h1>
-            {!['settings', 'blog', 'inbox', 'proposals', 'mail'].includes(section) && (
+            {!['settings', 'blog', 'inbox', 'proposals', 'mail', 'data'].includes(section) && (
               <button
                 className="ctl-refresh"
                 aria-label={t('Refresh', 'به‌روزرسانی')}
@@ -749,6 +763,8 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
           )}
           {!data ? (
             busy && <p>{t('Loading…', 'در حال بارگیری…')}</p>
+          ) : section === 'data' ? (
+            <DataAdmin settings={settings} customers={data.users} fa={fa} refresh={reload} open={show} />
           ) : section === 'blog' ? (
             <BlogEditor fa={fa} settings={settings} />
           ) : section === 'mail' ? (

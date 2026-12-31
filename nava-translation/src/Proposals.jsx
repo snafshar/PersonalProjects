@@ -1,3 +1,4 @@
+import { pairLabel } from '../shared/languages'
 import { parseMinor, decimalMinor, orderUsdCents } from '../shared/currency.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, ClipboardList, Download, Plus, RefreshCw } from 'lucide-react'
@@ -229,6 +230,14 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
   const user = customers?.[p.userId]
   return (
     <div className="proposal-details">
+      {!!p.staffOrigin && (
+        <p className="ai-note">
+          {t(
+            'Prepared by Nava. Review the scope, AI instructions and quote before accepting. If you need changes, please contact support first.',
+            'این پیشنهاد را نوا آماده کرده است. پیش از پذیرش، شرح کار، شرایط استفاده از هوش مصنوعی و مبلغ را بررسی کنید. برای تغییرات ابتدا با پشتیبانی تماس بگیرید.',
+          )}
+        </p>
+      )}
       <dl>
         {admin && (
           <div>
@@ -253,9 +262,7 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
         <div>
           <dt>{t('Translation', 'ترجمه')}</dt>
           <dd>
-            {p.direction === 'en-fa'
-              ? t('English to Persian', 'انگلیسی به فارسی')
-              : t('Persian to English', 'فارسی به انگلیسی')}
+            <bdi>{pairLabel(p, fa)}</bdi>
           </dd>
         </div>
         <div>
@@ -304,7 +311,15 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
           <div>
             <dt>{t('Rules accepted', 'پذیرش قوانین')}</dt>
             <dd>
-              <bdi>v{p.consentVersion}</bdi> · {when(p.consentAt, fa)}
+              {p.consentAt ? (
+                <>
+                  <bdi>v{p.consentVersion}</bdi> · {when(p.consentAt, fa)}
+                </>
+              ) : p.acceptedAt ? (
+                t('See the accepted order', 'سفارش پذیرفته‌شده را ببینید')
+              ) : (
+                t('Awaiting customer consent', 'در انتظار پذیرش مشتری')
+              )}
             </dd>
           </div>
         )}

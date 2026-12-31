@@ -1,12 +1,25 @@
-// Called inside the database migration transaction. An accepted quote creates
-// one order. Until then a proposal has no order or payment fields.
-export function setupPlans(db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS proposals (
-      id INTEGER PRIMARY KEY,
+// SQLite stores one lowercase catalogue ID on each side of the dash. "other"
+// carries a separately validated label, never a placeholder on a certificate.
+const pairColumns = `
+      direction TEXT NOT NULL CHECK(
+        length(direction) BETWEEN 5 AND 35 AND direction GLOB '??*-??*'
+        AND direction NOT GLOB '*[^a-z0-9_-]*' AND direction NOT GLOB '*-*-*'
+        AND (direction='other-other' OR
+          substr(direction,1,instr(direction,'-')-1)<>substr(direction,instr(direction,'-')+1))
+      ),
+      sourceName TEXT NOT NULL DEFAULT '' CHECK(
+        CASE WHEN direction LIKE 'other-%' THEN length(sourceName) BETWEEN 1 AND 40 ELSE sourceName='' END
+      ),
+      targetName TEXT NOT NULL DEFAULT '' CHECK(
+        CASE WHEN direction LIKE '%-other' THEN length(targetName) BETWEEN 1 AND 40 ELSE targetName='' END
+        AND (direction<>'other-other' OR targetName<>sourceName COLLATE NOCASE)
+      )`
+
+const proposals = `
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       userId INTEGER NOT NULL REFERENCES users(id),
       createdAt TEXT NOT NULL,
-      direction TEXT NOT NULL CHECK(direction IN ('en-fa','fa-en')),
+      ${pairColumns},
       requestType TEXT NOT NULL CHECK(requestType IN ('urgent','organization','other')),
       organization TEXT NOT NULL,
       scope TEXT NOT NULL,
@@ -20,8 +33,9 @@ export function setupPlans(db) {
       words INTEGER NOT NULL,
       referencePrice REAL,
       referenceHours INTEGER,
-      consentVersion INTEGER NOT NULL,
-      consentAt TEXT NOT NULL,
+      consentVersion INTEGER,
+      consentAt TEXT,
+      staffOrigin INTEGER NOT NULL DEFAULT 0 CHECK(staffOrigin IN (0,1)),
       status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','quoted','accepted','declined')),
       revision INTEGER NOT NULL DEFAULT 1,
       quoteCents INTEGER,
@@ -30,29 +44,28 @@ export function setupPlans(db) {
       quoteNotes TEXT,
       reviewedAt TEXT,
       reviewerId INTEGER REFERENCES users(id),
-      acceptedAt TEXT
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS customer_proposals ON proposals(userId);
-  `)
-  const old = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='orders'").get()
-  if (old && db.prepare("SELECT 1 FROM pragma_table_info('orders') WHERE name='estimatedHours'").get())
-    return
-  // SQLite cannot extend a CHECK in place. Copy the complete old records by
-  // column name, keeping historical prices, consent, links, files and IDs.
-  db.exec(`
-    CREATE TABLE orders_next (
-      id INTEGER PRIMARY KEY,
+      acceptedAt TEXT,
+      CHECK ((staffOrigin=1 AND consentVersion IS NULL AND consentAt IS NULL) OR
+        (staffOrigin=0 AND consentVersion IS NOT NULL AND consentAt IS NOT NULL))`
+
+const orders = `
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       userId INTEGER NOT NULL REFERENCES users(id),
       createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
       fileName TEXT NOT NULL,
       source BLOB,
       hasSource INTEGER GENERATED ALWAYS AS (source IS NOT NULL) VIRTUAL,
-      direction TEXT NOT NULL CHECK (direction IN ('en-fa','fa-en')),
+      ${pairColumns},
       plan TEXT NOT NULL CHECK (plan IN ('standard','professional','express','premium','custom')),
       notes TEXT NOT NULL,
-      words INTEGER NOT NULL CHECK ((words>0 AND source IS NOT NULL) OR (plan='custom' AND words=0 AND source IS NULL)),
+      words INTEGER NOT NULL CHECK (
+        (words>0 AND source IS NOT NULL) OR (plan='custom' AND words=0 AND source IS NULL)
+        OR (purgedAt IS NOT NULL AND source IS NULL AND words>=0)
+      ),
       price REAL NOT NULL,
       status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted','in_progress','completed','cancelled')),
+      purgedAt TEXT CHECK (purgedAt IS NULL OR (status IN ('cancelled','completed') AND
+        source IS NULL AND delivery IS NULL AND certificatePdf IS NULL)),
       deliveryName TEXT,
       delivery BLOB,
       consentVersion INTEGER,
@@ -65,15 +78,53 @@ export function setupPlans(db) {
       certificateAt TEXT,
       certificatePdf BLOB,
       proposalId INTEGER UNIQUE REFERENCES proposals(id),
-      CHECK ((plan='custom') = (proposalId IS NOT NULL))
-    ) STRICT
-  `)
-  if (old) {
-    const columns =
-      'id,userId,createdAt,fileName,source,direction,plan,notes,words,price,status,deliveryName,delivery,consentVersion,consentAt,paymentStatus,paymentUrl'
-    db.exec(`INSERT INTO orders_next(${columns}) SELECT ${columns} FROM orders;
-             DROP TABLE orders;`)
+      CHECK ((plan='custom') = (proposalId IS NOT NULL))`
+
+function columns(db, table) {
+  // Exclude the virtual hasSource column. SQLite recomputes it on insert.
+  return db.prepare(`PRAGMA table_info(${table})`).all()
+}
+const identifier = (name) => '"' + name.replaceAll('"', '""') + '"'
+
+// Run under the migration transaction with foreign keys disabled on this
+// connection only. Recheck all foreign keys before committing the upgrade.
+function upgrade(db, table, definition) {
+  const before = columns(db, table)
+  if (!before.length) {
+    db.exec(`CREATE TABLE ${table} (${definition}) STRICT`)
+    return
   }
-  db.exec(`ALTER TABLE orders_next RENAME TO orders;
-           CREATE INDEX user_orders ON orders(userId);`)
+  if (before.some((c) => c.name === (table === 'orders' ? 'purgedAt' : 'staffOrigin'))) return
+  const related = db
+    .prepare(
+      "SELECT sql FROM sqlite_schema WHERE tbl_name=? AND type IN ('trigger','index') AND sql IS NOT NULL",
+    )
+    .all(table)
+  const next = table + '_next'
+  db.exec(`CREATE TABLE ${next} (${definition}) STRICT`)
+  const names = new Set(columns(db, next).map((c) => c.name))
+  // Payment migrations are additive and run after this one. Carry forward
+  // precisely the fields already present, so legacy backfills still execute.
+  for (const column of before) {
+    if (names.has(column.name)) continue
+    const { name, type, notnull, dflt_value } = column
+    const defaultSql = dflt_value === null ? '' : ' DEFAULT ' + dflt_value
+    db.exec(
+      `ALTER TABLE ${next} ADD COLUMN ${identifier(name)} ${type}${notnull ? ' NOT NULL' : ''}${defaultSql}`,
+    )
+  }
+  const fields = before.map((c) => identifier(c.name)).join(',')
+  db.exec(`INSERT INTO ${next}(${fields}) SELECT ${fields} FROM ${table};
+    DROP TABLE ${table};
+    ALTER TABLE ${next} RENAME TO ${table};`)
+  for (const { sql } of related) db.exec(sql)
+}
+
+export function setupPlans(db) {
+  upgrade(db, 'proposals', proposals)
+  upgrade(db, 'orders', orders)
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS customer_proposals ON proposals(userId);
+    CREATE INDEX IF NOT EXISTS user_orders ON orders(userId);
+  `)
 }

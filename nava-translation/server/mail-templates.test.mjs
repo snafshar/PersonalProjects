@@ -12,7 +12,8 @@ const sample = {
 }
 const groups = {
   order: 'received accepted started paused cancelled reopened delivered replaced',
-  payment: 'assigned replaced removed reported rejected paid refunded',
+  payment:
+    'quote quote_accepted quote_declined assigned replaced removed reported rejected paid refunded',
   proposal: 'received quoted revised declined accepted',
   ticket: 'opened customer_reply support_reply closed reopened updated link_request',
 }

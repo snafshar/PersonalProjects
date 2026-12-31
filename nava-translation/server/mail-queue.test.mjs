@@ -281,3 +281,58 @@ test('Custom proposals notify both roles and superseded offers stay out of the i
   ])
   assert.doesNotMatch(JSON.stringify(messages), /confidential client project/)
 })
+
+test('revised translation terms require current owner consent before exact payment and suppress superseded mail', async (t) => {
+  const { buyer, staff, worker, patch, messages, db } = await setup(t)
+  await patch(enable)
+  await buyer('orders', { ...order, direction: 'fr-ja', notes: 'No AI, private instruction' }, 201)
+  const update = (revision, body, status = 200) =>
+    staff('admin/orders/1', { revision, ...body }, status, 'PATCH')
+  const offer = { cents: 1234, hours: 48, reason: 'Restricted AI, additional review' }
+  const link = { paymentUrl: 'https://pay.example.org/revised' }
+  await update(1, { offer: { ...offer, cents: 1.55 } }, 400)
+  await update(1, { offer })
+  await update(2, link, 409)
+  assert.equal((await buyer('orders')).orders[0].offerStatus, 'pending')
+  const answer = { revision: 2, offerId: 1, answer: 'accept', acceptedRules: true, consentVersion: 1 }
+  await staff('orders/1/offer', answer, 404)
+  await buyer('orders/1/offer', { ...answer, acceptedRules: false }, 409)
+  await buyer('orders/1/offer', { ...answer, consentVersion: 0 }, 409)
+  const declined = await buyer('orders/1/offer', { ...answer, answer: 'decline' })
+  assert.equal(declined.order.price, 0.16)
+  assert.equal((await buyer('orders')).orders[0].offerStatus, 'declined')
+  await update(3, link, 409)
+  await update(3, { offer: { ...offer, hours: 60 } })
+  await update(4, { offer })
+  await buyer('orders/1/offer', { ...answer, revision: 5, offerId: 2 }, 409)
+  await buyer('orders/1/offer', { ...answer, revision: 4, offerId: 3 }, 409)
+  await worker.flush()
+  const count = (kind, status) =>
+    db.prepare('SELECT count(*) n FROM mailQueue WHERE kind=? AND status=?').get(kind, status).n
+  assert.equal(count('payment.quote', 'skipped'), 4)
+  assert.equal(count('payment.quote', 'sent'), 2)
+  assert.equal(count('payment.quote_declined', 'sent'), 2)
+  const accepted = await buyer('orders/1/offer', { ...answer, revision: 5, offerId: 3 })
+  assert.equal(accepted.offer.baseCents, 16)
+  assert.equal(accepted.offer.consentVersion, 1)
+  assert.equal(accepted.order.price, 12.34)
+  assert.equal(accepted.order.estimatedHours, 48)
+  await buyer('orders/1/offer', { ...answer, revision: 6, offerId: 3 }, 409)
+  await update(6, link)
+  await update(7, { offer }, 409)
+  const pay = {
+    paymentStatus: 'paid',
+    verified: true,
+    paymentReference: 'ref-1234',
+    verifiedCents: 1234,
+  }
+  await update(7, { ...pay, verifiedCents: 16 }, 400)
+  await update(7, pay)
+  const receipt = await buyer('orders/1/payment')
+  assert.equal(receipt.order.paymentMinor, 1234)
+  assert.equal(receipt.events[0].amountMinor, 1234)
+  assert.equal(receipt.events[0].kind, 'paid')
+  await worker.flush()
+  assert.equal(count('payment.quote_accepted', 'sent'), 2)
+  assert.doesNotMatch(JSON.stringify(messages), /private instruction|Restricted AI|pay.example.org/)
+})

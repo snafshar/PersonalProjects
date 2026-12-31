@@ -146,7 +146,7 @@ test('estimates derive price from text and plan, validating input files', async 
     { fileName: 'file.bin' },
     { plan: 'constructor' },
     { plan: { toString: 'x' } },
-    { direction: 'en-es' },
+    { direction: 'en-en' },
     { base64: 'abc' },
   ]) {
     await api('estimate', { body: { ...upload, ...invalid }, status: 400 })

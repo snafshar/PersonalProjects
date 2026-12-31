@@ -1,3 +1,4 @@
+import { answerOffer, sendOffer, latestOffer, hasOpenOffer } from './offers.mjs'
 import { queueNotice } from './mail-queue.mjs'
 import { convertUsd, paymentRoute, currencyCodes, orderUsdCents } from '../shared/currency.js'
 import { createHash } from 'node:crypto'
@@ -271,7 +272,7 @@ export function customerOrder(order) {
       if (!(error instanceof HttpError)) throw error
     }
   }
-  return { ...order, paymentUrl: null, paymentHost }
+  return { ...order, offerStatus: order.offerStatus ?? undefined, paymentUrl: null, paymentHost }
 }
 
 function checkout(db, order, revision, report = false) {
@@ -296,6 +297,8 @@ function checkout(db, order, revision, report = false) {
 export function updateOrder(db, actor, id, input) {
   const prior = db.prepare('SELECT ' + orderFields + ' FROM orders WHERE id=?').get(id)
   if (!prior) throw new HttpError(404, 'Order not found.')
+  if (prior.purgedAt && input.paymentStatus !== 'refunded')
+    throw new HttpError(409, 'This order was archived. Its files have been deleted.')
   const next = { ...prior }
   if (input.status !== undefined) next.status = input.status
   if (input.paymentStatus !== undefined) next.paymentStatus = input.paymentStatus
@@ -307,7 +310,15 @@ export function updateOrder(db, actor, id, input) {
   if (input.paymentUrl !== undefined)
     next.paymentUrl = [null, ''].includes(input.paymentUrl) ? null : provider(input.paymentUrl).href
   currentRevision(prior, input.revision)
-  if ((next.status === 'completed') !== Boolean(prior.deliveryName))
+  if (input.offer !== undefined) {
+    if (Object.keys(input).some((k) => !['offer', 'revision'].includes(k)))
+      throw new HttpError(400, 'Save the revised estimate separately.')
+    return sendOffer(db, actor, prior, input)
+  }
+  if (
+    (next.status === 'completed') !==
+    Boolean(prior.deliveryName || (prior.purgedAt && prior.status === 'completed'))
+  )
     throw new HttpError(409, 'Complete an order by uploading the translation.')
   const now = new Date().toISOString()
   if (input.acceptOrder === true) {
@@ -354,7 +365,7 @@ export function updateOrder(db, actor, id, input) {
     } else if (prior.paymentStatus === 'paid' && next.paymentStatus === 'refunded') {
       next.refundReference = verifiedReference(db, prior, input, true)
       next.refundedAt = now
-      if (!prior.deliveryName) next.status = 'cancelled'
+      if (!prior.deliveryName && prior.status !== 'completed') next.status = 'cancelled'
     } else throw new HttpError(409, 'Payments and refunds cannot be reversed here.')
     next.paymentUrl = null
     event(db, actor, prior, next.paymentStatus, now)
@@ -371,6 +382,8 @@ export function updateOrder(db, actor, id, input) {
     const digest = ensureDedicated(db, provider(next.paymentUrl), prior.id)
     if (db.prepare('SELECT 1 FROM paymentLinks WHERE digest=?').get(digest))
       throw new HttpError(409, 'Create a fresh link. This one has already been used.')
+    if (hasOpenOffer(db, id))
+      throw new HttpError(409, 'The customer must accept the revised price first.')
     lockTerms(db, next, input)
     db.prepare('INSERT INTO paymentLinks(digest,orderId) VALUES(?,?)').run(digest, prior.id)
     event(db, actor, next, prior.paymentUrl ? 'replaced' : 'assigned', now)
@@ -379,6 +392,10 @@ export function updateOrder(db, actor, id, input) {
   if (cancelling || reopening) {
     next.paymentUrl = null
     event(db, actor, prior, cancelling ? 'cancelled' : 'reopened', now)
+    if (cancelling)
+      db.prepare("UPDATE priceOffers SET status='cancelled' WHERE orderId=? AND status='pending'").run(
+        id,
+      )
     if (cancelling) resolveLinkRequests(db, prior.id, actor, 'cancelled')
   }
   if (!next.paymentUrl && next.paymentStatus === 'unpaid') next.paymentMinor = next.paymentRate = null
@@ -429,9 +446,12 @@ function details(db, order, admin) {
       `SELECT id FROM tickets WHERE orderId=? AND userId=? AND category='payment_link' AND status!='closed' LIMIT 1`,
     )
     .get(order.id, order.userId)
+  const offer = latestOffer(db, order.id)
   return {
+    offer,
+    rulesVersion: siteSettings(db).rulesVersion,
     currencies: siteSettings(db).currencies,
-    order: admin ? order : customerOrder(order),
+    order: admin ? order : customerOrder({ ...order, offerStatus: offer?.status }),
     events,
     ticketId: ticket?.id ?? null,
   }
@@ -444,7 +464,7 @@ function checkoutChanged(res, id) {
   res.end(`<!doctype html><html lang="en"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Payment link unavailable · Nava</title>
-  <style>body{background:#f5f8ff;color:#12224a;font:1rem/1.6 system-ui,sans-serif}
+  <style>body{background:#fcf8ef;color:#12224a;font:1rem/1.6 system-ui,sans-serif}
   main{margin:8vh auto;max-width:28rem;padding:2rem;background:white;border-radius:1rem}
   h1,h2{font-size:1.35rem;margin:0}a{color:#224fda}section{margin-top:2rem}</style>
   <main><img src="/nava.svg" alt="Nava" width="48">
@@ -461,7 +481,7 @@ export async function paymentApi(db, req, res, path, user, admin = false) {
   const prefix = admin ? '/api/admin/orders/' : '/api/orders/'
   const match =
     path.startsWith(prefix) &&
-    path.slice(prefix.length).match(/^([1-9]\d*)\/(payment|currency|report|pay\/([1-9]\d*))$/)
+    path.slice(prefix.length).match(/^([1-9]\d*)\/(payment|currency|report|offer|pay\/([1-9]\d*))$/)
   if (!match) throw new HttpError(404, 'Payment not found.')
   const [, id, action, revision] = match
   const read = () => {
@@ -492,11 +512,15 @@ export async function paymentApi(db, req, res, path, user, admin = false) {
     })
     return res.end()
   }
-  if (!admin && req.method === 'POST' && ['report', 'currency'].includes(action)) {
+  if (!admin && req.method === 'POST' && ['report', 'currency', 'offer'].includes(action)) {
     const input = await readJson(req)
     return write(db, () => {
       if (currentUser(db, req)?.id !== user.id) throw new HttpError(401, 'Please sign in again.')
       const prior = read()
+      if (action === 'offer') {
+        currentRevision(prior, input.revision)
+        return details(db, answerOffer(db, user.id, prior, input), false)
+      }
       if (action === 'currency') {
         currentRevision(prior, input.revision)
         if (!canPay(prior) || prior.paymentUrl)

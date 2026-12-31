@@ -9,8 +9,12 @@ import { audit, orderFields } from './db.mjs'
 // their original file through the PDF's document digest.
 export function completeOrder(db, actor, id, name, delivery) {
   const prior = db
-    .prepare('SELECT id,direction,certificate,status,paymentStatus FROM orders WHERE id=?')
+    .prepare(
+      'SELECT id,direction,sourceName,targetName,purgedAt,certificate,status,paymentStatus FROM orders WHERE id=?',
+    )
     .get(id)
+  if (prior?.purgedAt)
+    throw new HttpError(409, 'Delivery files were permanently removed for this closed order.')
   if (!prior || prior.status === 'cancelled') throw new Error('Reopen this order before delivery.')
   if (prior.paymentStatus !== 'paid') throw new HttpError(409, 'Confirm the payment before delivery.')
   let pdf = null,

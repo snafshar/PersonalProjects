@@ -1,7 +1,7 @@
 export const stepsFa = [
   [
     'بارگذاری فایل',
-    'زبان مبدأ را انتخاب و فایل را بارگذاری کنید تا تعداد کلمات، هزینه و زمان تقریبی تحویل را ببینید.',
+    'زبان‌های مبدأ و مقصد را انتخاب کنید و فایل را برای برآورد تعداد واژه‌ها، قیمت و زمان تحویل بفرستید.',
   ],
   [
     'انتخاب طرح',
@@ -15,7 +15,7 @@ export const stepsFa = [
 export const stepsEn = [
   [
     'Upload your file',
-    'Choose the source language and upload a document to see the word count, price and estimated turnaround.',
+    'Choose the source and target languages. Upload a document to estimate its word count, price and delivery time.',
   ],
   [
     'Choose a plan',
@@ -33,11 +33,11 @@ export const faqEn = [
   ],
   [
     'How is the price calculated?',
-    'We multiply the readable source word count by the plan’s base rate in US dollars. The same rates apply in both directions. The first estimate uses Standard. Switch plans to compare prices and delivery times. For a Custom project, the Standard estimate is a reference and staff will quote separately.',
+    'The estimate uses the readable source word count and the plan’s base rate in USD. Standard is selected first. Compare plans to see how price and timing change. Language requirements and limits on AI use can affect the final quote. Custom projects receive a separate quote.',
   ],
   [
-    'Can I translate from Persian to English?',
-    'Yes. Use the arrows between the two languages to switch directions, or choose your source language from the dropdown.',
+    'Which languages can I choose?',
+    'You can request any source and target language pair. Search each language separately. If a language is missing, use the unlisted option when available or contact us. Add dialect, region and script preferences in the notes. Our team will check availability.',
   ],
   [
     'How long will my translation take?',
@@ -63,11 +63,11 @@ export const faqFa = [
   ],
   [
     'هزینه ترجمه چگونه محاسبه می‌شود؟',
-    'تعداد کلمات خوانای متن مبدأ در نرخ هر کلمه ضرب می‌شود. قیمت‌های پایه به دلار آمریکا و در هر دو جهت یکسان‌اند. ابتدا برآورد طرح استاندارد را می‌بینید. برای مقایسه هزینه و زمان، طرح را تغییر دهید. در درخواست سفارشی این برآورد فقط برای مقایسه است و تیم نوا قیمت جداگانه‌ای پیشنهاد می‌دهد.',
+    'تعداد واژه‌های خوانای متن مبدأ را در نرخ پایه طرح به دلار آمریکا ضرب می‌کنیم. ابتدا برآورد طرح استاندارد را می‌بینید. برای مقایسه هزینه و زمان، طرح را تغییر دهید. شرایط زبان و محدودیت‌های استفاده از هوش مصنوعی می‌تواند بر قیمت نهایی اثر بگذارد. برای طرح سفارشی پیشنهاد جداگانه می‌گیرید.',
   ],
   [
-    'آیا می‌توانم از فارسی به انگلیسی ترجمه کنم؟',
-    'بله. برای تغییر جهت ترجمه، دکمه بین دو زبان را بزنید یا زبان مبدأ را از منو انتخاب کنید.',
+    'کدام زبان‌ها را می‌توانم انتخاب کنم؟',
+    'می‌توانید از هر زبان به زبان دیگری ترجمه درخواست کنید. هر زبان را جداگانه جست‌وجو کنید. اگر زبانی در فهرست نبود، در صورت امکان از گزینه زبان دیگر استفاده کنید یا با ما تماس بگیرید. گویش، منطقه و خط دلخواه را در یادداشت بنویسید. تیم نوا امکان انجام سفارش را بررسی می‌کند.',
   ],
   [
     'ترجمه چه مدت طول می‌کشد؟',
@@ -115,5 +115,25 @@ export const paymentFaqFa = [
     'آخرین وضعیت در سفارش‌های من و جزئیات پرداخت نمایش داده می‌شود. پس از پرداخت، شناسه تراکنش را یک بار ثبت کنید و منتظر تأیید بمانید. در صورت فعال بودن ایمیل، زبان و دریافت اعلان‌ها را در اطلاعات شخصی تنظیم کنید. فایل‌ها و لینک پرداخت فقط در حساب کاربری در دسترس هستند.',
   ],
 ]
-faqEn.push(...paymentFaqEn)
-faqFa.push(...paymentFaqFa)
+export const globalFaqEn = [
+  [
+    'Can I limit or refuse AI translation?',
+    'Yes. Up to 100% of a translation may use AI. In the notes, say whether you prohibit AI entirely or which tasks you permit. Any restriction may affect the price and delivery time. Confirm your requirements with Nava before paying.',
+  ],
+  [
+    'How do you count words in languages written without spaces?',
+    'For languages such as Chinese and Japanese, the estimator identifies word boundaries in readable text. Results can differ from another tool or from counting characters. If the count seems unusual, ask support to review it before payment.',
+  ],
+]
+export const globalFaqFa = [
+  [
+    'آیا می‌توانم استفاده از هوش مصنوعی را محدود یا ممنوع کنم؟',
+    'بله. ممکن است تا ۱۰۰٪ ترجمه با هوش مصنوعی انجام شود. در بخش یادداشت‌ها بنویسید که استفاده از هوش مصنوعی را کاملاً ممنوع می‌کنید یا فقط برای چه کارهایی اجازه می‌دهید. این محدودیت می‌تواند بر قیمت و زمان تحویل اثر بگذارد. پیش از پرداخت از نوا تأیید بگیرید.',
+  ],
+  [
+    'در زبان‌های بدون فاصله بین واژه‌ها، شمارش چگونه انجام می‌شود؟',
+    'برای زبان‌هایی مثل چینی و ژاپنی، سامانه مرز واژه‌ها را در متن خوانا تشخیص می‌دهد. نتیجه ممکن است با شمارش نویسه‌ها یا برآورد ابزارهای دیگر تفاوت داشته باشد. اگر تعداد واژه‌ها غیرعادی است، پیش از پرداخت از پشتیبانی درخواست بررسی کنید.',
+  ],
+]
+faqEn.push(...paymentFaqEn, ...globalFaqEn)
+faqFa.push(...paymentFaqFa, ...globalFaqFa)

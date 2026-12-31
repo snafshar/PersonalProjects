@@ -2,7 +2,13 @@ import { execFile } from 'node:child_process'
 import { setImmediate } from 'node:timers/promises'
 
 const MiB = 1024 * 1024
-const segmenter = new Intl.Segmenter('fa', { granularity: 'word' })
+// ICU applies dictionary segmentation to scripts without space-delimited
+// words, including Japanese, Chinese and Thai. Use the source locale where
+// available and a stable fallback for unlisted or unsupported languages.
+function wordSegmenter(direction) {
+  const locale = (direction?.split('-')[0] || 'und').replaceAll('_', '-')
+  return new Intl.Segmenter([locale, 'en'], { granularity: 'word' })
+}
 let active = 0
 
 function error(message, status = 400) {
@@ -90,7 +96,7 @@ function extract(buffer, format) {
   })
 }
 
-export async function analyze(fileName, buffer) {
+export async function analyze(fileName, buffer, direction) {
   const format = typeof fileName === 'string' && /\.(pdf|docx|txt)$/i.exec(fileName)?.[1].toLowerCase()
   if (!format) throw error('Choose a PDF, DOCX or TXT file.')
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw error('The document is empty.')
@@ -115,6 +121,7 @@ export async function analyze(fileName, buffer) {
       throw error('Could not read the text. Try saving it as a UTF-8 TXT file.')
     }
 
+    const segmenter = wordSegmenter(direction)
     let words = 0
     let segments = 0
     for (const part of segmenter.segment(text)) {

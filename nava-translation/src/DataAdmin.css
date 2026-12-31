@@ -1,0 +1,234 @@
+.db-browser,
+.db-dialog form,
+.db-dialog fieldset {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.db-browser {
+  container: db / inline-size;
+}
+.db-between,
+.db-tools,
+.db-label,
+.db-fields form,
+.db-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.db-between,
+.db-tools {
+  flex-wrap: wrap;
+}
+.db-between {
+  justify-content: space-between;
+}
+.db-label small,
+.db-browser > p:not(.error, .ctl-success),
+.db-dialog p:not(.error) {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.db-browser h2,
+.db-dialog h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.db-fields,
+.db-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 14px;
+}
+.db-fields form {
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.db-fields form label {
+  flex: 1;
+}
+.db-fields .btn {
+  min-height: 45px;
+  padding: 10px 14px;
+}
+.db-tools {
+  gap: 15px;
+}
+.db-tools button,
+.db-tools a,
+.db-between > .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.db-tools a {
+  color: var(--blue);
+}
+.db-danger {
+  color: #a7243d;
+}
+.db-tools button.db-danger:hover {
+  text-decoration: underline;
+  color: #881638;
+}
+.db-record {
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.db-record:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.db-record summary {
+  display: grid;
+  grid-template-columns: 55px minmax(0, 1fr) 24px;
+  padding: 15px 4px;
+  gap: 14px;
+  cursor: pointer;
+  align-items: center;
+}
+.db-record summary::-webkit-details-marker {
+  display: none;
+}
+.db-record summary > bdi {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  text-align: start;
+}
+.db-record summary strong,
+.db-record summary small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.6;
+}
+.db-record summary strong {
+  font-weight: 600;
+  font-size: 15px;
+}
+.db-record summary small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.db-record summary:hover strong {
+  color: var(--blue);
+}
+.db-record[open] summary svg {
+  transform: rotate(180deg);
+}
+.db-record dl {
+  background: var(--wash);
+  padding: 10px 16px;
+  border-radius: 12px;
+  max-height: 440px;
+  overflow: auto;
+  margin: 14px 0 22px;
+}
+.db-record dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 28%) minmax(0, 1fr);
+  padding: 8px 0;
+  gap: 10px;
+  font-size: 14px;
+}
+.db-record dl div + div {
+  border-top: 1px solid var(--line);
+}
+.db-record dt {
+  color: var(--muted);
+}
+.db-record dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.db-fields .field,
+.db-dialog .field,
+.db-dialog select,
+.db-dialog input {
+  min-width: 0;
+  max-width: 100%;
+}
+.db-dialog {
+  width: min(94vw, 560px);
+  max-height: 90dvh;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--ink);
+  box-shadow: 0 12px 50px #12204c26;
+}
+.db-dialog::backdrop {
+  background: #121c3a69;
+}
+.db-dialog .db-tools {
+  justify-content: flex-end;
+}
+.db-dialog fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 14px;
+}
+.db-dialog code {
+  background: var(--wash);
+  padding: 4px 8px;
+  display: inline-block;
+  letter-spacing: 0;
+  border-radius: 6px;
+}
+.db-selected {
+  background: var(--wash);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.db-dialog .danger {
+  background: #a7243d;
+}
+.db-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.db-dialog .db-check input {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+}
+@container db (max-width:540px) {
+  .db-fields,
+  .db-record dl div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .db-record dl div {
+    gap: 4px;
+  }
+  .db-record summary {
+    grid-template-columns: 38px minmax(0, 1fr) 20px;
+    gap: 8px;
+  }
+  .db-tools {
+    gap: 12px;
+  }
+}
+@media (max-width: 560px) {
+  .db-dialog {
+    padding: 16px;
+  }
+  .db-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

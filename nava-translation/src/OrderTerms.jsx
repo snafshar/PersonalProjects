@@ -15,6 +15,14 @@ export function timingNote(fa) {
 }
 
 export default function OrderTerms({ item, fa, admin = false, openProposal }) {
+  if (item.purgedAt)
+    return (
+      <p>
+        {fa
+          ? 'فایل‌های این سفارش بایگانی‌شده حذف شده‌اند.'
+          : 'Files for this archived order have been deleted.'}
+      </p>
+    )
   const complete = item.status === 'completed'
   const cancelled = item.status === 'cancelled'
   const showTimingNote = !!item.estimatedHours && !complete && !cancelled

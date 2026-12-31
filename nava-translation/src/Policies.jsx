@@ -5,6 +5,17 @@ import { X, ArrowUpRight } from 'lucide-react'
 import * as defaults from '../shared/content'
 import './Policies.css'
 
+// Only style the disclosure if it belongs to the displayed version.
+// Older consent records must show the exact wording that applied then.
+export function PolicyParagraph({ text }) {
+  const important = text === defaults.aiDisclaimerEn || text === defaults.aiDisclaimerFa
+  return (
+    <p className={important ? 'ai-disclosure' : undefined}>
+      {important ? <strong>{text}</strong> : text}
+    </p>
+  )
+}
+
 export function Policy({ kind, fa, settings, close }) {
   const panel = useRef(null)
   const copy = useRef(null)
@@ -89,7 +100,7 @@ export function Policy({ kind, fa, settings, close }) {
               {section.slice(3)}
             </h3>
           ) : (
-            <p key={i}>{section}</p>
+            <PolicyParagraph key={i} text={section} />
           ),
         )}
       </div>

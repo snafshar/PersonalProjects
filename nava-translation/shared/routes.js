@@ -12,10 +12,10 @@ export const isFarsi = (path) => path === '/fa' || path.startsWith('/fa/')
 export const englishPath = (path) => (isFarsi(path) ? path.slice(3) || '/' : path)
 export const pages = {
   '/': [
-    'English to Persian & Persian to English Translation',
-    'ترجمه انگلیسی به فارسی و فارسی به انگلیسی',
-    'Estimate English–Persian translation costs and delivery times. Compare five plans, request a custom quote and download a Nava certificate on eligible orders.',
-    'هزینه و زمان ترجمه فارسی به انگلیسی و انگلیسی به فارسی را برآورد کنید، پنج طرح را مقایسه کنید و برای کار فوری یا سازمانی پیشنهاد قیمت بگیرید.',
+    'Document Translation in Any Language',
+    'سفارش ترجمه اسناد به هر زبان',
+    'Request a document translation between any two languages. Compare five plans, estimate the price and delivery time or ask for a custom quote.',
+    'از هر زبان به زبان دیگر سفارش ترجمه بدهید، هزینه و زمان تحویل را با بارگذاری فایل برآورد کنید و پنج طرح را مقایسه کنید یا پیشنهاد سفارشی بگیرید.',
   ],
   '/english-to-persian': [
     'English to Persian Document Translation',
@@ -26,32 +26,32 @@ export const pages = {
   '/persian-to-english': [
     'Persian to English Document Translation',
     'ترجمه متون و اسناد فارسی به انگلیسی',
-    'Request human translation from Persian to English. Prepare names, dates, scans and terminology and estimate the price and delivery time for your document.',
-    'ترجمه انسانی فارسی به انگلیسی برای نامه، مقاله و سند. نکات نگارش نام‌ها، تاریخ و آماده‌سازی فایل را بخوانید و هزینه و زمان تحویل را بر اساس تعداد کلمات ببینید.',
+    'Order a Persian to English translation. Prepare names, dates, scans and terminology and estimate the price and delivery time for your document.',
+    'سفارش ترجمه فارسی به انگلیسی برای نامه، مقاله و سند. نکات نگارش نام‌ها، تاریخ و آماده‌سازی فایل را بخوانید و هزینه و زمان تحویل را بر اساس تعداد کلمات ببینید.',
   ],
   '/contact': [
     'Contact us',
     'تماس با ما',
-    'Ask about an English or Persian translation, a file format or a deadline. Send a message or open an order support ticket.',
-    'برای پرسش درباره ترجمه فارسی یا انگلیسی، نوع فایل یا زمان تحویل پیام بفرستید یا سفارش خود را از طریق تیکت پیگیری کنید.',
+    'Ask about a language pair, a regional variety, a file format or a deadline. Send a message or open an order support ticket.',
+    'برای پرسش درباره زبان‌های ترجمه، گویش، نوع فایل یا زمان تحویل پیام بفرستید یا سفارش خود را از طریق تیکت پیگیری کنید.',
   ],
   '/about': [
     'About us',
     'درباره ما',
-    'Learn about our human translation service for English and Persian documents and how orders move from word count to delivery.',
-    'درباره خدمات ترجمه انسانی فارسی و انگلیسی و مراحل سفارش از شمارش کلمات تا تحویل فایل ترجمه بیشتر بخوانید.',
+    'Learn how to request a translation in any language, specify your AI preferences and follow your document from estimate to delivery.',
+    'با خدمات ترجمه به زبان‌های گوناگون، نحوه تعیین محدودیت هوش مصنوعی و مراحل سفارش از برآورد هزینه تا تحویل فایل آشنا شوید.',
   ],
   '/rules': [
     'Website rules and disclaimer',
     'قوانین وب‌سایت و سلب مسئولیت',
-    'Review terms for translation orders, estimates, custom quotes, Nava certificates, document privacy, payments, delivery and cancellations.',
-    'شرایط سفارش ترجمه، برآورد زمان، پیشنهاد سفارشی، گواهی نوا، حریم خصوصی، پرداخت، تحویل و لغو سفارش را بخوانید.',
+    'Review translation terms, AI use and restrictions, language availability, estimates, certificates, privacy, payments, delivery and cancellations.',
+    'قوانین سفارش ترجمه، محدودیت هوش مصنوعی، انتخاب زبان، برآورد هزینه، گواهی نوا، حریم خصوصی، پرداخت، تحویل و لغو سفارش را بخوانید.',
   ],
   '/blog': [
     'Translation blog',
     'وبلاگ ترجمه',
-    'Practical guides to translating between English and Persian, from preparing documents and checking word counts to choosing the right tone.',
-    'راهنماهای کاربردی ترجمه فارسی و انگلیسی، از آماده‌سازی سند و شمارش کلمات تا انتخاب لحن مناسب و صفحه‌آرایی.',
+    'Practical translation guides for preparing files, checking word counts, selecting a tone and working with right-to-left documents.',
+    'راهنماهای کاربردی سفارش ترجمه، از آماده‌سازی سند و شمارش کلمات تا انتخاب لحن مناسب و صفحه‌آرایی.',
   ],
 }
 

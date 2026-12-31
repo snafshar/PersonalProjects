@@ -1,7 +1,8 @@
+import { LanguageSettings } from './Languages'
 import CurrencySettings, { CurrencyReview, changedCurrencies, validRate } from './CurrencySettings'
 import SearchPreview from './SearchPreview'
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeftRight, Check, Eye, Monitor, Smartphone, Plus, Trash2 } from 'lucide-react'
+import { Check, Eye, Monitor, Smartphone, Plus, Trash2 } from 'lucide-react'
 import { api } from './api'
 import { Policy } from './Policies'
 import './SiteSettings.css'
@@ -11,6 +12,7 @@ const hex = /^#[0-9a-f]{6}$/i
 const lists = ['stepsEn', 'stepsFa', 'faqEn', 'faqFa']
 const keys = [
   'brand',
+  'allowUnlisted',
   'contactEmail',
   'siteUrl',
   'siteTitleEn',
@@ -47,6 +49,8 @@ function changes(base, draft) {
   for (const key of keys) {
     if (draft[key] !== base[key]) patch[key] = draft[key]
   }
+  if (JSON.stringify(base.disabledLanguages) !== JSON.stringify(draft.disabledLanguages))
+    patch.disabledLanguages = draft.disabledLanguages
   for (const key of lists) {
     if (draft[key] !== base[key] && JSON.stringify(draft[key]) !== JSON.stringify(base[key])) {
       patch[key] = draft[key]
@@ -239,8 +243,8 @@ function HomepagePreview({ draft, fa, language }) {
         </div>
         <div className="site-mini-body">
           <div>
-            {persian ? 'انگلیسی' : 'English'} <ArrowLeftRight size={14} />{' '}
-            <em>{persian ? 'فارسی' : 'Persian'}</em>
+            {persian ? 'واژه‌های شما،' : 'Your words,'}{' '}
+            <em>{persian ? 'به هر زبانی' : 'in any language.'}</em>
           </div>
           <small>{draft['tagline' + language]}</small>
           <div className="site-mini-upload">
@@ -446,6 +450,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
       fa ? 'خدمات و قیمت' : 'Service & pricing',
       ['ordersOpen', 'signupOpen', 'showPrices', 'cents', 'turnaround', 'certificates'],
     ],
+    ['languages', fa ? 'زبان‌های ترجمه' : 'Languages', ['disabledLanguages', 'allowUnlisted']],
     ['currencies', fa ? 'ارزها' : 'Currencies', ['currencies']],
     [
       'social',
@@ -696,6 +701,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
             ))}
           </div>
         )}
+        {tab === 'languages' && <LanguageSettings {...{ fa, draft, update }} />}
         {tab === 'currencies' && (
           <CurrencySettings
             fa={fa}

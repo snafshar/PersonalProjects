@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto'
-import { paymentFaqEn, paymentFaqFa } from '../shared/home.js'
-import { planRulesEn, planRulesFa, paymentRulesEn, paymentRulesFa } from '../shared/content.js'
+import { paymentFaqEn, paymentFaqFa, globalFaqEn, globalFaqFa } from '../shared/home.js'
+import {
+  planRulesEn,
+  planRulesFa,
+  paymentRulesEn,
+  paymentRulesFa,
+  globalRulesEn,
+  globalRulesFa,
+} from '../shared/content.js'
 
 // Fingerprints of the original bilingual defaults let us recognize untouched
 // paragraphs and FAQ rows without overwriting admin edits or storing a second copy.
@@ -76,5 +83,63 @@ export function upgradePaymentContent(settings) {
     const rows = settings['faq' + lang]
     for (const row of faqs)
       if (rows.length < 12 && !rows.some(([question]) => question === row[0])) rows.push(row)
+  }
+}
+
+// Migrate only the copy shipped in V1. Match rows individually so an editor
+// can reorder, add or revise questions without losing those changes.
+const v1Copy = {
+  En: {
+    tagline: 'Professional human translation in both directions.',
+    opening:
+      'Nava is a human translation service for English and Persian. We help people share personal letters, research and business documents with readers in another language.',
+    upload: 'a82bec6f00fb11920d2616f4f0131c0ee66862472f58be26809c9afb4805e764',
+    preCurrencyPricing: 'cddf0c8ecb2fd4b468bc3dd33460eba415c1e984a35681cd5b6e6111f4612dc9',
+    pricing: '36a7b11e09e21087fdbc4abd429ab5c48f996de60233b1676f3d2b784054c9ef',
+    pair: previous.faqEn[2],
+    rules: globalRulesEn,
+    faq: globalFaqEn,
+  },
+  Fa: {
+    tagline: 'ترجمه تخصصی توسط مترجمان حرفه‌ای در هر دو جهت',
+    opening:
+      'نوا خدمات ترجمه انسانی از انگلیسی به فارسی و از فارسی به انگلیسی ارائه می‌دهد. ما به شما کمک می‌کنیم نامه‌های شخصی، نوشته‌های پژوهشی و اسناد کاری خود را به زبان مخاطبانتان برسانید.',
+    upload: 'ce564f719f439b2dcb239c36a937b2fbb578bbf27b35d1efcadf5e49e28676fe',
+    preCurrencyPricing: 'b75e3aba109edaba63177d15f23601843dfa4ea574919dfbfbde9c7ed1b61da9',
+    pricing: '77a3d94486b61451b3228557e29a1104980a4ca61e34f19401febcba05c06bdf',
+    pair: previous.faqFa[2],
+    rules: globalRulesFa,
+    faq: globalFaqFa,
+  },
+}
+
+export function upgradeGlobalContent(settings, defaults) {
+  for (const [lang, original] of Object.entries(v1Copy)) {
+    const tagline = 'tagline' + lang
+    if (settings[tagline] === original.tagline) settings[tagline] = defaults[tagline]
+    const about = 'about' + lang
+    if (settings[about].startsWith(original.opening)) {
+      // Retain any additional paragraphs about the organization.
+      const revisedIntro = defaults[about].split('\n\n').slice(0, 3).join('\n\n')
+      settings[about] = revisedIntro + settings[about].slice(original.opening.length)
+    }
+    const rules = 'rules' + lang
+    if (!settings[rules].includes(original.rules))
+      settings[rules] = original.rules + '\n\n' + settings[rules]
+    const steps = 'steps' + lang
+    settings[steps] = settings[steps].map((row) =>
+      key(row) === original.upload ? defaults[steps][0] : row,
+    )
+    const faq = 'faq' + lang
+    const rows = settings[faq].map((row) => {
+      const hash = key(row)
+      if (hash === original.pricing || hash === original.preCurrencyPricing) return defaults[faq][1]
+      if (hash === original.pair) return defaults[faq][2]
+      return row
+    })
+    for (const row of original.faq) {
+      if (rows.length < 12 && !rows.some(([q]) => q === row[0])) rows.push(row)
+    }
+    settings[faq] = rows
   }
 }

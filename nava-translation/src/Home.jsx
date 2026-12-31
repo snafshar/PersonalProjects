@@ -1,6 +1,6 @@
 import React from 'react'
 import { FileUp, ListChecks, Download, Plus, LockKeyhole } from 'lucide-react'
-import { Latest, ServiceLinks } from './PublicPages'
+import { Atlas } from './Atlas'
 import { Estimator, Pricing } from './Estimate'
 
 function HowItWorks({ fa, settings }) {
@@ -50,37 +50,24 @@ function FAQ({ fa, support, settings }) {
   )
 }
 
-export default function Home({ fa, choose, support, posts, settings, ...estimator }) {
+export default function Home({ fa, choose, support, settings, ...estimator }) {
   return (
     <>
       <main>
         <section className="hero">
-          <div className="scenery" aria-hidden="true" />
           <h1>
-            <span className="visually-hidden">
-              {fa ? 'ترجمه دوطرفه ' : 'Document translation between '}
-            </span>
-            {fa ? 'انگلیسی' : 'English'}
-            <svg
-              className="arrows"
-              viewBox="0 0 70 50"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M6 17h57L50 4M64 33H7l13 13" />
-            </svg>
-            <span className="visually-hidden">{fa ? ' و ' : ' and '}</span>
-            <em>{fa ? 'فارسی' : 'Persian'}</em>
+            {fa ? 'واژه‌های شما،' : 'Your words,'} <em>{fa ? 'به هر زبانی' : 'in any language.'}</em>
           </h1>
           <p className="tagline">{fa ? settings.taglineFa : settings.taglineEn}</p>
-          <Estimator settings={settings} fa={fa} {...estimator} />
+          <div className="airmail">
+            <Atlas draft={estimator.draft} fa={fa} />
+            <Estimator settings={settings} fa={fa} {...estimator} />
+          </div>
           <div className="privacy">
             <LockKeyhole size={15} />
-            {fa ? 'فایل‌های شما محرمانه می‌مانند' : 'Your files are private and secure'}
+            {fa
+              ? 'بارگذاری محرمانه · برآورد بدون ثبت‌نام'
+              : 'Private uploads · No account needed for an estimate'}
           </div>
         </section>
         <HowItWorks settings={settings} fa={fa} />
@@ -92,8 +79,6 @@ export default function Home({ fa, choose, support, posts, settings, ...estimato
             </section>
           </div>
         )}
-        <ServiceLinks fa={fa} />
-        <Latest posts={posts} fa={fa} />
         <FAQ settings={settings} fa={fa} support={support} />
       </main>
     </>

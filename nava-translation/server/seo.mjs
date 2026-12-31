@@ -247,8 +247,8 @@ function headFor(data, origin, indexable) {
       ? 'تصویر دو سند برای ترجمه فارسی و انگلیسی'
       : 'Two documents illustrating English and Persian translation'
     : fa
-      ? 'تصویر لندن و اصفهان'
-      : 'Illustration of London and Isfahan'
+      ? 'سفارش ترجمه اسناد به هر زبان با نوا'
+      : 'Nava document translation in any language'
   const robots = indexable
     ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'
     : 'noindex,nofollow'
@@ -265,13 +265,17 @@ function headFor(data, origin, indexable) {
       route,
       (lang, href) => '<link rel="alternate" hreflang="' + lang + '" href="' + xml(href) + '">',
     ),
-    '<link rel="alternate" type="application/rss+xml" title="' +
-      xml(brand + ' — ' + pages['/blog'][fa ? 1 : 0]) +
-      '" href="' +
-      xml(origin + localized('/feed.xml', fa)) +
-      '">',
   )
-  if (route === '/' || route === '/contact')
+  if (journal)
+    tags.push(
+      '<link rel="alternate" type="application/rss+xml" title="' +
+        xml(brand + ' — ' + pages['/blog'][fa ? 1 : 0]) +
+        '" href="' +
+        xml(origin + localized('/feed.xml', fa)) +
+        '">',
+    )
+  if (route === '/') tags.push('<link rel="preload" as="image" href="/atlas.webp" fetchpriority="high">')
+  if (route === '/contact')
     tags.push('<link rel="preload" as="image" href="/landscape.webp" fetchpriority="high">')
   if (indexable && settings.searchVerification)
     tags.push(
@@ -430,7 +434,7 @@ export function createPublicPages(db, dist) {
     else {
       const article = route.startsWith('/blog/') ? posts.find((p) => postPath(p) === route) : null
       const exists = publicPaths.includes(route) || !!article
-      const showPosts = route === '/' || route.includes('-to-') || article || route === '/blog'
+      const showPosts = route.includes('-to-') || article || route === '/blog'
       const list = showPosts
         ? posts.filter((p) => p !== article).slice(0, route === '/blog' ? undefined : 3)
         : []

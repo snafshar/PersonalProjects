@@ -1,7 +1,8 @@
+import { LanguagePair, initialPair } from './Languages'
+import { parsePair } from '../shared/languages'
+import { aiDisclaimerEn, aiDisclaimerFa } from '../shared/content'
 import React, { useRef, useState } from 'react'
 import {
-  ArrowLeftRight,
-  ChevronDown,
   Upload,
   LoaderCircle,
   FileText,
@@ -37,9 +38,7 @@ function details(fa) {
     standard: {
       icon: Feather,
       description: fa ? 'برای متن‌های روزمره و شخصی' : 'Everyday documents and personal letters.',
-      features: fa
-        ? ['ترجمه انسانی', 'بازخوانی توسط مترجم']
-        : ['Human translation', 'Translator proofreading'],
+      features: fa ? ['ترجمه متن عمومی', 'بازخوانی متن'] : ['General translation', 'Proofreading'],
     },
     professional: {
       icon: BookOpenCheck,
@@ -189,52 +188,6 @@ export function Pricing({ fa, choose, settings, estimator }) {
   )
 }
 
-function Flag({ en }) {
-  return (
-    <svg className="flag" aria-hidden="true" viewBox="0 0 30 30">
-      {en ? (
-        <>
-          <path fill="#183583" d="M0 0h30v30H0z" />
-          <path stroke="white" strokeWidth="6" d="M-5 0l40 30M35 0L-5 30" />
-          <path stroke="#e01b3b" strokeWidth="2" d="M-6 1l40 30M34 -1L-6 29" />
-          <path stroke="white" strokeWidth="9" d="M15 0v30M0 15h30" />
-          <path stroke="#e01b3b" strokeWidth="5" d="M15 0v30M0 15h30" />
-        </>
-      ) : (
-        <>
-          <path fill="#fff" d="M0 0h30v30H0z" />
-          <path fill="#21a55f" d="M0 0h30v10H0z" />
-          <path fill="#e5253d" d="M0 20h30v10H0z" />
-          <path
-            d="M15 12v6M13.5 12q-3 3 1.5 6 4.5-3 1.5-6M13 12q-3 1-1 5m5-5q3 1 1 5"
-            stroke="#dc1933"
-            strokeWidth=".85"
-            fill="none"
-          />
-        </>
-      )}
-    </svg>
-  )
-}
-
-function Language({ en, fa, from, swap }) {
-  return (
-    <label className="language">
-      <Flag en={en} />
-      {en ? (fa ? 'انگلیسی' : 'English') : fa ? 'فارسی' : 'Persian'}
-      <ChevronDown size={16} />
-      <select
-        aria-label={from ? (fa ? 'زبان مبدأ' : 'Source language') : fa ? 'زبان مقصد' : 'Target language'}
-        value={en ? 'en' : 'fa'}
-        onChange={swap}
-      >
-        <option value="en">{fa ? 'انگلیسی' : 'English'}</option>
-        <option value="fa">{fa ? 'فارسی' : 'Persian'}</option>
-      </select>
-    </label>
-  )
-}
-
 function readFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -246,6 +199,8 @@ function readFile(file) {
 
 export const emptyDraft = {
   direction: 'en-fa',
+  sourceName: '',
+  targetName: '',
   plan: 'standard',
   notes: '',
   doc: null,
@@ -314,13 +269,11 @@ function FileDrop({ fa, compact, drag, counting, dropProps }) {
       ) : (
         <>
           <img src="/folder.svg" alt="" width="90" height="74" />
-          <strong>
-            {fa
-              ? 'برآورد هزینه و زمان تحویل با بارگذاری فایل'
-              : 'Upload to estimate price and delivery time'}
-          </strong>
+          <strong>{fa ? 'بارگذاری سند برای برآورد' : 'Upload your document'}</strong>
           <span className="drag-label">
-            {fa ? 'فایل را در این قسمت بکشید و رها کنید' : 'Drag and drop your document here'}
+            {fa
+              ? 'فایل را در این قسمت بکشید و رها کنید'
+              : 'Drag and drop a file here or choose one below'}
           </span>
           <span className="btn upload">
             <Upload size={18} />
@@ -348,6 +301,12 @@ export function Estimator({
 }) {
   const { direction, plan, notes, doc, chosen, paymentCurrency = 'USD' } = draft
   const custom = plan === 'custom'
+  let pairAvailable = true
+  try {
+    parsePair(draft, settings)
+  } catch {
+    pairAvailable = false
+  }
   const estimate = doc && estimateFor(settings, plan, doc.words)
   const input = useRef(null)
   const selector = useRef(null)
@@ -359,6 +318,7 @@ export function Estimator({
   React.useEffect(
     () => setAccepted(false),
     [
+      pairAvailable,
       settings.rulesVersion,
       estimate?.price,
       estimate?.hours,
@@ -366,6 +326,10 @@ export function Estimator({
       doc,
       plan,
       paymentCurrency,
+      direction,
+      draft.sourceName,
+      draft.targetName,
+      notes,
     ],
   )
   const change = (props) => {
@@ -373,7 +337,13 @@ export function Estimator({
     setError('')
     if ('plan' in props || 'doc' in props) setUploadError('')
   }
-  const swap = () => change({ direction: direction === 'en-fa' ? 'fa-en' : 'en-fa' })
+  async function choosePair(pair) {
+    if (busy) return
+    const oldSource = direction.split('-')[0]
+    if (!doc || pair.direction.split('-')[0] === oldSource) return change(pair)
+    // Keep the previous pair and count together if refreshing the file fails.
+    await upload(doc, pair, doc)
+  }
   function selectPlan(id) {
     change({ plan: id, chosen: true })
     if (id === 'custom') {
@@ -384,15 +354,15 @@ export function Estimator({
     }
   }
 
-  async function upload(file) {
+  async function upload(file, pair = draft, existing = null) {
     if (!file || busy) return
     setError('')
     setUploadError('')
-    if (!/\.(pdf|docx|txt)$/i.test(file.name))
+    if (!existing && !/\.(pdf|docx|txt)$/i.test(file.name))
       return setUploadError(
         fa ? 'فایل PDF، DOCX یا TXT انتخاب کنید.' : 'Choose a PDF, DOCX or TXT file.',
       )
-    if (file.size > 10 * 1024 * 1024 || !file.size)
+    if (!existing && (file.size > 10 * 1024 * 1024 || !file.size))
       return setUploadError(
         fa
           ? 'فایل باید دارای محتوا و حداکثر ۱۰ مگابایت باشد.'
@@ -400,8 +370,15 @@ export function Estimator({
       )
     setBusy('upload')
     try {
-      const data = { fileName: file.name, base64: await readFile(file) }
-      const { words, price, hours, certificate } = await api('/estimate', { ...data, direction, plan })
+      const languages = parsePair(pair, settings)
+      const data = existing
+        ? { fileName: existing.fileName, base64: existing.base64 }
+        : { fileName: file.name, base64: await readFile(file) }
+      const { words, price, hours, certificate } = await api('/estimate', {
+        ...data,
+        ...languages,
+        plan,
+      })
       const local = estimateFor(settings, plan, words)
       if (
         (price != null && local.price !== price) ||
@@ -409,8 +386,17 @@ export function Estimator({
         (certificate != null && local.certificate !== certificate)
       )
         await refresh()
-      change({ doc: { ...data, words } })
+      change({ ...languages, doc: { ...data, words } })
     } catch (e) {
+      if (e.status === 400) await refresh()
+      if (existing) {
+        setError(
+          fa
+            ? 'زبان تغییر نکرد. شمارش دوباره انجام نشد. دوباره تلاش کنید.'
+            : 'Language unchanged. Recount failed. Please try again.',
+        )
+        return
+      }
       setUploadError(
         fa ? 'خواندن فایل ممکن نیست. فایل متنی یا سند قابل جست‌وجو انتخاب کنید.' : e.message,
       )
@@ -438,6 +424,13 @@ export function Estimator({
     event.preventDefault()
     if (busy || (!doc && !custom) || !settings.ordersOpen || (checkout && !accepted)) return
     setError('')
+    let languages
+    try {
+      languages = parsePair(draft, settings)
+    } catch (e) {
+      setError(fa ? 'دو زبان متفاوت و در دسترس انتخاب کنید.' : e.message)
+      return
+    }
     let proposal
     if (custom) {
       try {
@@ -452,7 +445,7 @@ export function Estimator({
     const data = {
       ...doc,
       plan,
-      direction,
+      ...languages,
       notes,
       paymentCurrency,
       acceptedRules: accepted,
@@ -472,6 +465,7 @@ export function Estimator({
         onSubmit(result.order)
       }
     } catch (e) {
+      if (e.status === 400) await refresh()
       if (e.status === 409) {
         setAccepted(false)
         await refresh()
@@ -508,19 +502,27 @@ export function Estimator({
       : ['Continue to order', 'ادامه سفارش']
   return (
     <form className="estimate" id="estimate" method="post" onSubmit={submit}>
-      <fieldset disabled={!!busy} className="language-row">
-        <Language en={direction === 'en-fa'} fa={fa} from swap={swap} />
-        <button
-          type="button"
-          className="swap"
-          aria-label={fa ? 'جابه‌جایی زبان‌ها' : 'Swap languages'}
-          onClick={swap}
-        >
-          <ArrowLeftRight size={20} />
-        </button>
-        <Language en={direction === 'fa-en'} fa={fa} swap={swap} />
-      </fieldset>
-      <fieldset className="estimate-body" disabled={!!busy}>
+      <LanguagePair {...{ draft, fa, settings }} busy={!!busy} onChange={choosePair} />
+      {!pairAvailable && (
+        <div className="error" role="alert">
+          <p>
+            {fa
+              ? 'این ترکیب زبان دیگر در دسترس نیست. پیش از ادامه، زبان‌های جدید را بررسی کنید.'
+              : 'This language pair is no longer available. Review the languages before continuing.'}
+          </p>
+          <button
+            type="button"
+            className="link"
+            disabled={!!busy}
+            onClick={() =>
+              choosePair({ direction: initialPair(settings), sourceName: '', targetName: '' })
+            }
+          >
+            {fa ? 'بازنشانی زبان‌ها' : 'Reset languages'}
+          </button>
+        </div>
+      )}
+      <fieldset className="estimate-body" disabled={!!busy || !pairAvailable}>
         {!ready ? (
           <>
             {drop}
@@ -612,6 +614,12 @@ export function Estimator({
                   />
                 </label>
               )
+            )}
+            {checkout && (
+              <aside className="ai-note">
+                <b>{fa ? 'استفاده از هوش مصنوعی' : 'AI use'}</b>
+                <span>{fa ? aiDisclaimerFa : aiDisclaimerEn}</span>
+              </aside>
             )}
             {checkout && (
               <Consent fa={fa} settings={settings} checked={accepted} onChange={setAccepted} />

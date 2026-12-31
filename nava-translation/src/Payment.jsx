@@ -1,3 +1,5 @@
+import { RespondToOffer, awaitingQuote } from './Requote'
+import { pairLabel } from '../shared/languages'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -77,6 +79,9 @@ export function PaymentStatus({ item, fa }) {
   if (item.paymentStatus === 'paid') return fa ? 'پرداخت شده' : 'Paid'
   if (item.paymentStatus === 'refunded') return fa ? 'بازپرداخت شده' : 'Refunded'
   if (item.status === 'cancelled') return fa ? 'لغو شده' : 'Cancelled'
+  if (item.offerStatus === 'pending')
+    return fa ? 'در انتظار تأیید برآورد جدید' : 'Estimate needs approval'
+  if (item.offerStatus === 'declined') return fa ? 'برآورد رد شد' : 'Estimate declined'
   if (item.paymentReportedAt) return fa ? 'در حال بررسی پرداخت' : 'Payment under review'
   if (item.paymentNote) return fa ? 'نیاز به پیگیری' : 'Action required'
   if (!item.paymentHost && !item.paymentUrl && item.paymentCurrency && item.paymentCurrency !== 'USD')
@@ -382,7 +387,7 @@ function PaymentActions({ data, fa, busy, run }) {
   )
 }
 
-export default function Payment({ id, fa }) {
+export default function Payment({ id, fa, settings, refresh }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -476,6 +481,12 @@ export default function Payment({ id, fa }) {
                   <bdi>{orderName(item, fa)}</bdi>
                 </b>
                 <div>
+                  {t('Languages', 'زبان‌ها')}
+                  <b>
+                    <bdi>{pairLabel(item, fa)}</bdi>
+                  </b>
+                </div>
+                <div>
                   {t('Plan', 'طرح')}
                   <b>{planName(item.plan, fa)}</b>
                 </div>
@@ -487,9 +498,21 @@ export default function Payment({ id, fa }) {
                 </div>
               </div>
               <OrderTerms item={item} fa={fa} />
+              {item.notes && (
+                <details className="payment-history">
+                  <summary>{t('Instructions', 'دستورالعمل‌ها')}</summary>
+                  <p dir="auto" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                    {item.notes}
+                  </p>
+                </details>
+              )}
             </section>
             <section className="pay-card pay-action">
-              <PaymentActions key={item.id + '-' + item.revision} {...{ data, fa, busy, run }} />
+              {awaitingQuote(data.offer) && item.status !== 'cancelled' ? (
+                <RespondToOffer key={data.offer.id} {...{ data, fa, busy, run, settings, refresh }} />
+              ) : (
+                <PaymentActions key={item.id + '-' + item.revision} {...{ data, fa, busy, run }} />
+              )}
               {error && (
                 <p role="alert" className="error">
                   {error}

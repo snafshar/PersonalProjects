@@ -56,7 +56,7 @@ try {
   await link('Home').click()
   await page.waitForURL(origin + '/')
   await click('Swap languages')
-  assert.equal(await page.getByLabel('Source language').inputValue(), 'fa')
+  assert.equal(await page.getByRole('button', { name: 'Source language' }).getAttribute('value'), 'fa')
   await page.locator('input[type=file]').setInputFiles({
     name: 'نامه.txt',
     mimeType: 'text/plain',

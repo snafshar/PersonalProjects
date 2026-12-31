@@ -84,6 +84,21 @@ function siteOrigin(value) {
 }
 
 function stillRelevant(db, row) {
+  if (row.kind === 'payment.quote') {
+    const latest = db
+      .prepare("SELECT createdAt FROM priceOffers WHERE orderId=? AND status='pending'")
+      .get(row.ref)
+    if (
+      !latest ||
+      latest.createdAt > row.createdAt ||
+      db
+        .prepare(
+          "SELECT 1 FROM mailQueue WHERE id>? AND recipientId=? AND ref=? AND kind='payment.quote'",
+        )
+        .get(row.id, row.recipientId, row.ref)
+    )
+      return false
+  }
   if (row.kind === 'payment.assigned' || row.kind === 'payment.replaced') {
     const current = db
       .prepare(

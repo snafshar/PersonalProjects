@@ -1,3 +1,4 @@
+import { pairLabel } from '../shared/languages'
 import { LocalAmount } from './Currency'
 import React, { useEffect, useState } from 'react'
 import {
@@ -254,14 +255,12 @@ function Status({ status, fa }) {
 }
 
 function Order({ item, fa, openProposal }) {
-  const enFa = fa ? 'انگلیسی به فارسی' : 'English to Persian'
-  const faEn = fa ? 'فارسی به انگلیسی' : 'Persian to English'
   return (
     <>
       <dl className="account-specs">
         <div>
           <dt>{fa ? 'زبان ترجمه' : 'Translation'}</dt>
-          <dd>{item.direction === 'en-fa' ? enFa : faEn}</dd>
+          <dd>{pairLabel(item, fa)}</dd>
         </div>
         <div>
           <dt>{fa ? 'طرح' : 'Plan'}</dt>
@@ -318,7 +317,7 @@ function Order({ item, fa, openProposal }) {
             <Download size={17} /> {fa ? 'دانلود فایل اصلی' : 'Download original'}
           </a>
         )}
-        {item.deliveryName && (
+        {!item.purgedAt && item.deliveryName && (
           <a className="btn" href={'/api/orders/' + item.id + '/delivery'} download>
             <Download size={17} /> {fa ? 'دانلود ترجمه' : 'Download translation'}
           </a>

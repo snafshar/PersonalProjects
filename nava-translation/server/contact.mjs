@@ -5,7 +5,7 @@ import { audit, write } from './db.mjs'
 export function setupContact(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS inquiries (
-      id INTEGER PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       email TEXT NOT NULL,
       subject TEXT NOT NULL,

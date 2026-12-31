@@ -1,3 +1,4 @@
+import { parsePair } from '../shared/languages.js'
 import { paymentRoute } from '../shared/currency.js'
 import { queueNotice } from './mail-queue.mjs'
 import { requestedCurrency, customerOrder } from './payments.mjs'
@@ -16,18 +17,24 @@ import {
 import { estimateFor } from '../shared/rates.js'
 
 // Explicit projection for customer reads. Never include a BLOB or staff identity.
-const columns = `id,userId,createdAt,direction,requestType,organization,scope,deadline,timeZone,
+const columns = `id,userId,staffOrigin,createdAt,direction,sourceName,targetName,requestType,organization,scope,deadline,timeZone,
  budgetCents,certificate,notes,fileName,words,referencePrice,referenceHours,consentVersion,consentAt,
  status,revision,paymentCurrency,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewedAt,acceptedAt,
  (SELECT id FROM orders WHERE proposalId=proposals.id) AS orderId`
 const cost = (value) => Number.isInteger(value) && value >= 1 && value <= 100000000
 const readOne = (db, id) => db.prepare('SELECT ' + columns + ' FROM proposals WHERE id=?').get(id)
 
+function checkedPair(input, settings, status = 400) {
+  try {
+    return parsePair(input, settings)
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    throw new HttpError(status, error.message)
+  }
+}
+
 function details(input) {
-  if (
-    !['urgent', 'organization', 'other'].includes(input.requestType) ||
-    !['en-fa', 'fa-en'].includes(input.direction)
-  )
+  if (!['urgent', 'organization', 'other'].includes(input.requestType))
     throw new HttpError(400, 'Choose a request type and language direction.')
   const timeZone = field(input.timeZone, 'a time zone', 90)
   try {
@@ -52,7 +59,6 @@ function details(input) {
   if (typeof input.certificate !== 'boolean')
     throw new HttpError(400, 'Select your certificate preference.')
   return [
-    input.direction,
     input.requestType,
     field(input.organization, 'your organization', 160, false),
     field(input.scope, 'your project scope', 3000),
@@ -72,13 +78,16 @@ function checkActor(db, req, user, admin = false) {
 
 async function create(db, req, res, user) {
   const input = await readJson(req, uploadLimit)
-  requireConsent(input, getSettings(db))
+  const current = getSettings(db)
+  requireConsent(input, current)
+  checkedPair(input, current)
   const values = details(input)
   const doc = input.fileName != null || input.base64 != null ? await analyzeUpload(input) : null
   return write(db, () => {
     checkActor(db, req, user)
     const settings = getSettings(db)
     requireConsent(input, settings)
+    const pair = checkedPair(input, settings, 409)
     if (!settings.ordersOpen) throw new HttpError(403, 'New orders are paused.')
     if (input.certificate && !settings.certificates.custom)
       throw new HttpError(409, 'Certificate availability has changed. Please review your request.')
@@ -87,13 +96,16 @@ async function create(db, req, res, user) {
     const result = db
       .prepare(
         `INSERT INTO proposals
-    (userId,createdAt,direction,requestType,organization,scope,deadline,timeZone,budgetCents,
+    (userId,createdAt,direction,sourceName,targetName,requestType,organization,scope,deadline,timeZone,budgetCents,
     certificate,notes,fileName,source,words,referencePrice,referenceHours,consentVersion,consentAt,paymentCurrency)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .run(
         user.id,
         now,
+        pair.direction,
+        pair.sourceName,
+        pair.targetName,
         ...values,
         doc?.name ?? null,
         doc?.source ?? null,
@@ -116,6 +128,7 @@ function review(db, user, p, input) {
   const quote = input.action === 'quote'
   if (!quote && input.action !== 'decline') throw new HttpError(400, 'Select quote or decline.')
   if (quote) {
+    checkedPair(p, getSettings(db), 409)
     if (
       !cost(input.quoteCents) ||
       !Number.isInteger(input.quoteHours) ||
@@ -161,6 +174,7 @@ function accept(db, user, p, input) {
   const settings = getSettings(db)
   requireConsent(input, settings)
   if (!settings.ordersOpen) throw new HttpError(403, 'New orders are paused.')
+  checkedPair(p, settings, 409)
   if (p.status !== 'quoted') throw new HttpError(409, 'There is no open quote for this proposal.')
   const now = new Date().toISOString()
   // Copy the exact quote the customer saw. The requested budget, requested
@@ -168,8 +182,8 @@ function accept(db, user, p, input) {
   const order = db
     .prepare(
       `INSERT INTO orders
-    (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,proposalId,paymentCurrency,paymentMethod)
-    SELECT userId,COALESCE(fileName, 'Custom #' || id),source,direction,'custom',?,words,
+    (userId,fileName,source,direction,sourceName,targetName,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,proposalId,paymentCurrency,paymentMethod)
+    SELECT userId,COALESCE(fileName, 'Custom #' || id),source,direction,sourceName,targetName,'custom',?,words,
       quoteCents/100.0,?,?,quoteHours,quoteCertificate,id,paymentCurrency,?
     FROM proposals WHERE id=? RETURNING ${orderFields}`,
     )
@@ -208,7 +222,7 @@ export async function proposalApi(db, req, res, path, user, admin = false) {
       .prepare(
         `SELECT p.fileName AS name,COALESCE(p.source,o.source) AS bytes
       FROM proposals p LEFT JOIN orders o ON o.proposalId=p.id
-      WHERE p.id=? AND (p.userId=? OR ?=1)`,
+      WHERE p.id=? AND p.fileName IS NOT NULL AND o.purgedAt IS NULL AND (p.userId=? OR ?=1)`,
       )
       .get(id, user.id, Number(admin))
     if (admin && row?.bytes) audit(db, user.id, 'Proposal file downloaded', 'Proposal #' + id)

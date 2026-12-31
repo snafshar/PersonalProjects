@@ -1,5 +1,9 @@
 // Initial bilingual copy. Administrators can edit each language in the control panel.
-export const aboutEn = `Nava is a human translation service for English and Persian. We help people share personal letters, research and business documents with readers in another language.
+export const aboutEn = `At Nava you can request a translation between any two languages. Select the language of your document and the language your readers use. For a regional variety, a particular script or a multilingual file, tell us exactly what you need in the notes. Our team checks availability for your request.
+
+## How we use AI
+
+AI may produce up to 100% of a translation. You can prohibit AI or set limits in your order notes. This may change the price and delivery estimate. Ask us to confirm your requirements before you pay.
 
 ## A translation starts with its reader
 
@@ -13,7 +17,11 @@ Upload a readable document to compare prices and estimated turnaround across pla
 
 Open a support ticket in your account for questions about a deadline, an unusual file or an existing order. Include the order number when you have one. Keep private documents and payment information out of social messages.`
 
-export const aboutFa = `نوا خدمات ترجمه انسانی از انگلیسی به فارسی و از فارسی به انگلیسی ارائه می‌دهد. ما به شما کمک می‌کنیم نامه‌های شخصی، نوشته‌های پژوهشی و اسناد کاری خود را به زبان مخاطبانتان برسانید.
+export const aboutFa = `در نوا می‌توانید ترجمه از هر زبانی به زبان دیگری را درخواست کنید. زبان سند و زبان مخاطب را انتخاب کنید. اگر گویش یا خط خاصی مدنظر دارید یا فایل شما چندزبانه است، جزئیات را در یادداشت سفارش بنویسید. تیم نوا امکان انجام سفارش را بررسی می‌کند.
+
+## استفاده از هوش مصنوعی
+
+ممکن است تا ۱۰۰٪ ترجمه با هوش مصنوعی انجام شود. می‌توانید استفاده از آن را در یادداشت سفارش ممنوع یا محدود کنید. این درخواست ممکن است هزینه و زمان تحویل را تغییر دهد. پیش از پرداخت درباره شرایط خود از ما تأیید بگیرید.
 
 ## ترجمه را با شناخت خواننده آغاز می‌کنیم
 
@@ -202,5 +210,38 @@ export const paymentRulesFa = `## ارز پرداخت و پیشنهاد مبلغ
 
 در صورت فعال بودن سرویس، نوا تغییرات سفارش، پیشنهاد، بررسی پرداخت، تحویل و پشتیبانی را به ایمیل حساب و مدیران مجاز اطلاع می‌دهد. سرویس ایمیل برای ارسال پیام، نشانی گیرنده و متن ایمیل را پردازش می‌کند. گزارش ارسال را برای پیگیری خطاها نگه می‌داریم. زبان و دریافت اعلان‌ها را در اطلاعات شخصی تنظیم کنید. ممکن است ایمیل دیر برسد یا تحویل نشود. برای بررسی آخرین شرایط، لینک پرداخت و فایل‌ها به حساب خصوصی خود مراجعه کنید. هرگز اطلاعات محرمانه پرداخت را ایمیل نکنید.`
 
-export const rulesEn = [baseRulesEn, planRulesEn, paymentRulesEn].join('\n\n')
-export const rulesFa = [baseRulesFa, planRulesFa, paymentRulesFa].join('\n\n')
+export const aiDisclaimerEn =
+  'For all plans, the translations may use AI up to 100% unless it is denied or limited by the customer in the notes section which may affect the price.'
+export const aiDisclaimerFa =
+  'در همه طرح‌ها ممکن است تا ۱۰۰٪ ترجمه با هوش مصنوعی انجام شود، مگر اینکه مشتری در بخش یادداشت‌ها استفاده از هوش مصنوعی را ممنوع یا محدود کند. این درخواست ممکن است بر قیمت تأثیر بگذارد.'
+
+export const globalRulesEn = `## AI use and your instructions
+
+${aiDisclaimerEn}
+
+Write your instructions before submitting an order or Custom proposal. You can say “Do not use AI at any stage” or “Use AI only for a spelling check.” Specify any requirement for human review separately. A plan name or a Nava certificate alone does not establish that a translation was made entirely by a person. Please confirm availability, any price change and the delivery estimate with Nava before payment. We will ask you to agree to revised terms before proceeding. If we cannot meet your limits, we may decline the request.
+
+AI tools can omit text, introduce errors or change meaning. Check the translation against your intended use. Where you permit AI, relevant content may be processed by external AI providers. Ask about data handling before uploading confidential, sensitive or restricted material. If consent from a third party is required, obtain it first.
+
+## Languages, scripts and availability
+
+You may request translation from any source language to another language. Identify the source and target languages accurately. For a language missing from the list, use the unlisted option where available or contact us. Specify the dialect, region, writing system and any text to leave unchanged. For several source or target languages, describe the full scope in a Custom proposal.
+
+A language selection or estimate does not guarantee availability. Text extraction and word boundaries vary by script, especially where words are written without spaces. The count, price and delivery time may need review. Confirm the scope, final price and any firm deadline before paying. Your website language and preferred payment currency are separate choices.`
+
+export const globalRulesFa = `## استفاده از هوش مصنوعی و دستورهای شما
+
+${aiDisclaimerFa}
+
+پیش از ثبت سفارش یا ارسال درخواست سفارشی، شرایط خود را بنویسید. مثلاً «در هیچ مرحله‌ای از هوش مصنوعی استفاده نشود» یا «فقط برای بررسی املا از هوش مصنوعی استفاده شود». اگر بازبینی انسانی لازم است، آن را جداگانه ذکر کنید. نام طرح یا گواهی نوا به‌تنهایی نشان نمی‌دهد که تمام ترجمه را انسان انجام داده است. پیش از پرداخت، امکان انجام کار، تغییر احتمالی قیمت و زمان تحویل را با نوا بررسی کنید. پیش از ادامه کار، موافقت شما را با شرایط جدید می‌گیریم. اگر امکان رعایت محدودیت‌های شما نباشد، ممکن است درخواست را نپذیریم.
+
+ابزارهای هوش مصنوعی ممکن است بخشی از متن را حذف کنند، دچار خطا شوند یا معنی را تغییر دهند. ترجمه را با توجه به کاربرد آن بررسی کنید. اگر استفاده از هوش مصنوعی را مجاز بدانید، ممکن است ارائه‌دهندگان بیرونی این ابزارها محتوای مربوط را پردازش کنند. پیش از بارگذاری اطلاعات محرمانه، حساس یا دارای محدودیت، درباره نحوه پردازش آن سؤال کنید. اگر رضایت شخص دیگری لازم است، ابتدا آن را بگیرید.
+
+## زبان، خط و امکان انجام سفارش
+
+می‌توانید ترجمه از هر زبان به زبان دیگری را درخواست کنید. زبان‌های مبدأ و مقصد را دقیق انتخاب کنید. اگر زبانی در فهرست نیست، در صورت امکان از گزینه زبان دیگر استفاده کنید یا با ما تماس بگیرید. گویش، منطقه، خط و بخش‌هایی را که باید بدون تغییر بمانند مشخص کنید. اگر سند چند زبان مبدأ یا مقصد دارد، محدوده کار را در درخواست سفارشی توضیح دهید.
+
+انتخاب زبان یا دریافت برآورد به معنی تضمین انجام سفارش نیست. استخراج متن و تشخیص مرز واژه‌ها در خط‌های مختلف، به‌ویژه در زبان‌هایی که میان واژه‌ها فاصله نمی‌گذارند، متفاوت است. ممکن است تعداد واژه‌ها، قیمت و زمان تحویل به بررسی نیاز داشته باشد. پیش از پرداخت، محدوده کار، مبلغ نهایی و هر مهلت قطعی را تأیید کنید. زبان وب‌سایت و ارز پرداخت را جداگانه انتخاب می‌کنید.`
+
+export const rulesEn = [globalRulesEn, baseRulesEn, planRulesEn, paymentRulesEn].join('\n\n')
+export const rulesFa = [globalRulesFa, baseRulesFa, planRulesFa, paymentRulesFa].join('\n\n')

@@ -177,6 +177,72 @@ const messages = {
       ],
     ],
   },
+  'payment.quote': {
+    customer: [
+      [
+        'Review your revised estimate',
+        'Open Payment details to review the new price, turnaround and explanation. You can accept or decline before any payment.',
+      ],
+      [
+        'برآورد جدید را بررسی کنید',
+        'مبلغ، زمان تحویل و توضیحات جدید را در جزئیات پرداخت ببینید. پیش از پرداخت می‌توانید پیشنهاد را بپذیرید یا رد کنید.',
+      ],
+    ],
+    admin: [
+      [
+        'Revised estimate sent',
+        'Wait for the customer to approve the revised terms before preparing a payment link.',
+      ],
+      [
+        'برآورد جدید ارسال شد',
+        'پیش از آماده کردن لینک پرداخت، منتظر تأیید شرایط جدید از سوی مشتری بمانید.',
+      ],
+    ],
+  },
+  'payment.quote_accepted': {
+    customer: [
+      [
+        'Revised estimate accepted',
+        'Your new terms are saved. Review the exact amount in Payment details before using your assigned link.',
+      ],
+      [
+        'برآورد جدید پذیرفته شد',
+        'شرایط جدید شما ذخیره شد. پیش از استفاده از لینک اختصاصی سفارش، مبلغ دقیق را در جزئیات پرداخت بررسی کنید.',
+      ],
+    ],
+    admin: [
+      [
+        'Customer approved the new price',
+        'Check the approved terms and issue a dedicated payment link for the exact order and amount.',
+      ],
+      [
+        'مشتری قیمت جدید را تأیید کرد',
+        'شرایط تأییدشده را بررسی کنید و برای سفارش و مبلغ دقیق آن یک لینک پرداخت اختصاصی ایجاد کنید.',
+      ],
+    ],
+  },
+  'payment.quote_declined': {
+    customer: [
+      [
+        'Revised estimate declined',
+        'No payment is needed. Use a support ticket if you want to discuss your instructions or a different quote.',
+      ],
+      [
+        'برآورد جدید رد شد',
+        'نیازی به پرداخت نیست. برای بررسی دستورالعمل‌ها یا درخواست قیمت دیگری می‌توانید تیکت پشتیبانی ثبت کنید.',
+      ],
+    ],
+    admin: [
+      [
+        'Customer declined the new price',
+        'Contact the customer through support to discuss alternatives or close the order. Do not collect payment.',
+      ],
+      [
+        'مشتری قیمت جدید را رد کرد',
+        'از طریق پشتیبانی درباره راه‌حل‌های دیگر با مشتری صحبت کنید یا سفارش را ببندید. وجهی دریافت نکنید.',
+      ],
+    ],
+  },
   'payment.assigned': {
     customer: [
       [
