@@ -1,8 +1,10 @@
+import { estimateFor, fixedPlans, allPlans } from '../shared/rates.js'
+import { proposalApi } from './proposals.mjs'
 import { blogAdmin, setupBlog } from './blog.mjs'
 import { contactAdmin, setupContact, submitContact } from './contact.mjs'
 import { analyze } from './analyze.mjs'
 import { authenticate, currentUser, register, setSession } from './auth.mjs'
-import { maxFileSize, orderFields, postMessage, ticketThread, userFields } from './db.mjs'
+import { maxFileSize, orderFields, write, audit, postMessage, ticketThread, userFields } from './db.mjs'
 
 import { getSettings, adminApi } from './admin.mjs'
 import { createCaptcha } from './captcha.mjs'
@@ -45,35 +47,24 @@ export async function readJson(req, limit = 48 * KiB) {
   throw new HttpError(400, 'Send a valid JSON object.')
 }
 
-function requireConsent(input, settings) {
+export const uploadLimit = encodedLimit + 48 * KiB
+export function requireConsent(input, settings) {
   if (input.acceptedRules !== true)
     throw new HttpError(400, 'Accept the website rules and disclaimer to continue.')
   if (input.consentVersion !== settings.rulesVersion)
     throw new HttpError(409, 'The rules have changed. Please review them again.')
 }
 
-async function documentInput(req, db, submit = false) {
-  const cents = getSettings(db).cents
-  const input = await readJson(req, encodedLimit + 48 * KiB)
-  const { fileName, base64, direction, plan, notes } = input
-  if (submit) requireConsent(input, getSettings(db))
+export async function analyzeUpload({ fileName, base64 }) {
   const name = field(fileName, 'the file name', 255)
   if (/[\\/\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name)) {
     throw new HttpError(400, 'Choose a different file name.')
-  }
-  if (
-    !['en-fa', 'fa-en'].includes(direction) ||
-    typeof plan !== 'string' ||
-    !Object.hasOwn(cents, plan)
-  ) {
-    throw new HttpError(400, 'Choose a language direction and a translation plan.')
   }
   if (typeof base64 !== 'string' || !base64) throw new HttpError(400, 'Choose a document.')
   if (base64.length > encodedLimit) throw new HttpError(413, 'Choose a file up to 10 MB.')
   const source = Buffer.from(base64, 'base64')
   if (source.length > maxFileSize) throw new HttpError(413, 'Choose a file up to 10 MB.')
   if (source.toString('base64') !== base64) throw new HttpError(400, 'Invalid document encoding.')
-  const cleanNotes = field(notes, 'the notes', 4000, false)
   let words
   try {
     words = await analyze(name, source)
@@ -81,39 +72,47 @@ async function documentInput(req, db, submit = false) {
     if (error.status === 400 || error.status === 503) throw new HttpError(error.status, error.message)
     throw error
   }
-  const settings = getSettings(db)
-  if (submit) {
-    if (!settings.ordersOpen) throw new HttpError(403, 'New orders are paused.')
-    requireConsent(input, settings)
-    if (input.quoteCents !== words * settings.cents[plan])
-      throw new HttpError(409, 'The price changed. Review the new estimate before submitting.')
-  }
-  return {
-    name,
-    source,
-    direction,
-    plan,
-    notes: cleanNotes,
-    words,
-    price: (words * settings.cents[plan]) / 100,
-    consentVersion: settings.rulesVersion,
-  }
+  return { name, source, words }
 }
 
-function download(db, res, user, orderId, part) {
-  const select =
-    part === 'file' ? 'fileName AS name, source AS bytes' : 'deliveryName AS name, delivery AS bytes'
-  const result = db
-    .prepare(`SELECT ${select} FROM orders WHERE id = ? AND userId = ?`)
-    .get(orderId, user.id)
+async function documentInput(req, db, submit = false) {
+  const input = await readJson(req, uploadLimit)
+  const { direction, plan = 'standard' } = input
+  if (!['en-fa', 'fa-en'].includes(direction) || !(submit ? fixedPlans : allPlans).includes(plan))
+    throw new HttpError(400, 'Choose a language direction and a translation plan.')
+  if (submit) requireConsent(input, getSettings(db))
+  const notes = field(input.notes, 'the notes', 4000, false)
+  return { ...(await analyzeUpload(input)), input, direction, plan, notes }
+}
+
+export function sendFile(res, result, type = 'application/octet-stream') {
   if (!result?.bytes) throw new HttpError(404, 'Document not found.')
   const encoded = encodeURIComponent(result.name).replace(
     /['()*]/g,
     (c) => '%' + c.charCodeAt(0).toString(16),
   )
-  res.setHeader('Content-Type', 'application/octet-stream')
+  res.setHeader('Content-Type', type)
   res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encoded}`)
   res.end(result.bytes)
+}
+
+export function downloadOrder(db, res, user, id, part, admin = false) {
+  const select = {
+    file: 'fileName AS name, source AS bytes',
+    delivery: 'deliveryName AS name, delivery AS bytes',
+    certificate: "certificateId || '.pdf' AS name, certificatePdf AS bytes",
+  }[part]
+  const row = db
+    .prepare(`SELECT ${select} FROM orders WHERE id=? AND (userId=? OR ?=1)`)
+    .get(id, user.id, Number(admin))
+  if (admin && row?.bytes)
+    audit(
+      db,
+      user.id,
+      { file: 'Source', delivery: 'Translation', certificate: 'Certificate' }[part] + ' downloaded',
+      'Order #' + id,
+    )
+  return sendFile(res, row, part === 'certificate' ? 'application/pdf' : undefined)
 }
 
 // Limit untrusted work before buffering uploads or starting memory-intensive scrypt jobs.
@@ -191,10 +190,13 @@ export function createApi(db, captcha = createCaptcha()) {
         let user
         if (key === 'POST /api/signup') {
           const name = field(input.name, 'your name', 100)
-          const settings = getSettings(db)
-          if (!settings.signupOpen) throw new HttpError(403, 'Registration is paused.')
-          requireConsent(input, settings)
-          user = await register(db, name, email, password, settings.rulesVersion)
+          const validate = () => {
+            const settings = getSettings(db)
+            if (!settings.signupOpen) throw new HttpError(403, 'Registration is paused.')
+            requireConsent(input, settings)
+          }
+          validate()
+          user = await register(db, name, email, password, input.consentVersion, validate)
           if (!user)
             throw new HttpError(409, 'An account already exists for this email. Please sign in.')
           res.statusCode = 201
@@ -213,8 +215,8 @@ export function createApi(db, captcha = createCaptcha()) {
 
     if (key === 'POST /api/estimate') {
       return limit(req, 'uploads', async () => {
-        const { words, price } = await documentInput(req, db)
-        return { words, price }
+        const { words, plan } = await documentInput(req, db)
+        return { words, ...estimateFor(getSettings(db), plan, words) }
       })
     }
 
@@ -225,6 +227,7 @@ export function createApi(db, captcha = createCaptcha()) {
     if (path.startsWith('/api/admin/')) {
       if (!user.admin) throw new HttpError(403, 'Administrator access required.')
       const action = () => {
+        if (path.startsWith('/api/admin/proposals')) return proposalApi(db, req, res, path, user, true)
         if (path.startsWith('/api/admin/blog')) return blogAdmin(db, req, path, user)
         if (path.startsWith('/api/admin/inbox')) return contactAdmin(db, req, path, user)
         return adminApi(db, req, res, path, user)
@@ -246,29 +249,54 @@ export function createApi(db, captcha = createCaptcha()) {
       })
     }
 
+    if (path.startsWith('/api/proposals')) {
+      const run = () => proposalApi(db, req, res, path, user)
+      return req.method === 'GET'
+        ? run()
+        : limit(req, path === '/api/proposals' ? 'uploads' : 'writes', run)
+    }
+
     if (key === 'POST /api/orders') {
       return limit(req, 'uploads', async () => {
-        const { name, source, direction, plan, notes, words, price, consentVersion } =
-          await documentInput(req, db, true)
-        const order = db
-          .prepare(
-            `INSERT INTO orders (userId, fileName, source, direction, plan, notes, words, price, consentVersion, consentAt)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${orderFields}`,
+        const { name, source, direction, plan, notes, words, input } = await documentInput(req, db, true)
+        return write(db, () => {
+          if (currentUser(db, req)?.id !== user.id)
+            throw new HttpError(401, 'Please sign in to continue.')
+          const settings = getSettings(db)
+          if (!settings.ordersOpen) throw new HttpError(403, 'New orders are paused.')
+          requireConsent(input, settings)
+          const { price, hours, certificate } = estimateFor(settings, plan, words)
+          if (
+            input.quoteCents !== words * settings.cents[plan] ||
+            input.quoteHours !== hours ||
+            input.certificate !== certificate
           )
-          .get(
-            user.id,
-            name,
-            source,
-            direction,
-            plan,
-            notes,
-            words,
-            price,
-            consentVersion,
-            new Date().toISOString(),
-          )
-        res.statusCode = 201
-        return { order }
+            throw new HttpError(
+              409,
+              'Plan details changed. Review your price, timing and certificate before submitting.',
+            )
+          const order = db
+            .prepare(
+              `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING ${orderFields}`,
+            )
+            .get(
+              user.id,
+              name,
+              source,
+              direction,
+              plan,
+              notes,
+              words,
+              price,
+              settings.rulesVersion,
+              new Date().toISOString(),
+              hours,
+              Number(certificate),
+            )
+          res.statusCode = 201
+          return { order }
+        })
       })
     }
     if (key === 'GET /api/orders') {
@@ -278,8 +306,8 @@ export function createApi(db, captcha = createCaptcha()) {
           .all(user.id),
       }
     }
-    const file = path.match(/^\/api\/orders\/(\d+)\/(file|delivery)$/)
-    if (req.method === 'GET' && file) return download(db, res, user, file[1], file[2])
+    const file = path.match(/^\/api\/orders\/(\d+)\/(file|delivery|certificate)$/)
+    if (req.method === 'GET' && file) return downloadOrder(db, res, user, file[1], file[2])
 
     if (key === 'GET /api/tickets') {
       const owned = db.prepare('SELECT id FROM tickets WHERE userId = ? ORDER BY id DESC').all(user.id)

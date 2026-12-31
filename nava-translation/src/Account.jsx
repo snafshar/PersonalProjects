@@ -5,6 +5,7 @@ import {
   CircleDollarSign,
   Download,
   FilePlus2,
+  ClipboardList,
   FileText,
   Files,
   MessageSquareText,
@@ -13,6 +14,9 @@ import {
   Ticket,
   UserRound,
 } from 'lucide-react'
+import { planName } from '../shared/rates'
+import Proposals from './Proposals'
+import OrderTerms, { orderName } from './OrderTerms'
 import { api } from './api.js'
 import './Account.css'
 import { PaymentStatus } from './Payment'
@@ -21,12 +25,29 @@ import { Settings2 } from 'lucide-react'
 const tabs = [
   ['orders', Files, 'My orders', 'سفارش‌های من', 'Orders', 'سفارش‌ها'],
   ['new', FilePlus2, 'New order', 'سفارش جدید', 'New order', 'سفارش جدید'],
+  ['proposals', ClipboardList, 'Custom proposals', 'درخواست‌های سفارشی', 'Quotes', 'درخواست‌ها'],
   ['pricing', CircleDollarSign, 'Pricing', 'تعرفه‌ها', 'Pricing', 'تعرفه‌ها'],
   ['tickets', Ticket, 'Support tickets', 'تیکت‌های پشتیبانی', 'Tickets', 'تیکت‌ها'],
   ['profile', UserRound, 'Personal information', 'اطلاعات شخصی', 'Profile', 'پروفایل'],
 ]
 
-export default function Account({ user, setUser, tab, go, fa, children }) {
+export default function Account({
+  user,
+  setUser,
+  tab,
+  go,
+  fa,
+  children,
+  settings,
+  refresh,
+  onAccepted,
+  onCustom,
+}) {
+  const [proposalId, setProposalId] = useState(null)
+  function openProposal(id) {
+    setProposalId(id)
+    go('proposals')
+  }
   const title = tabs.find(([key]) => key === tab)?.[fa ? 3 : 2]
   return (
     <main className="account">
@@ -44,7 +65,10 @@ export default function Account({ user, setUser, tab, go, fa, children }) {
               <button
                 key={key}
                 type="button"
-                onClick={() => go(key)}
+                onClick={() => {
+                  setProposalId(null)
+                  go(key)
+                }}
                 aria-current={tab === key ? 'page' : undefined}
               >
                 <Icon size={19} />
@@ -62,11 +86,17 @@ export default function Account({ user, setUser, tab, go, fa, children }) {
         </aside>
         <div className="account-body" key={tab}>
           {tab === 'orders' || tab === 'tickets' ? (
-            <Records type={tab} title={title} go={go} fa={fa} />
+            <Records openProposal={openProposal} type={tab} title={title} go={go} fa={fa} />
           ) : (
             <>
               <h1>{title}</h1>
-              {tab === 'profile' ? <Profile user={user} setUser={setUser} fa={fa} /> : children}
+              {tab === 'proposals' ? (
+                <Proposals initialId={proposalId} {...{ fa, settings, refresh, onAccepted, onCustom }} />
+              ) : tab === 'profile' ? (
+                <Profile user={user} setUser={setUser} fa={fa} />
+              ) : (
+                children
+              )}
             </>
           )}
         </div>
@@ -75,7 +105,7 @@ export default function Account({ user, setUser, tab, go, fa, children }) {
   )
 }
 
-function Records({ type, title, go, fa }) {
+function Records({ type, title, go, fa, openProposal }) {
   const orders = type === 'orders'
   const [records, setRecords] = useState(null)
   const [error, setError] = useState('')
@@ -184,7 +214,7 @@ function Records({ type, title, go, fa }) {
                 {orders ? <FileText size={22} /> : <MessageSquareText size={22} />}
               </span>
               <span className="account-name">
-                <strong dir="auto">{item.fileName || item.subject}</strong>
+                <strong dir="auto">{orders ? orderName(item, fa) : item.subject}</strong>
                 <small>
                   <bdi>#{item.id}</bdi> · <DateLabel value={item.createdAt} fa={fa} />
                 </small>
@@ -196,7 +226,7 @@ function Records({ type, title, go, fa }) {
             {active === item.id && (
               <div className="account-details">
                 {orders ? (
-                  <Order item={item} fa={fa} />
+                  <Order item={item} fa={fa} openProposal={openProposal} />
                 ) : (
                   <Thread item={item} fa={fa} save={updateTicket} />
                 )}
@@ -230,10 +260,7 @@ function Status({ status, fa }) {
   return <span className={'account-status ' + status}>{labels[status]}</span>
 }
 
-function Order({ item, fa }) {
-  const plans = fa
-    ? { standard: 'استاندارد', professional: 'حرفه‌ای', express: 'فوری' }
-    : { standard: 'Standard', professional: 'Professional', express: 'Express' }
+function Order({ item, fa, openProposal }) {
   const enFa = fa ? 'انگلیسی به فارسی' : 'English to Persian'
   const faEn = fa ? 'فارسی به انگلیسی' : 'Persian to English'
   return (
@@ -245,16 +272,27 @@ function Order({ item, fa }) {
         </div>
         <div>
           <dt>{fa ? 'طرح' : 'Plan'}</dt>
-          <dd>{plans[item.plan]}</dd>
+          <dd>{planName(item.plan, fa)}</dd>
         </div>
-        <div>
-          <dt>{fa ? 'تعداد کلمات' : 'Words'}</dt>
-          <dd>{item.words.toLocaleString(fa ? 'fa-IR' : 'en-US')}</dd>
-        </div>
+        {item.words > 0 && (
+          <div>
+            <dt>{fa ? 'تعداد کلمات' : 'Words'}</dt>
+            <dd>{item.words.toLocaleString(fa ? 'fa-IR' : 'en-US')}</dd>
+          </div>
+        )}
       </dl>
+      <OrderTerms item={item} fa={fa} openProposal={openProposal} />
       {item.notes && (
         <div className="account-notes">
-          <strong>{fa ? 'یادداشت شما' : 'Your notes'}</strong>
+          <strong>
+            {item.proposalId
+              ? fa
+                ? 'شرح سفارش و شرایط'
+                : 'Scope and terms'
+              : fa
+                ? 'یادداشت شما'
+                : 'Your notes'}
+          </strong>
           <p dir="auto">{item.notes}</p>
         </div>
       )}
@@ -272,9 +310,11 @@ function Order({ item, fa }) {
         )}
       </div>
       <div className="account-actions">
-        <a className="btn secondary" href={'/api/orders/' + item.id + '/file'} download>
-          <Download size={17} /> {fa ? 'دانلود فایل اصلی' : 'Download original'}
-        </a>
+        {!!item.hasSource && (
+          <a className="btn secondary" href={'/api/orders/' + item.id + '/file'} download>
+            <Download size={17} /> {fa ? 'دانلود فایل اصلی' : 'Download original'}
+          </a>
+        )}
         {item.deliveryName && (
           <a className="btn" href={'/api/orders/' + item.id + '/delivery'} download>
             <Download size={17} /> {fa ? 'دانلود ترجمه' : 'Download translation'}

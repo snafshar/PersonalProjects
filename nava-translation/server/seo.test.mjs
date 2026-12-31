@@ -249,7 +249,13 @@ test('sitemap and RSS expose only public pages with reciprocal translations and 
 test('saving settings updates cached home metadata, schema and safe hydration data', async (t) => {
   const { get, admin, cookie } = await setup(t)
   const initial = await get('/')
-  assert.equal(structured(initial.text)('WebPage').mainEntity.offers.length, 3)
+  const offers = structured(initial.text)('WebPage').mainEntity.offers
+  assert.deepEqual(
+    offers.map((o) => o.name),
+    ['Standard', 'Professional', 'Express', 'Premium', 'Custom'],
+  )
+  assert.equal(offers[3].priceSpecification.price, '0.16')
+  assert.equal(offers[4].priceSpecification, undefined)
   const unsafe = '</script><script>window.injected=true</script><!--page-data-->'
   const input = {
     siteTitleEn: 'Translate "A & B"',

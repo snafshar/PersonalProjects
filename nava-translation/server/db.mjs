@@ -3,13 +3,15 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stepsFa, stepsEn, faqFa, faqEn } from '../shared/home.js'
-import { cents } from '../shared/rates.js'
+import { setupPlans } from './plan-schema.mjs'
+import { upgradePlanContent } from './plan-content.mjs'
+import { cents, turnaround, certificates } from '../shared/rates.js'
 import { aboutEn, aboutFa, rulesEn, rulesFa } from '../shared/content.js'
 
 export const maxFileSize = 10 * 1024 * 1024
 export const userFields = 'id, name, email, phone, admin, consentVersion, consentAt'
 export const orderFields =
-  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt'
+  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId'
 
 // Keep related changes and their audit entry atomic, including when a separate
 // operator process is active. The callback must be synchronous.
@@ -54,6 +56,7 @@ function migrate(db) {
       .prepare(`PRAGMA table_info(${table})`)
       .all()
       .map((row) => row.name)
+    if (!names.length) continue
     for (const [name, type] of Object.entries(additions)) {
       if (!names.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
     }
@@ -77,7 +80,11 @@ function migrate(db) {
       createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     ) STRICT;
   `)
+  setupPlans(db)
   const defaults = {
+    plansVersion: 1,
+    turnaround,
+    certificates,
     stepsFa,
     stepsEn,
     faqFa,
@@ -115,10 +122,20 @@ function migrate(db) {
     db.prepare('INSERT INTO rulesHistory (version,rulesEn,rulesFa) VALUES (1,?,?)').run(rulesEn, rulesFa)
   } else {
     const saved = JSON.parse(row.data)
-    if (Object.keys(defaults).some((key) => !Object.hasOwn(saved, key))) {
-      db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(
-        JSON.stringify({ ...defaults, ...saved }),
+    const settings = { ...defaults, ...saved, cents: { ...cents, ...saved.cents } }
+    if (!saved.plansVersion) {
+      upgradePlanContent(settings, defaults)
+      settings.revision++
+      settings.rulesVersion++
+      db.prepare('INSERT INTO rulesHistory (version,rulesEn,rulesFa) VALUES (?,?,?)').run(
+        settings.rulesVersion,
+        settings.rulesEn,
+        settings.rulesFa,
       )
+      audit(db, null, 'Plan and policy upgrade', 'Rules v' + settings.rulesVersion)
+    }
+    if (!saved.plansVersion || Object.keys(defaults).some((key) => !Object.hasOwn(saved, key))) {
+      db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(settings))
     }
   }
 }
@@ -145,22 +162,6 @@ export function openDatabase(
       expiresAt INTEGER NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS expiry ON sessions(expiresAt);
-    CREATE TABLE IF NOT EXISTS orders (
-      id INTEGER PRIMARY KEY,
-      userId INTEGER NOT NULL REFERENCES users(id),
-      createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-      fileName TEXT NOT NULL,
-      source BLOB NOT NULL,
-      direction TEXT NOT NULL CHECK (direction IN ('en-fa','fa-en')),
-      plan TEXT NOT NULL CHECK (plan IN ('standard','professional','express')),
-      notes TEXT NOT NULL,
-      words INTEGER NOT NULL CHECK (words > 0),
-      price REAL NOT NULL,
-      status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted','in_progress','completed','cancelled')),
-      deliveryName TEXT,
-      delivery BLOB
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS user_orders ON orders(userId);
     CREATE TABLE IF NOT EXISTS tickets (
       id INTEGER PRIMARY KEY,
       userId INTEGER NOT NULL REFERENCES users(id),

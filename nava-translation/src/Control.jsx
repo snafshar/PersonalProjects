@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   LayoutDashboard,
+  ClipboardList,
   BookOpen,
   Mail,
   Files,
@@ -20,6 +21,9 @@ import {
   ArrowLeft,
   ExternalLink,
 } from 'lucide-react'
+import Proposals from './Proposals'
+import OrderTerms, { orderName } from './OrderTerms'
+import { planName } from '../shared/rates'
 import { api } from './api'
 import BlogEditor from './BlogEditor'
 import { Inbox } from './Contact'
@@ -29,6 +33,7 @@ import './Control.css'
 const tabs = [
   ['overview', LayoutDashboard, 'Overview', 'نمای کلی'],
   ['orders', Files, 'Orders', 'سفارش‌ها'],
+  ['proposals', ClipboardList, 'Custom proposals', 'درخواست‌های سفارشی'],
   ['payments', Wallet, 'Payments', 'پرداخت‌ها'],
   ['customers', Users, 'Customers', 'کاربران'],
   ['tickets', Ticket, 'Tickets', 'تیکت‌ها'],
@@ -57,9 +62,6 @@ const words = {
   customer: 'مشتری',
   admin: 'مدیر',
   suspended: 'مسدود',
-  standard: 'استاندارد',
-  professional: 'حرفه‌ای',
-  express: 'فوری',
 }
 const label = (s, fa) => (fa ? words[s] || s : s[0].toUpperCase() + s.slice(1).replaceAll('_', ' '))
 const status = (item, section) =>
@@ -113,7 +115,7 @@ function Row({ item, section, people, fa, onClick }) {
   const flag = status(item, section)
   const Icon = tabs.find(([key]) => key === section)[1]
   const person = people[item.userId] || item
-  const heading = item.fileName || item.subject || item.name
+  const heading = orderName(item, fa) || item.subject || item.name
   return (
     <button className="admin-row" onClick={onClick}>
       <span className="ctl-glyph">
@@ -226,7 +228,7 @@ function ConsentInfo({ item, fa }) {
     </small>
   )
 }
-function Editor({ item, section, person, fa, user, save, busy }) {
+function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
   const t = tFor(fa)
   const own = section === 'customers' && user.id === item.id
   const ticket = section === 'tickets'
@@ -311,7 +313,7 @@ function Editor({ item, section, person, fa, user, save, busy }) {
     ))
   return (
     <div className="ctl-box ctl-editor">
-      <h2 dir="auto">{item.fileName || item.name || item.subject}</h2>
+      <h2 dir="auto">{orderName(item, fa) || item.name || item.subject}</h2>
       <p>
         #{item.id} · {person.name} · <bdi>{person.email}</bdi>{' '}
         {person.phone && (
@@ -332,13 +334,22 @@ function Editor({ item, section, person, fa, user, save, busy }) {
                 : t('Persian to English', 'فارسی به انگلیسی')}
             </span>
             <span>
-              {label(item.plan, fa)} · {item.words} {t('words', 'کلمه')}
+              {planName(item.plan, fa)}
+              {item.words > 0 && (
+                <>
+                  {' · '}
+                  {item.words} {t('words', 'کلمه')}
+                </>
+              )}
             </span>
-            <a className="link" href={'/api/admin/orders/' + item.id + '/file'} download>
-              <Download size={15} />
-              {t('Original', 'فایل اصلی')}
-            </a>
+            {!!item.hasSource && (
+              <a className="link" href={'/api/admin/orders/' + item.id + '/file'} download>
+                <Download size={15} />
+                {t('Original', 'فایل اصلی')}
+              </a>
+            )}
           </div>
+          <OrderTerms admin {...{ item, fa, openProposal }} />
           {item.notes && (
             <p dir="auto" className="ctl-note">
               {item.notes}
@@ -467,6 +478,14 @@ function Editor({ item, section, person, fa, user, save, busy }) {
       {order && item.status !== 'cancelled' && (
         <div className="ctl-deliver">
           <h3>{t('Delivery', 'تحویل ترجمه')}</h3>
+          {item.plan === 'premium' && (
+            <small>
+              {t(
+                'Include the terminology glossary in the translated document.',
+                'واژه‌نامه تخصصی را در فایل ترجمه بگنجانید.',
+              )}
+            </small>
+          )}
           {item.deliveryName && (
             <a className="link" href={'/api/admin/orders/' + item.id + '/delivery'} download>
               {item.deliveryName}
@@ -498,6 +517,11 @@ function Editor({ item, section, person, fa, user, save, busy }) {
 export default function Control({ fa, user, setUser, settings, setSettings }) {
   const t = tFor(fa)
   const [section, setSection] = useState('overview')
+  const activeTab = useRef(null)
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 960px)').matches)
+      activeTab.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [section, fa])
   const [unread, setUnread] = useState(0)
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
@@ -525,6 +549,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
     reload()
   }, [])
   function show(key, id = null, filter = '') {
+    if ((key === 'proposals' || section === 'proposals') && !busy) reload()
     setQuery('')
     setFilter(filter)
     setSelected(id)
@@ -606,6 +631,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
             {tabs.map(([key, Icon, en, ir]) => (
               <button
                 key={key}
+                ref={section === key ? activeTab : null}
                 aria-current={section === key ? 'page' : undefined}
                 onClick={() => show(key)}
               >
@@ -636,7 +662,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                 title
               )}
             </h1>
-            {!['settings', 'blog', 'inbox'].includes(section) && !item && (
+            {!['settings', 'blog', 'inbox', 'proposals'].includes(section) && !item && (
               <button
                 className="ctl-refresh"
                 aria-label={t('Refresh', 'به‌روزرسانی')}
@@ -663,6 +689,15 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
             <BlogEditor fa={fa} settings={settings} />
           ) : section === 'inbox' ? (
             <Inbox fa={fa} onUnread={setUnread} />
+          ) : section === 'proposals' ? (
+            <Proposals
+              admin
+              fa={fa}
+              settings={settings}
+              customers={people}
+              initialId={selected}
+              openOrder={(id) => show('payments', id)}
+            />
           ) : section === 'settings' ? (
             <SiteSettings {...{ settings, fa }} save={publish} history={data.rulesHistory} />
           ) : section === 'overview' ? (
@@ -671,6 +706,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
             <Editor
               key={section + JSON.stringify(item)}
               {...{ item, fa, section, user, save, busy }}
+              openProposal={(id) => show('proposals', id)}
               person={people[item.userId] || item}
             />
           ) : (

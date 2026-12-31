@@ -1,0 +1,44 @@
+.order-terms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--wash);
+  border-radius: 14px;
+  text-align: start;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.account-details > .order-terms,
+.ctl-editor > .order-terms {
+  margin-bottom: 18px;
+}
+.order-terms div,
+.order-terms .link {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.order-terms .link {
+  justify-self: start;
+  text-align: start;
+}
+.order-terms div > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.order-terms div svg {
+  color: var(--blue);
+}
+.order-terms strong,
+.order-terms div > .link {
+  margin-inline-start: auto;
+  font-weight: 600;
+}
+.order-terms small {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.65;
+}

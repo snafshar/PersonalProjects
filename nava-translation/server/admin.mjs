@@ -2,7 +2,9 @@ import { newInquiryCount } from './contact.mjs'
 import { chatUrl } from '../shared/chats.js'
 import { currentUser } from './auth.mjs'
 import { audit, maxFileSize, orderFields, ticketThread, userFields, write } from './db.mjs'
-import { field, HttpError, readJson } from './api.mjs'
+import { completeOrder } from './delivery.mjs'
+import { fixedPlans, allPlans } from '../shared/rates.js'
+import { field, HttpError, readJson, downloadOrder } from './api.mjs'
 
 const accountColumns = userFields + ', suspended'
 const orderStatuses = ['submitted', 'in_progress', 'completed', 'cancelled']
@@ -120,11 +122,45 @@ function saveSettings(db, actor, input) {
     if (!rates || typeof rates !== 'object' || Array.isArray(rates))
       throw new HttpError(400, 'Enter plan rates.')
     for (const [plan, price] of Object.entries(rates)) {
-      if (!Object.hasOwn(saved.cents, plan) || !Number.isInteger(price) || price < 1 || price > 100000) {
+      if (!fixedPlans.includes(plan) || !Number.isInteger(price) || price < 1 || price > 100000) {
         throw new HttpError(400, 'Use whole cents from 1 to 100000 per word.')
       }
     }
     settings.cents = { ...saved.cents, ...rates }
+  }
+  for (const group of ['turnaround', 'certificates']) {
+    const patch = input[group]
+    if (patch === undefined) continue
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch))
+      throw new HttpError(400, 'Check plan settings.')
+    settings[group] = { ...saved[group] }
+    for (const [plan, value] of Object.entries(patch)) {
+      if (group === 'certificates') {
+        if (!allPlans.includes(plan) || typeof value !== 'boolean')
+          throw new HttpError(400, 'Check certificate eligibility.')
+        settings[group][plan] = value
+      } else {
+        if (
+          !fixedPlans.includes(plan) ||
+          !value ||
+          typeof value !== 'object' ||
+          Array.isArray(value) ||
+          Object.keys(value).some((key) => !['minimumHours', 'wordsPerDay'].includes(key))
+        )
+          throw new HttpError(400, 'Check turnaround settings.')
+        const next = { ...saved[group][plan], ...value }
+        if (
+          !Number.isInteger(next.minimumHours) ||
+          next.minimumHours < 1 ||
+          next.minimumHours > 8760 ||
+          !Number.isInteger(next.wordsPerDay) ||
+          next.wordsPerDay < 1 ||
+          next.wordsPerDay > 1000000
+        )
+          throw new HttpError(400, 'Enter a minimum of 1–8,760 hours and 1–1,000,000 words per day.')
+        settings[group][plan] = next
+      }
+    }
   }
   for (const key of ['ordersOpen', 'signupOpen', 'showPrices']) {
     if (input[key] !== undefined) settings[key] = Boolean(flag(input[key]))
@@ -257,28 +293,7 @@ function deliver(db, actor, id, input) {
   if (source.toString('base64') !== input.base64) throw new HttpError(400, 'Invalid document encoding.')
   const prior = requireRow(db.prepare('SELECT status FROM orders WHERE id=?').get(id))
   if (prior.status === 'cancelled') throw new HttpError(409, 'Reopen this order before delivery.')
-  const order = db
-    .prepare(
-      `UPDATE orders SET status='completed',deliveryName=?,delivery=? WHERE id=? RETURNING ${orderFields}`,
-    )
-    .get(file, source, id)
-  audit(db, actor, 'Translation delivered', 'Order #' + id)
-  return { order }
-}
-
-function download(db, res, actor, id, part) {
-  const columns =
-    part === 'file' ? 'fileName AS name, source AS bytes' : 'deliveryName AS name, delivery AS bytes'
-  const result = db.prepare(`SELECT ${columns} FROM orders WHERE id=?`).get(id)
-  if (!result?.bytes) throw new HttpError(404, 'File not found.')
-  const encoded = encodeURIComponent(result.name).replace(
-    /['()*]/g,
-    (c) => '%' + c.charCodeAt(0).toString(16),
-  )
-  audit(db, actor, part === 'file' ? 'Source downloaded' : 'Translation downloaded', 'Order #' + id)
-  res.setHeader('Content-Type', 'application/octet-stream')
-  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encoded}`)
-  res.end(result.bytes)
+  return { order: completeOrder(db, actor, id, file, source) }
 }
 
 function updateTicket(db, actor, id, input) {
@@ -322,8 +337,8 @@ export async function adminApi(db, req, res, path, user) {
   if (!user?.admin) throw new HttpError(403, 'Administrator access required.')
   if (req.method === 'GET') {
     if (path === '/api/admin/overview') return overview(db)
-    const file = path.match(/^\/api\/admin\/orders\/(\d+)\/(file|delivery)$/)
-    if (file) return download(db, res, user.id, file[1], file[2])
+    const file = path.match(/^\/api\/admin\/orders\/(\d+)\/(file|delivery|certificate)$/)
+    if (file) return downloadOrder(db, res, user, file[1], file[2], true)
     const version = path.match(/^\/api\/admin\/rules\/(\d+)$/)
     if (version)
       return {

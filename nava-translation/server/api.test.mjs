@@ -164,6 +164,8 @@ test('private orders, independently priced submissions and operator document del
       acceptedRules: true,
       consentVersion: 1,
       quoteCents: 25,
+      quoteHours: 24,
+      certificate: false,
       price: 99,
       notes: 'Keep formatting',
     },

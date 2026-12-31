@@ -7,7 +7,7 @@ Tell us who will read your document, how formal it should sound and which words 
 
 ## From estimate to delivery
 
-Upload a readable document to check the word count and compare plans before creating an account. When you submit your order, you can review payment details, track the work and download the translation from your account.
+Upload a readable document to compare prices and estimated turnaround across plans before creating an account. When you submit your order, you can review payment details, track the work and download the translation from your account.
 
 ## Talk to us
 
@@ -21,13 +21,13 @@ export const aboutFa = `نوا خدمات ترجمه انسانی از انگل�
 
 ## از برآورد هزینه تا تحویل
 
-پیش از ساخت حساب می‌توانید با بارگذاری یک سند خوانا، تعداد کلمات و هزینه طرح‌ها را مقایسه کنید. پس از ثبت سفارش، جزئیات پرداخت، وضعیت کار و فایل ترجمه را در حساب خود خواهید دید.
+پیش از ساخت حساب می‌توانید با بارگذاری یک سند خوانا، هزینه و زمان تقریبی تحویل طرح‌ها را مقایسه کنید. پس از ثبت سفارش، جزئیات پرداخت، وضعیت کار و فایل ترجمه را در حساب خود خواهید دید.
 
 ## ارتباط با ما
 
 برای پرسش درباره مهلت تحویل، فایل‌های خاص یا پیگیری سفارش، از بخش پشتیبانی حساب خود تیکت بفرستید. اگر شماره سفارش دارید، آن را در پیام بنویسید. از فرستادن مدارک خصوصی یا اطلاعات پرداخت در شبکه‌های اجتماعی خودداری کنید.`
 
-export const rulesEn = `These rules cover your account, document uploads, translation orders and payments. Read them before sharing a file. If you have questions about a particular document, contact support before ordering.
+const baseRulesEn = `These rules cover your account, document uploads, translation orders and payments. Read them before sharing a file. If you have questions about a particular document, contact support before ordering.
 
 ## 1. Agreement and eligibility
 
@@ -65,7 +65,7 @@ Follow the status in your account and save a copy of the delivered file. Check n
 
 ## 9. Disclaimer and professional use
 
-Translation involves judgment and may contain errors. Unless expressly agreed in writing, the service does not include sworn, certified or notarized translation. We cannot guarantee acceptance by a court, embassy, university or other authority. Check the recipient’s requirements before ordering.
+Translation involves judgment and may contain errors. A Nava certificate documents our service. Obtain separate sworn or notarized translations where required. We cannot guarantee acceptance by a court, embassy, university or other authority. Check the recipient’s requirements before ordering.
 
 Translations do not constitute legal, medical, financial or other professional advice. Have an appropriately qualified professional verify critical content before relying on it, especially where errors could affect rights, health, safety or finances.
 
@@ -73,7 +73,7 @@ Translations do not constitute legal, medical, financial or other professional a
 
 The server processes uploads for estimates without saving an order document at that stage. When you submit an order, we store its source file, notes, details and any delivered translation. We also store account information, password hashes, sessions, consent records, support messages and payment records as relevant to the service.
 
-Authorized staff may access the information they need to fulfill orders, provide support, manage payments and protect accounts. We use a session cookie to keep you signed in and store your language preference in your browser. External links, including social networks, are governed by those services’ policies. Avoid sharing confidential material there.
+Authorized staff may access the information they need to fulfill orders, provide support, manage payments and protect accounts. We use a session cookie to keep you signed in and provide language-specific page addresses. External links, including social networks, are governed by those services’ policies. Avoid sharing confidential material there.
 
 Use a ticket to request access, correction or deletion of your data. Some records may need to be retained for open orders, disputes, accounting or legal obligations. No online storage or transmission is completely risk-free. Do not upload a document if you need special handling that has not been agreed in advance.
 
@@ -85,7 +85,7 @@ Maintenance, outages and third-party interruptions can affect access or timing. 
 
 For a complaint, open a support ticket with the order number, relevant dates and the outcome you seek. You retain any remedies available under applicable law. We may update these rules. Review the version shown before accepting it. Updated wording does not remove rights you already have under an earlier order.`
 
-export const rulesFa = `این مقررات مربوط به حساب کاربری، بارگذاری اسناد، سفارش ترجمه و پرداخت است. پیش از ارسال فایل آن را بخوانید. اگر درباره سند خاصی پرسشی دارید، پیش از سفارش با پشتیبانی تماس بگیرید.
+const baseRulesFa = `این مقررات مربوط به حساب کاربری، بارگذاری اسناد، سفارش ترجمه و پرداخت است. پیش از ارسال فایل آن را بخوانید. اگر درباره سند خاصی پرسشی دارید، پیش از سفارش با پشتیبانی تماس بگیرید.
 
 ## ۱. پذیرش و صلاحیت
 
@@ -123,7 +123,7 @@ export const rulesFa = `این مقررات مربوط به حساب کاربر�
 
 ## ۹. سلب مسئولیت و کاربرد تخصصی
 
-ترجمه با تفسیر مترجم همراه است و احتمال خطا وجود دارد. مگر آنکه به‌صورت کتبی توافق دیگری شده باشد، خدمات شامل ترجمه رسمی، سوگندخورده یا دارای تأیید محضری نیست. پذیرش ترجمه از سوی دادگاه، سفارت، دانشگاه یا نهادهای دیگر را تضمین نمی‌کنیم. پیش از سفارش، الزامات مرجع دریافت‌کننده را بررسی کنید.
+ترجمه با تفسیر مترجم همراه است و احتمال خطا وجود دارد. گواهی نوا برای ثبت خدمات ترجمه ارائه می‌شود. اگر به ترجمه رسمی، سوگندخورده یا تأیید محضری نیاز دارید، آن را جداگانه تهیه کنید. پذیرش ترجمه از سوی دادگاه، سفارت، دانشگاه یا نهادهای دیگر را تضمین نمی‌کنیم. پیش از سفارش، الزامات مرجع دریافت‌کننده را بررسی کنید.
 
 ترجمه جایگزین مشاوره حقوقی، پزشکی، مالی یا دیگر خدمات تخصصی نیست. پیش از اتکا به محتوای حساس، از متخصص واجد صلاحیت بخواهید آن را بررسی کند، به‌ویژه در مواردی که اشتباه می‌تواند بر حقوق، سلامت، ایمنی یا وضعیت مالی افراد اثر بگذارد.
 
@@ -131,7 +131,7 @@ export const rulesFa = `این مقررات مربوط به حساب کاربر�
 
 سرور فایل را برای برآورد هزینه پردازش می‌کند و در این مرحله آن را به‌عنوان سند سفارش ذخیره نمی‌کند. پس از ثبت سفارش، فایل مبدأ، یادداشت‌ها، مشخصات سفارش و ترجمه تحویلی را ذخیره می‌کنیم. اطلاعات حساب، هش رمز عبور، نشست‌ها، سوابق پذیرش مقررات، پیام‌های پشتیبانی و سوابق پرداخت نیز در ارتباط با خدمات نگهداری می‌شوند.
 
-افراد مجاز می‌توانند برای انجام سفارش، پشتیبانی، مدیریت پرداخت و حفاظت از حساب به اطلاعات مورد نیاز دسترسی داشته باشند. برای حفظ ورود به حساب از کوکی نشست استفاده می‌کنیم و زبان انتخابی را در مرورگر شما ذخیره می‌کنیم. پیوندهای خارجی از جمله شبکه‌های اجتماعی تابع سیاست‌های همان خدمات هستند. اطلاعات محرمانه را در آن‌ها به اشتراک نگذارید.
+افراد مجاز می‌توانند برای انجام سفارش، پشتیبانی، مدیریت پرداخت و حفاظت از حساب به اطلاعات مورد نیاز دسترسی داشته باشند. برای حفظ ورود به حساب از کوکی نشست استفاده می‌کنیم و برای هر زبان نشانی صفحه جداگانه‌ای داریم. پیوندهای خارجی از جمله شبکه‌های اجتماعی تابع سیاست‌های همان خدمات هستند. اطلاعات محرمانه را در آن‌ها به اشتراک نگذارید.
 
 برای درخواست دسترسی، اصلاح یا حذف اطلاعات خود تیکت بفرستید. ممکن است نگهداری برخی سوابق به دلیل سفارش باز، اختلاف، حسابداری یا تعهد قانونی ضروری باشد. هیچ روش انتقال یا ذخیره‌سازی آنلاین کاملاً بی‌خطر نیست. اگر سند شما به حفاظت ویژه‌ای نیاز دارد، پیش از توافق درباره آن سند را بارگذاری نکنید.
 
@@ -142,3 +142,38 @@ export const rulesFa = `این مقررات مربوط به حساب کاربر�
 ## ۱۲. پرسش، اختلاف و تغییر مقررات
 
 برای طرح شکایت، شماره سفارش، تاریخ‌های مرتبط و نتیجه مورد انتظار را در تیکت پشتیبانی بنویسید. راه‌های جبران قانونی برای شما محفوظ است. ممکن است این مقررات به‌روزرسانی شود. نسخه نمایش‌داده‌شده را پیش از پذیرش بخوانید. تغییر متن، حقوقی را که از سفارش قبلی دارید از بین نمی‌برد.`
+
+export const planRulesEn = `## Price and turnaround estimates
+
+With Standard, Professional, Express and Premium, we multiply the readable source word count by the displayed rate. Your estimate includes the plan’s minimum turnaround or the hours needed at its daily word capacity, whichever is longer. We round up to whole hours. Time runs from confirmation of payment and receipt of all required files and instructions, whichever comes later. Complex layouts, terminology queries and changes to the source can affect timing. Even Express times are estimates. Obtain written confirmation of any fixed deadline before paying. Premium includes a terminology glossary for the project.
+
+## Custom proposals and acceptance
+
+For urgent or organizational work, provide the scope, language direction, local deadline and time zone. Only submit material you are authorized to share. You may include an organization, a file, a proposed budget and certificate requirements. A requested deadline, budget or Standard estimate does not commit either party to that price or schedule. Staff can decline the request or quote a total in US dollars, expected turnaround and scope. A revised proposal replaces any earlier unaccepted quote.
+
+Review the latest quote, including any certificate and instructions, before accepting. We record the current rules version and your acceptance at submission and again when you accept a quote. Acceptance creates an order. Use only the payment link assigned by staff to that order. Contact support if your deadline or requirements change. The same cancellation, correction, payment and privacy terms apply. We store proposals, attached files, review details and accepted quotes to assess and fulfill the request, even if an inquiry does not become an order. Authorized staff may review them. Contact form details and messages are stored to handle your inquiry.
+
+## Nava Certificate of Translation
+
+Where the selected plan or accepted quote includes it, a private Nava Certificate of Translation accompanies the completed translation. It identifies the order, language direction and file delivered by Nava. Download it from your account. A corrected delivery has its own certificate, so use the one that matches the latest file.
+
+The certificate records Nava’s translation service. It confers no government, sworn translator or notarial status, does not authenticate the source document and cannot guarantee acceptance. Ask your recipient what it requires before ordering, especially for immigration, courts, academic admissions and regulated uses.`
+
+export const planRulesFa = `## برآورد هزینه و زمان تحویل
+
+در طرح‌های استاندارد، حرفه‌ای، فوری و ویژه، تعداد کلمات خوانای متن مبدأ در نرخ اعلام‌شده ضرب می‌شود. زمان تقریبی برابر است با حداقل زمان طرح یا مدت لازم بر اساس ظرفیت روزانه آن، هر کدام که بیشتر باشد. کسر ساعت را به ساعت کامل بعدی گرد می‌کنیم. محاسبه زمان پس از تأیید پرداخت و دریافت همه مدارک و دستورالعمل‌ها، هر کدام دیرتر انجام شود، آغاز می‌شود. صفحه‌آرایی پیچیده، ابهام در اصطلاحات یا تغییر متن مبدأ می‌تواند زمان تحویل را تغییر دهد. حتی در طرح فوری زمان تقریبی است. پیش از پرداخت، برای مهلت قطعی تأیید کتبی بگیرید. طرح ویژه شامل واژه‌نامه تخصصی پروژه است.
+
+## درخواست سفارشی و پذیرش پیشنهاد
+
+برای کار فوری یا سازمانی، محدوده کار، جهت ترجمه، مهلت محلی و منطقه زمانی را مشخص کنید. فقط مطالبی را ارسال کنید که اجازه اشتراک‌گذاری آن‌ها را دارید. می‌توانید نام سازمان، فایل، بودجه پیشنهادی و نیاز به گواهی را هم وارد کنید. مهلت درخواستی، بودجه یا برآورد طرح استاندارد برای هیچ‌یک از طرفین تعهدی به قیمت یا زمان مشخص ایجاد نمی‌کند. نوا می‌تواند درخواست را رد کند یا هزینه کل به دلار آمریکا، زمان تقریبی و محدوده کار را پیشنهاد دهد. پیشنهاد اصلاح‌شده جایگزین پیشنهاد قبلیِ پذیرفته‌نشده می‌شود.
+
+پیش از پذیرش، آخرین پیشنهاد، وضعیت گواهی و توضیحات را بررسی کنید. نسخه جاری مقررات و زمان موافقت شما هنگام ارسال درخواست و هنگام پذیرش پیشنهاد ثبت می‌شود. با پذیرش پیشنهاد، سفارش ایجاد می‌شود. فقط از پیوند پرداختی که مسئول نوا به همان سفارش اختصاص می‌دهد استفاده کنید. در صورت تغییر مهلت یا شرایط با پشتیبانی تماس بگیرید. همان شرایط لغو، اصلاح، پرداخت و حریم خصوصی اعمال می‌شود. برای ارزیابی و انجام کار، درخواست‌ها، فایل‌های پیوست، جزئیات بررسی و پیشنهادهای پذیرفته‌شده را نگه می‌داریم. حتی اگر سفارشی ثبت نشود درخواست و پیوست‌ها برای کارکنان مجاز قابل بررسی است. اطلاعات تماس و متن پیام‌ها نیز برای پاسخ‌گویی ذخیره می‌شود.
+
+## گواهی ترجمه نوا
+
+اگر طرح انتخابی یا پیشنهاد پذیرفته‌شده شامل گواهی باشد، همراه ترجمه نهایی گواهی خصوصی ترجمه نوا را از حساب خود دریافت می‌کنید. این گواهی شماره سفارش، جهت ترجمه و مشخصات فایل تحویلی نوا را نشان می‌دهد. ترجمه اصلاح‌شده گواهی جداگانه دارد. از گواهی مربوط به آخرین نسخه فایل استفاده کنید.
+
+گواهی نوا سابقه ارائه خدمات ترجمه است. اعتبار ترجمه رسمی یا سوگندخورده، تأیید دولتی یا محضری ندارد، اصالت سند مبدأ را تأیید نمی‌کند و پذیرش آن تضمین نمی‌شود. به‌ویژه برای مهاجرت، امور قضایی، پذیرش دانشگاهی و کاربردهای تابع مقررات، شرایط مرجع دریافت‌کننده را پیش از سفارش بررسی کنید.`
+
+export const rulesEn = baseRulesEn + '\n\n' + planRulesEn
+export const rulesFa = baseRulesFa + '\n\n' + planRulesFa

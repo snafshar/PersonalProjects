@@ -312,7 +312,7 @@
     border-radius: 16px;
   }
   .account-menu nav {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .account-menu nav button {
     justify-content: center;
@@ -392,6 +392,19 @@
   }
 }
 @media (max-width: 440px) {
+  .account-menu nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .account-menu nav button {
+    font-size: 13px;
+    flex-direction: row;
+    gap: 5px;
+    padding: 10px 0;
+  }
+  .account-menu nav button svg {
+    width: 16px;
+  }
   .account-heading h1 {
     font-size: 19px;
   }

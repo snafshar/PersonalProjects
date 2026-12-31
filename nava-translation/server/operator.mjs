@@ -1,3 +1,4 @@
+import { completeOrder } from './delivery.mjs'
 import { basename } from 'node:path'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import {
@@ -83,6 +84,7 @@ function run(db, command, id, arg) {
     if (command === 'source') {
       if (!arg) throw new Error('Provide a destination file path.')
       const { source } = db.prepare('SELECT source FROM orders WHERE id = ?').get(id)
+      if (!source) throw new Error('This proposal has no source file.')
       writeFileSync(arg, source, { flag: 'wx', mode: 0o600 })
       audit(db, null, 'Source downloaded', 'Order #' + id)
       return { id: order.id, saved: arg }
@@ -103,14 +105,8 @@ function run(db, command, id, arg) {
     const file = statSync(arg)
     if (!file.isFile() || !file.size || file.size > maxFileSize)
       throw new Error('Choose a non-empty file up to 10 MB.')
-    const updated = db
-      .prepare(
-        `UPDATE orders SET status = 'completed', deliveryName = ?, delivery = ?
-      WHERE id = ? RETURNING ${orderFields}`,
-      )
-      .get(basename(arg), readFileSync(arg), id)
-    audit(db, null, 'Translation delivered', 'Order #' + id)
-    return updated
+    const delivery = readFileSync(arg)
+    return write(db, () => completeOrder(db, null, id, basename(arg), delivery))
   }
   if (['thread', 'reply', 'close'].includes(command)) {
     const thread = ticketThread(db, id)

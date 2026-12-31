@@ -1,42 +1,29 @@
 export const stepsFa = [
-  ['بارگذاری فایل', 'زبان مبدأ را انتخاب کنید و برای دریافت برآورد فوری، سند خود را بارگذاری کنید.'],
-  ['انتخاب طرح', 'طرح ترجمه را انتخاب کنید، توضیحات خود را بنویسید و سفارش را ثبت کنید.'],
-  ['دریافت ترجمه', 'وضعیت سفارش را از حساب خود پیگیری و فایل نهایی را دانلود کنید.'],
+  [
+    'بارگذاری فایل',
+    'زبان مبدأ را انتخاب و فایل را بارگذاری کنید تا تعداد کلمات، هزینه و زمان تقریبی تحویل را ببینید.',
+  ],
+  [
+    'انتخاب طرح',
+    'چهار طرح با نرخ مشخص را مقایسه کنید یا برای کار فوری یا سازمانی پیشنهاد سفارشی بفرستید.',
+  ],
+  [
+    'دریافت ترجمه',
+    'پس از تأیید پرداخت، سفارش را پیگیری و ترجمه و در صورت شمول، گواهی نوا را از حسابتان دریافت کنید.',
+  ],
 ]
 export const stepsEn = [
   [
     'Upload your file',
-    'Choose the source language and upload a document for an instant word count and price.',
+    'Choose the source language and upload a document to see the word count, price and estimated turnaround.',
   ],
   [
     'Choose a plan',
-    'Pick a translation plan, add any notes for your translator, and submit your order.',
+    'Compare four per-word plans or propose a Custom project for a tight deadline or an organization.',
   ],
   [
     'Get your translation',
-    'Track progress in your account and download your translated document when it’s ready.',
-  ],
-]
-export const faqFa = [
-  [
-    'چه فایل‌هایی را می‌توانم بارگذاری کنم؟',
-    'فایل‌های PDF با متن قابل انتخاب، DOCX و TXT با کدگذاری UTF-8 تا ۱۰ مگابایت پذیرفته می‌شوند. برای فایل‌های اسکن‌شده ابتدا از ابزار تشخیص متن استفاده کنید.',
-  ],
-  [
-    'هزینه ترجمه چگونه محاسبه می‌شود؟',
-    'تعداد کلمات متن مبدأ در نرخ هر کلمه ضرب می‌شود. تمام قیمت‌ها به دلار آمریکا هستند و در هر دو جهت یکسان‌اند. پس از ثبت سفارش، لینک پرداخت را در قسمت جزئیات پرداخت سفارش بررسی کنید.',
-  ],
-  [
-    'آیا می‌توانم از فارسی به انگلیسی ترجمه کنم؟',
-    'بله. برای تغییر جهت ترجمه، دکمه بین دو زبان را بزنید یا زبان مبدأ را از منو انتخاب کنید.',
-  ],
-  [
-    'ترجمه چه مدت طول می‌کشد؟',
-    'زمان تحویل به تعداد کلمات و موضوع بستگی دارد. برای مهلت‌های کوتاه، طرح فوری را انتخاب کنید و تاریخ مورد نظر را در توضیحات بنویسید. برای تأیید زمان تحویل تیکت بفرستید.',
-  ],
-  [
-    'چه اتفاقی برای فایل من می‌افتد؟',
-    'فایل برای شمارش کلمات به سرور ارسال می‌شود. فایل فقط در صورت ثبت سفارش برای انجام ترجمه و دانلود از حساب شما ذخیره می‌شود.',
+    'After payment confirmation, track progress in your account and download your translation and any included Nava certificate.',
   ],
 ]
 export const faqEn = [
@@ -46,7 +33,7 @@ export const faqEn = [
   ],
   [
     'How is the price calculated?',
-    'The estimate is your source word count multiplied by the per-word rate for your plan. Rates are in US dollars and are the same in both directions. After submission, open Payment details in My orders to check for your payment link.',
+    'We multiply the readable source word count by the plan’s rate in US dollars. The same rates apply in both directions. The first estimate uses Standard. Switch plans to compare prices and delivery times. For a Custom project, the Standard estimate is a reference and staff will quote separately.',
   ],
   [
     'Can I translate from Persian to English?',
@@ -54,10 +41,48 @@ export const faqEn = [
   ],
   [
     'How long will my translation take?',
-    'Timing depends on the word count and subject. For a tight deadline, choose Express and include your preferred delivery date in the order notes. Open a support ticket to confirm availability.',
+    'Each plan has a minimum turnaround and a daily word capacity. We show the longer of the minimum and the time needed for your word count, rounded up to the next hour. Timing starts once payment is confirmed and all materials are ready. Confirm any firm deadline with support before paying.',
   ],
   [
     'What happens to my file?',
-    'The server reads your file to count words. It only saves the document if you submit an order, so the translator can work on it and you can download it in your account.',
+    'An estimate alone does not save the document. When you submit an order or Custom proposal, we keep the file in your private workspace so authorized staff can assess or translate it.',
+  ],
+  [
+    'What does the Nava Certificate of Translation cover?',
+    'Check the plan or written quote for inclusion. With eligible deliveries you can download a PDF identifying the translated file and language pair. This is a private service record. If a recipient requires sworn, notarized or government certification, check its requirements before ordering.',
+  ],
+  [
+    'How do I request an urgent or organizational quote?',
+    'Choose Custom, describe the work and provide a local deadline and time zone. You can include a file, budget and certificate preference. Review the proposed price, timing and scope under Custom proposals. Accept the quote to create an order, then check Payment details for the link assigned by staff.',
+  ],
+]
+export const faqFa = [
+  [
+    'چه فایل‌هایی را می‌توانم بارگذاری کنم؟',
+    'فایل‌های PDF با متن قابل انتخاب، DOCX و TXT با کدگذاری UTF-8 تا ۱۰ مگابایت پذیرفته می‌شوند. برای فایل‌های اسکن‌شده ابتدا از ابزار تشخیص متن استفاده کنید.',
+  ],
+  [
+    'هزینه ترجمه چگونه محاسبه می‌شود؟',
+    'تعداد کلمات خوانای متن مبدأ در نرخ هر کلمه ضرب می‌شود. قیمت‌ها به دلار آمریکا و در هر دو جهت یکسان‌اند. ابتدا برآورد طرح استاندارد را می‌بینید. برای مقایسه هزینه و زمان، طرح را تغییر دهید. در درخواست سفارشی این برآورد فقط برای مقایسه است و تیم نوا قیمت جداگانه‌ای پیشنهاد می‌دهد.',
+  ],
+  [
+    'آیا می‌توانم از فارسی به انگلیسی ترجمه کنم؟',
+    'بله. برای تغییر جهت ترجمه، دکمه بین دو زبان را بزنید یا زبان مبدأ را از منو انتخاب کنید.',
+  ],
+  [
+    'ترجمه چه مدت طول می‌کشد؟',
+    'برای هر طرح حداقل زمان و ظرفیت روزانه تعریف شده است. زمان لازم برای ترجمه تعداد کلمات فایل را به ساعت کامل رو به بالا گرد می‌کنیم و اگر از حداقل طرح کمتر باشد، حداقل را نشان می‌دهیم. زمان از تأیید پرداخت و تکمیل مدارک محاسبه می‌شود. مهلت قطعی را پیش از پرداخت با پشتیبانی هماهنگ کنید.',
+  ],
+  [
+    'چه اتفاقی برای فایل من می‌افتد؟',
+    'فایل صرفاً برای برآورد ذخیره نمی‌شود. پس از ثبت سفارش یا ارسال درخواست سفارشی، فایل در فضای خصوصی حساب شما برای بررسی یا ترجمه توسط کارکنان مجاز نگهداری می‌شود.',
+  ],
+  [
+    'گواهی ترجمه نوا چه چیزی را تأیید می‌کند؟',
+    'در توضیحات طرح یا پیشنهاد قیمت ببینید که گواهی ارائه می‌شود یا خیر. برای سفارش‌های مشمول می‌توانید همراه ترجمه فایل پی‌دی‌اف گواهی حاوی مشخصات فایل ترجمه و جهت ترجمه را دریافت کنید. این گواهی سابقه خدمات خصوصی نواست. اگر ترجمه رسمی، سوگندخورده یا تأیید محضری لازم دارید، پیش از سفارش شرایط مرجع دریافت‌کننده را بررسی کنید.',
+  ],
+  [
+    'برای کار فوری یا سازمانی چطور پیشنهاد قیمت بگیرم؟',
+    'طرح سفارشی را انتخاب کنید و شرح کار، مهلت محلی و منطقه زمانی را بنویسید. می‌توانید فایل، بودجه و نیاز به گواهی را هم مشخص کنید. قیمت، زمان و محدوده کار را در بخش درخواست‌های سفارشی بررسی کنید. با پذیرش پیشنهاد، سفارش ثبت می‌شود. پیوند پرداخت را پس از تخصیص توسط مسئول مربوطه در جزئیات پرداخت ببینید.',
   ],
 ]

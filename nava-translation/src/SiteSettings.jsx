@@ -5,7 +5,7 @@ import { api } from './api'
 import { Policy } from './Policies'
 import './SiteSettings.css'
 
-const plans = ['standard', 'professional', 'express']
+import { fixedPlans as plans, allPlans, planName, estimateFor, duration } from '../shared/rates'
 const hex = /^#[0-9a-f]{6}$/i
 const lists = ['stepsEn', 'stepsFa', 'faqEn', 'faqFa']
 const keys = [
@@ -52,12 +52,143 @@ function changes(base, draft) {
   }
   for (const key of plans) {
     const value = Number(draft.rates[key]) * 100
+    const { minimumHours, wordsPerDay } = draft.turnaround[key]
+    if (
+      Number(minimumHours) !== base.turnaround[key].minimumHours ||
+      Number(wordsPerDay) !== base.turnaround[key].wordsPerDay
+    ) {
+      patch.turnaround ??= {}
+      patch.turnaround[key] = { minimumHours: Number(minimumHours), wordsPerDay: Number(wordsPerDay) }
+    }
     if (Math.abs(value - base.cents[key]) > 0.00001) {
       patch.cents ??= {}
       patch.cents[key] = Math.round(value)
     }
   }
+  for (const key of allPlans) {
+    if (draft.certificates[key] !== base.certificates[key]) {
+      patch.certificates ??= {}
+      patch.certificates[key] = draft.certificates[key]
+    }
+  }
   return patch
+}
+
+function validTiming({ minimumHours, wordsPerDay }) {
+  const within = (value, max) =>
+    Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= max
+  return within(minimumHours, 8760) && within(wordsPerDay, 1000000)
+}
+
+function PlanSettings({ fa, draft, update }) {
+  const t = (en, ir) => (fa ? ir : en)
+  function setTiming(id, field, value) {
+    update('turnaround', { ...draft.turnaround, [id]: { ...draft.turnaround[id], [field]: value } })
+  }
+  return (
+    <>
+      <div className="site-plan-intro">
+        <h2>{t('Price, timing and certificates', 'قیمت، زمان و گواهی')}</h2>
+        <p>
+          {t(
+            'Turnaround uses the source word count and daily capacity, rounded up to the next hour. The minimum applies to short files. Changes apply to new requests only.',
+            'زمان تحویل بر اساس تعداد کلمات متن مبدأ و ظرفیت روزانه محاسبه و به ساعت بعد گرد می‌شود. برای فایل‌های کوتاه، حداقل زمان اعمال می‌شود. تغییرات فقط برای درخواست‌های جدید است.',
+          )}
+        </p>
+      </div>
+      {allPlans.map((id) => {
+        const custom = id === 'custom'
+        const label = planName(id, fa)
+        const sample =
+          !custom && validTiming(draft.turnaround[id]) && Number(draft.rates[id]) > 0
+            ? estimateFor(
+                { ...draft, cents: { [id]: Math.round(Number(draft.rates[id]) * 100) } },
+                id,
+                2000,
+              )
+            : null
+        const certLabel = custom
+          ? t('Allow certificate requests', 'امکان درخواست گواهی')
+          : t('Nava certificate', 'گواهی نوا')
+        return (
+          <section className="site-plan-settings" key={id} aria-label={label}>
+            <div className="site-tools">
+              <h3>{label}</h3>
+              <label className="site-switch">
+                {certLabel}
+                <input
+                  name={'certificate-' + id}
+                  type="checkbox"
+                  role="switch"
+                  aria-label={label + ' · ' + certLabel}
+                  checked={draft.certificates[id]}
+                  onChange={(e) =>
+                    update('certificates', { ...draft.certificates, [id]: e.target.checked })
+                  }
+                />
+              </label>
+            </div>
+            {custom ? (
+              <p>
+                {t(
+                  'Review each proposal and set a total price, turnaround and certificate terms in Custom proposals.',
+                  'برای هر درخواست، قیمت کل، زمان تحویل و شرایط گواهی را در بخش درخواست‌های سفارشی مشخص کنید.',
+                )}
+              </p>
+            ) : (
+              <>
+                <div className="site-plans">
+                  <label className="field">
+                    {t('USD per word', 'دلار به ازای هر کلمه')}
+                    <input
+                      name={'rate-' + id}
+                      aria-label={label + ' · ' + t('USD per word', 'دلار به ازای هر کلمه')}
+                      required
+                      type="number"
+                      dir="ltr"
+                      min="0.01"
+                      max="1000"
+                      inputMode="decimal"
+                      step="0.01"
+                      value={draft.rates[id]}
+                      onChange={(e) => update('rates', { ...draft.rates, [id]: e.target.value })}
+                    />
+                  </label>
+                  {[
+                    ['minimumHours', t('Minimum hours', 'حداقل ساعت'), 8760],
+                    ['wordsPerDay', t('Words per day', 'کلمه در روز'), 1000000],
+                  ].map(([field, name, max]) => (
+                    <label className="field" key={field}>
+                      {name}
+                      <input
+                        aria-label={label + ' · ' + name}
+                        name={field + '-' + id}
+                        required
+                        type="number"
+                        dir="ltr"
+                        min="1"
+                        max={max}
+                        inputMode="numeric"
+                        step="1"
+                        value={draft.turnaround[id][field]}
+                        onChange={(e) => setTiming(id, field, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                </div>
+                {sample && (
+                  <small>
+                    {t('Estimate for 2,000 words', 'برآورد برای ۲٬۰۰۰ کلمه')} ·{' '}
+                    <bdi dir="ltr">${sample.price.toFixed(2)}</bdi> · {duration(sample.hours, fa)}
+                  </small>
+                )}
+              </>
+            )}
+          </section>
+        )
+      })}
+    </>
+  )
 }
 
 function HomepagePreview({ draft, fa, language }) {
@@ -307,7 +438,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
     [
       'service',
       fa ? 'خدمات و قیمت' : 'Service & pricing',
-      ['ordersOpen', 'signupOpen', 'showPrices', 'cents'],
+      ['ordersOpen', 'signupOpen', 'showPrices', 'cents', 'turnaround', 'certificates'],
     ],
     [
       'social',
@@ -412,6 +543,14 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
         fa
           ? 'نرخ با دو رقم اعشار، از ۰٫۰۱ تا ۱۰۰۰ دلار وارد کنید.'
           : 'Use USD rates from $0.01 to $1,000 with up to two decimals.',
+      )
+    }
+    if (plans.some((k) => !validTiming(draft.turnaround[k]))) {
+      setTab('service')
+      return setError(
+        fa
+          ? 'حداقل ساعت را بین ۱ و ۸۷۶۰ و ظرفیت روزانه را بین ۱ و ۱٬۰۰۰٬۰۰۰ کلمه به صورت عدد صحیح وارد کنید.'
+          : 'Enter whole numbers from 1 to 8,760 for minimum hours and 1 to 1,000,000 for daily word capacity.',
       )
     }
     setConfirming(true)
@@ -524,30 +663,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
         )}
         {tab === 'service' && (
           <div className="site-stack">
-            <h2>{fa ? 'نرخ هر کلمه به دلار آمریکا' : 'Price per word in USD'}</h2>
-            <div className="site-plans">
-              {plans.map((k, i) => (
-                <label className="field" key={k}>
-                  {(fa ? ['استاندارد', 'حرفه‌ای', 'فوری'] : ['Standard', 'Professional', 'Express'])[i]}
-                  <input
-                    required
-                    type="number"
-                    dir="ltr"
-                    min="0.01"
-                    max="1000"
-                    inputMode="decimal"
-                    step="0.01"
-                    value={draft.rates[k]}
-                    onChange={(e) => update('rates', { ...draft.rates, [k]: e.target.value })}
-                  />
-                </label>
-              ))}
-            </div>
-            <p>
-              {fa
-                ? 'تغییر نرخ روی سفارش‌های قبلی اثر ندارد.'
-                : 'Existing orders keep their original price.'}
-            </p>
+            <PlanSettings {...{ fa, draft, update }} />
             {[
               ['ordersOpen', fa ? 'پذیرش سفارش جدید' : 'Accept new orders'],
               ['signupOpen', fa ? 'امکان ثبت نام' : 'Allow new registrations'],

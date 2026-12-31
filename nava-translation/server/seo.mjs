@@ -1,3 +1,4 @@
+import { allPlans, planName } from '../shared/rates.js'
 import {
   englishPath,
   isFarsi,
@@ -191,16 +192,25 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
       availableChannel: { '@type': 'ServiceChannel', serviceUrl: url, availableLanguage: ['en', 'fa'] },
     }
     if (route === '/' && settings.showPrices)
-      page.mainEntity.offers = Object.entries(settings.cents).map(([name, value], i) => ({
+      page.mainEntity.offers = allPlans.map((name) => ({
         '@type': 'Offer',
-        name: fa ? ['استاندارد', 'حرفه‌ای', 'فوری'][i] : name[0].toUpperCase() + name.slice(1),
+        name: planName(name, fa),
+        description:
+          name === 'custom'
+            ? fa
+              ? 'پیشنهاد قیمت و زمان برای درخواست فوری یا سازمانی'
+              : 'Request a price and turnaround for urgent or organizational work'
+            : undefined,
         url: url + '#pricing',
-        priceSpecification: {
-          '@type': 'UnitPriceSpecification',
-          priceCurrency: 'USD',
-          price: (value / 100).toFixed(2),
-          unitText: fa ? 'کلمه مبدأ' : 'source word',
-        },
+        priceSpecification:
+          name === 'custom'
+            ? undefined
+            : {
+                '@type': 'UnitPriceSpecification',
+                priceCurrency: 'USD',
+                price: (settings.cents[name] / 100).toFixed(2),
+                unitText: fa ? 'کلمه مبدأ' : 'source word',
+              },
       }))
     if (route === '/')
       graph.push({

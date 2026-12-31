@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
-import { userFields } from './db.mjs'
+import { userFields, write } from './db.mjs'
 
 const deriveKey = promisify(scrypt)
 const sessionSeconds = 30 * 24 * 3600
@@ -48,22 +48,26 @@ export function setSession(db, req, res, userId) {
   )
 }
 
-export async function register(db, name, email, password, consentVersion = null) {
+export async function register(db, name, email, password, consentVersion = null, validate) {
   const salt = randomBytes(16)
   const passwordHash = await hashPassword(password, salt)
-  return db
-    .prepare(
-      `INSERT INTO users (name, email, salt, passwordHash, consentVersion, consentAt) VALUES (?, ?, ?, ?, ?, ?)
+  // The policy may change during password hashing. Validate under the write lock.
+  return write(db, () => {
+    validate?.()
+    return db
+      .prepare(
+        `INSERT INTO users (name, email, salt, passwordHash, consentVersion, consentAt) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(email) DO NOTHING RETURNING ${userFields}`,
-    )
-    .get(
-      name,
-      email,
-      salt,
-      passwordHash,
-      consentVersion,
-      consentVersion == null ? null : new Date().toISOString(),
-    )
+      )
+      .get(
+        name,
+        email,
+        salt,
+        passwordHash,
+        consentVersion,
+        consentVersion == null ? null : new Date().toISOString(),
+      )
+  })
 }
 
 export async function authenticate(db, email, password) {

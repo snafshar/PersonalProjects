@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { CheckCircle2, CreditCard, ExternalLink, RefreshCw, Ticket } from 'lucide-react'
+import { planName } from '../shared/rates'
+import OrderTerms, { orderName } from './OrderTerms'
 import { api } from './api'
 
 export function PaymentStatus({ item, fa }) {
@@ -69,7 +71,11 @@ export default function Payment({ id, fa }) {
         {item && (
           <>
             <div className="pay-summary">
-              <b dir="auto">{item.fileName}</b>
+              <b dir="auto">{orderName(item, fa)}</b>
+              <div>
+                {t('Plan', 'طرح')}
+                <b>{planName(item.plan, fa)}</b>
+              </div>
               <div>
                 {t('Order total', 'مبلغ سفارش')}
                 <strong dir="ltr">
@@ -83,6 +89,7 @@ export default function Payment({ id, fa }) {
                 </b>
               </div>
             </div>
+            <OrderTerms item={item} fa={fa} />
             {payable &&
               (item.paymentUrl ? (
                 <>

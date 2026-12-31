@@ -214,7 +214,7 @@ function CTA({ fa }) {
         </a>
       </div>
       <a className="btn" href={localized('/', fa) + '#estimate'}>
-        {fa ? 'برآورد هزینه' : 'Get an estimate'}
+        {fa ? 'برآورد هزینه و زمان' : 'Estimate price and time'}
         <ArrowRight className="next-arrow" size={16} />
       </a>
     </aside>
@@ -263,7 +263,7 @@ Keep the source file editable where possible. Identify product codes, units, lin
 
 ## Choose a review level
 
-For routine correspondence, start with Standard. For technical papers or business documents, Professional adds independent review. If you have a fixed deadline, contact us to check availability before choosing Express.`,
+For routine correspondence, start with Standard. For technical papers or business documents, Professional adds independent review. Express prioritizes delivery. Premium adds a glossary for consistent terminology. For urgent or organizational work, select Custom and include the deadline and time zone. Confirm firm deadlines with the team.`,
     `## مخاطب متن فارسی کیست؟
 
 لحن راهنمای مهندسی با پیام خوشامدگویی به مشتریان فرق دارد. در یادداشت سفارش بنویسید چه کسانی متن را می‌خوانند و چه لحنی مناسب است. اگر برای محصول یا اصطلاحی معادل مشخصی دارید، آن را هم بنویسید.
@@ -274,7 +274,7 @@ For routine correspondence, start with Standard. For technical papers or busines
 
 ## انتخاب سطح بازبینی
 
-برای مکاتبه‌های معمولی طرح استاندارد مناسب است. برای مقاله تخصصی یا متن تجاری، طرح حرفه‌ای بازبینی مستقل دارد. اگر مهلت مشخصی دارید، پیش از انتخاب طرح فوری درباره زمان تحویل با ما هماهنگ کنید.`,
+برای مکاتبه‌های معمولی طرح استاندارد مناسب است. برای مقاله تخصصی یا متن تجاری، طرح حرفه‌ای بازبینی مستقل دارد. طرح فوری در اولویت تحویل است. طرح ویژه واژه‌نامه تخصصی هم دارد. برای نیاز فوری یا سازمانی، در طرح سفارشی مهلت و منطقه زمانی را وارد کنید. مهلت قطعی را با تیم هماهنگ کنید.`,
   ],
   '/persian-to-english': [
     `## Prepare names and dates
@@ -287,7 +287,7 @@ Try selecting a line from the PDF and pasting it into a text editor. If words co
 
 ## Confirm the destination’s requirements
 
-Let the translator know if the reader expects British or American English. For official use, ask the receiving institution about certified or sworn translations before ordering. An ordinary document translation may not meet its requirements.`,
+Let the translator know if the reader expects British or American English. For official use, ask the receiving institution about certified or sworn translations before ordering. The Nava Certificate of Translation records our service and has no sworn or notarial status.`,
     `## نام‌ها و تاریخ‌ها را آماده کنید
 
 املای انگلیسی هر نام را دقیقاً به شکلی که باید در نامه، مقاله یا سند درج شود بنویسید. نوع تقویم متن اصلی را مشخص کنید و بگویید تاریخ تبدیل‌شده، تاریخ اصلی یا هر دو لازم است. تاریخ مبهم را در توضیحات به حروف بنویسید.
@@ -298,7 +298,7 @@ Let the translator know if the reader expects British or American English. For o
 
 ## الزامات مقصد را بپرسید
 
-اگر مخاطب انگلیسی بریتانیایی یا آمریکایی را ترجیح می‌دهد، به مترجم اطلاع دهید. برای کاربردهای رسمی پیش از سفارش از نهاد دریافت‌کننده درباره نیاز به ترجمه رسمی یا تأییدشده بپرسید. ترجمه عادی سند ممکن است کافی نباشد.`,
+اگر مخاطب انگلیسی بریتانیایی یا آمریکایی را ترجیح می‌دهد، به مترجم اطلاع دهید. برای کاربردهای رسمی پیش از سفارش از نهاد دریافت‌کننده درباره نیاز به ترجمه رسمی یا تأییدشده بپرسید. گواهی ترجمه نوا خدمات ترجمه را ثبت می‌کند و اعتبار رسمی یا محضری ندارد.`,
   ],
 }
 export function PublicPage({ route, fa, post, posts, settings, estimateProps }) {

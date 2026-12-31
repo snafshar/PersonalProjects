@@ -1,0 +1,230 @@
+.proposals,
+.proposal-details,
+.proposal-quote,
+.proposal-quote form,
+.proposal-review fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.proposals {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.proposal-toolbar,
+.proposal-actions,
+.proposal-check,
+.proposals .link {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.proposal-toolbar select {
+  width: auto;
+  max-width: 100%;
+  flex: 1;
+  margin-inline-end: auto;
+  min-height: 42px;
+}
+.proposals article,
+.proposal-empty {
+  background: white;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 12px #11214a05;
+}
+.proposal-empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 48px 20px;
+}
+.proposal-empty svg {
+  color: var(--blue);
+  margin-bottom: 10px;
+}
+.proposal-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px;
+  align-items: center;
+  padding: 20px 24px;
+  border-radius: inherit;
+  text-align: start;
+  width: 100%;
+}
+.proposal-summary:hover {
+  background: var(--wash);
+}
+.proposal-summary strong {
+  font-weight: 620;
+  font-size: 16px;
+}
+.proposal-summary small {
+  display: block;
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.proposal-summary[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.proposal-state {
+  font-size: 12px;
+  background: #edf3ff;
+  color: #2957c9;
+  border-radius: 24px;
+  padding: 5px 12px;
+  font-weight: 600;
+}
+.proposal-state.pending {
+  background: #fff5e0;
+  color: #8a530f;
+}
+.proposal-state.accepted {
+  background: #e6f9f2;
+  color: #147357;
+}
+.proposal-state.declined {
+  background: #f4f6fb;
+  color: #51607e;
+}
+.proposal-details {
+  border-top: 1px solid var(--line);
+  padding: 24px;
+  gap: 22px;
+}
+.proposals dl,
+.proposal-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.proposals dt,
+.proposals small {
+  color: var(--muted);
+  line-height: 1.65;
+  font-size: 13px;
+}
+.proposals dd {
+  margin: 2px 0 0;
+  font-weight: 550;
+}
+.proposals h3 {
+  margin: 0;
+  font-weight: 650;
+  font-size: 16px;
+}
+.proposal-details p {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  margin-top: 5px;
+}
+.proposals .link {
+  width: fit-content;
+  max-width: 100%;
+  gap: 6px;
+  text-align: start;
+  font-size: 14px;
+}
+.proposal-quote {
+  background: var(--wash);
+  padding: 20px;
+  border-radius: 15px;
+  gap: 12px;
+}
+.proposal-quote dl {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.proposal-quote dd {
+  color: var(--blue);
+  font-size: 17px;
+  font-weight: 650;
+}
+.proposal-quote form,
+.proposal-review {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.proposal-quote .btn {
+  justify-self: start;
+}
+.proposal-review fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.proposal-review .field {
+  min-width: 0;
+}
+.proposal-check {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+.proposal-check input[type='checkbox'] {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+  flex: none;
+  margin: 0;
+}
+.proposal-decline {
+  padding: 9px 12px;
+  color: #ab2341;
+}
+.proposal-feedback {
+  padding: 0 24px 20px;
+}
+.proposal-feedback[role='status'] {
+  color: #147357;
+}
+@media (max-width: 680px) {
+  .proposal-summary,
+  .proposal-details {
+    padding: 16px;
+  }
+  .proposal-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .proposal-summary svg {
+    grid-area: 1/2;
+  }
+  .proposal-state {
+    justify-self: start;
+  }
+  .proposal-quote {
+    padding: 16px;
+  }
+  .proposal-numbers,
+  .proposals dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .proposal-toolbar select,
+  .proposal-toolbar .btn,
+  .proposal-actions .btn {
+    flex: 1 1 auto;
+  }
+  .proposal-actions {
+    justify-content: center;
+  }
+  .proposal-toolbar select,
+  .proposal-review .field input,
+  .proposal-review .field textarea {
+    font-size: 16px;
+  }
+}
+
+.proposals article {
+  scroll-margin-top: 24px;
+}
+.proposal-warning {
+  color: #895506;
+  font-size: 14px;
+  font-weight: 600;
+}

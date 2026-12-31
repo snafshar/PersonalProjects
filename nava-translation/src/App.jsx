@@ -138,7 +138,9 @@ export default function App({ initial }) {
     document.documentElement.style.setProperty('--blue', settings.accent)
   }, [settings])
   const [notice, setNotice] = useState('')
-  const tab = /^account\/(orders|new|profile|tickets|pricing|admin|payment\/\d+)$/.exec(page)?.[1]
+  const tab = /^account\/(orders|new|profile|tickets|pricing|admin|proposals|payment\/\d+)$/.exec(
+    page,
+  )?.[1]
   function go(tab) {
     location.hash = 'account/' + tab
   }
@@ -150,7 +152,7 @@ export default function App({ initial }) {
     function navigate() {
       setPage(current())
       setAuth(null)
-      if (!current().startsWith('account/payment/')) setNotice('')
+      if (!current().startsWith('account/payment/') && current() !== 'account/proposals') setNotice('')
     }
     function expired() {
       setUser(null)
@@ -198,7 +200,11 @@ export default function App({ initial }) {
     if (tab) go('new')
     else {
       location.hash = 'estimate'
-      document.getElementById('estimate').scrollIntoView({ block: 'center' })
+      requestAnimationFrame(() =>
+        document
+          .getElementById('estimate')
+          ?.scrollIntoView({ block: plan === 'custom' ? 'start' : 'center' }),
+      )
     }
   }
   const estimateProps = {
@@ -208,6 +214,11 @@ export default function App({ initial }) {
     refresh,
     setDraft,
     onContinue: () => open('new'),
+    onProposal: (proposal) => {
+      setDraft(emptyDraft)
+      go('proposals')
+      setNotice(fa ? 'درخواست سفارشی ثبت شد' : 'Proposal #' + proposal.id + ' submitted')
+    },
     onSubmit: (order) => {
       setDraft(emptyDraft)
       go('payment/' + order.id)
@@ -237,7 +248,13 @@ export default function App({ initial }) {
         dashboard={user && tab}
         toggle={() => {
           const dest = localized(route, !fa) + location.hash
-          if (tab || draft.doc) {
+          if (
+            tab ||
+            draft.doc ||
+            draft.chosen ||
+            draft.custom ||
+            draft.direction !== (route === '/persian-to-english' ? 'fa-en' : 'en-fa')
+          ) {
             history.replaceState(null, '', dest)
             setFa(!fa)
           } else location.assign(dest)
@@ -255,9 +272,16 @@ export default function App({ initial }) {
             </main>
           )
         ) : user && tab?.startsWith('payment/') ? (
-          <Payment fa={fa} id={tab.split('/')[1]} />
+          <Payment key={tab} fa={fa} id={tab.split('/')[1]} />
         ) : user && tab ? (
-          <Account {...{ user, setUser, tab, go, signout, fa }}>
+          <Account
+            {...{ user, setUser, tab, go, signout, fa, settings, refresh }}
+            onCustom={() => choose('custom')}
+            onAccepted={(order) => {
+              go('payment/' + order.id)
+              setNotice(fa ? 'پیشنهاد پذیرفته شد' : 'Quote accepted · Order #' + order.id)
+            }}
+          >
             {tab === 'pricing' ? (
               <Pricing settings={settings} fa={fa} choose={choose} />
             ) : tab === 'new' ? (

@@ -14,20 +14,20 @@ export const pages = {
   '/': [
     'English to Persian & Persian to English Translation',
     'ترجمه انگلیسی به فارسی و فارسی به انگلیسی',
-    'Get an instant price for professional English–Persian document translation. Upload a PDF, DOCX or TXT file, compare plans and track delivery online.',
-    'هزینه ترجمه تخصصی فارسی به انگلیسی و انگلیسی به فارسی را با بارگذاری فایل ببینید، طرح‌ها را مقایسه کنید و سفارش و تحویل را آنلاین پیگیری کنید.',
+    'Estimate English–Persian translation costs and delivery times. Compare five plans, request a custom quote and download a Nava certificate on eligible orders.',
+    'هزینه و زمان ترجمه فارسی به انگلیسی و انگلیسی به فارسی را برآورد کنید، پنج طرح را مقایسه کنید و برای کار فوری یا سازمانی پیشنهاد قیمت بگیرید.',
   ],
   '/english-to-persian': [
     'English to Persian Document Translation',
     'ترجمه متون و اسناد انگلیسی به فارسی',
-    'Translate English documents into natural Persian. Learn how to specify tone, terminology and right-to-left formatting before requesting an estimate.',
-    'راهنمای ترجمه روان اسناد انگلیسی به فارسی با انتخاب لحن و واژه‌های تخصصی و رعایت صفحه‌آرایی راست‌به‌چپ. فایل خود را برای برآورد هزینه ارسال کنید.',
+    'Translate English documents into natural Persian. Learn how to specify tone, terminology and right-to-left formatting before estimating price and delivery time.',
+    'راهنمای ترجمه روان اسناد انگلیسی به فارسی با انتخاب لحن و واژه‌های تخصصی و رعایت صفحه‌آرایی راست‌به‌چپ. فایل خود را برای برآورد هزینه و زمان تحویل ارسال کنید.',
   ],
   '/persian-to-english': [
     'Persian to English Document Translation',
     'ترجمه متون و اسناد فارسی به انگلیسی',
-    'Request human translation from Persian to English. Prepare names, dates, scans and terminology and get a word-based price for your document.',
-    'ترجمه انسانی فارسی به انگلیسی برای نامه، مقاله و سند. نکات نگارش نام‌ها، تاریخ و آماده‌سازی فایل را بخوانید و هزینه ترجمه را بر اساس تعداد کلمات ببینید.',
+    'Request human translation from Persian to English. Prepare names, dates, scans and terminology and estimate the price and delivery time for your document.',
+    'ترجمه انسانی فارسی به انگلیسی برای نامه، مقاله و سند. نکات نگارش نام‌ها، تاریخ و آماده‌سازی فایل را بخوانید و هزینه و زمان تحویل را بر اساس تعداد کلمات ببینید.',
   ],
   '/contact': [
     'Contact us',
@@ -44,8 +44,8 @@ export const pages = {
   '/rules': [
     'Website rules and disclaimer',
     'قوانین وب‌سایت و سلب مسئولیت',
-    'Review the terms for translation orders, document privacy, payments, delivery, corrections and cancellations.',
-    'شرایط سفارش ترجمه، حفظ حریم خصوصی، پرداخت، تحویل، اصلاح و لغو سفارش را بخوانید.',
+    'Review terms for translation orders, estimates, custom quotes, Nava certificates, document privacy, payments, delivery and cancellations.',
+    'شرایط سفارش ترجمه، برآورد زمان، پیشنهاد سفارشی، گواهی نوا، حریم خصوصی، پرداخت، تحویل و لغو سفارش را بخوانید.',
   ],
   '/blog': [
     'Translation blog',
