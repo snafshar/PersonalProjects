@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { once } from 'node:events'
-import { openDatabase, postMessage } from './db.mjs'
+import { openDatabase } from './db.mjs'
+import { postMessage } from './tickets.mjs'
 import { register, authenticate, setSession, currentUser } from './auth.mjs'
 import { createApp } from './index.mjs'
 
@@ -158,12 +159,24 @@ test('operator order control, custom payment links, private delivery, tickets an
   await request(path, { body: { paymentUrl: 'http://example.org' }, status: 400 })
   await request(path, { body: { paymentUrl: 'https://some:pass@example.org' }, status: 400 })
   await request(path, { body: { paymentStatus: 'invalid' }, status: 400 })
-  await request(path, { body: { status: 'completed' }, status: 409 })
+  await request(path, { body: { status: 'completed', revision: 1 }, status: 409 })
   const paymentUrl = 'https://example.org/pay/1'
-  const result = await request(path, { body: { paymentUrl, status: 'in_progress' } })
+  const result = await request(path, { body: { paymentUrl, revision: 1 } })
   assert.equal(result.order.paymentUrl, paymentUrl)
-  await request(path, { body: { paymentStatus: 'paid' } })
-  const file = { fileName: 'translation.txt', base64: Buffer.from('سلام').toString('base64') }
+  await request(path, {
+    body: {
+      revision: 2,
+      paymentStatus: 'paid',
+      verified: true,
+      verifiedCents: 5,
+      paymentReference: 'test-order-1',
+    },
+  })
+  const file = {
+    revision: 3,
+    fileName: 'translation.txt',
+    base64: Buffer.from('سلام').toString('base64'),
+  }
   await request(path + '/delivery', {
     method: 'POST',
     body: { ...file, fileName: '../bad.txt' },
@@ -173,10 +186,16 @@ test('operator order control, custom payment links, private delivery, tickets an
   assert.equal(order.status, 'completed')
   assert.equal(order.paymentStatus, 'paid')
   assert.equal(await request('orders/1/delivery', { cookie: client, raw: true }), 'سلام')
-  const { ticket } = await request('admin/tickets/1', { method: 'POST', body: { body: 'Reply' } })
+  const { ticket } = await request('admin/tickets/1', {
+    method: 'POST',
+    body: { revision: 1, body: 'Reply' },
+  })
   assert.equal(ticket.status, 'answered')
   assert.equal(ticket.messages[1].role, 'support')
-  await request('admin/tickets/1', { method: 'POST', body: { status: 'closed' } })
+  await request('admin/tickets/1', {
+    method: 'POST',
+    body: { revision: ticket.revision, status: 'closed' },
+  })
   const overview = await request('admin/overview')
   assert.equal(overview.tickets[0].status, 'closed')
   assert.equal(overview.tickets[0].messages.length, 2)

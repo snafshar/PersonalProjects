@@ -1,51 +1,19 @@
+import { ticketApi } from './tickets.mjs'
+import { paymentApi, customerOrder } from './payments.mjs'
+import { HttpError, field, readJson } from './http.mjs'
+export { HttpError, field, readJson } from './http.mjs'
 import { estimateFor, fixedPlans, allPlans } from '../shared/rates.js'
 import { proposalApi } from './proposals.mjs'
 import { blogAdmin, setupBlog } from './blog.mjs'
 import { contactAdmin, setupContact, submitContact } from './contact.mjs'
 import { analyze } from './analyze.mjs'
 import { authenticate, currentUser, register, setSession } from './auth.mjs'
-import { maxFileSize, orderFields, write, audit, postMessage, ticketThread, userFields } from './db.mjs'
+import { maxFileSize, orderFields, write, audit, userFields } from './db.mjs'
 
 import { getSettings, adminApi } from './admin.mjs'
 import { createCaptcha } from './captcha.mjs'
 const KiB = 1024
 const encodedLimit = Math.ceil(maxFileSize / 3) * 4
-
-export class HttpError extends Error {
-  constructor(status, message) {
-    super(message)
-    this.status = status
-  }
-}
-
-export function field(value, name, limit, required = true) {
-  if (value == null && !required) return ''
-  if (typeof value !== 'string' || (required && !value.trim())) {
-    throw new HttpError(400, `Enter ${name}.`)
-  }
-  if (value.length > limit || value.includes('\0') || !value.isWellFormed()) {
-    throw new HttpError(400, `Check ${name}. Use up to ${limit} characters.`)
-  }
-  return value.trim()
-}
-
-export async function readJson(req, limit = 48 * KiB) {
-  if (Number(req.headers['content-length']) > limit) throw new HttpError(413, 'The upload is too large.')
-  const chunks = []
-  let size = 0
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    size += chunk.length
-    if (size > limit) throw new HttpError(413, 'The upload is too large.')
-    chunks.push(chunk)
-  }
-  try {
-    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-    if (body && typeof body === 'object' && !Array.isArray(body)) return body
-  } catch {
-    // All malformed requests get the same response, without echoing private data.
-  }
-  throw new HttpError(400, 'Send a valid JSON object.')
-}
 
 export const uploadLimit = encodedLimit + 48 * KiB
 export function requireConsent(input, settings) {
@@ -227,6 +195,9 @@ export function createApi(db, captcha = createCaptcha()) {
     if (path.startsWith('/api/admin/')) {
       if (!user.admin) throw new HttpError(403, 'Administrator access required.')
       const action = () => {
+        if (/^\/api\/admin\/tickets(?:\/|$)/.test(path)) return ticketApi(db, req, res, path, user, true)
+        if (/^\/api\/admin\/orders\/\d+\/payment$/.test(path))
+          return paymentApi(db, req, res, path, user, true)
         if (path.startsWith('/api/admin/proposals')) return proposalApi(db, req, res, path, user, true)
         if (path.startsWith('/api/admin/blog')) return blogAdmin(db, req, path, user)
         if (path.startsWith('/api/admin/inbox')) return contactAdmin(db, req, path, user)
@@ -295,7 +266,7 @@ export function createApi(db, captcha = createCaptcha()) {
               Number(certificate),
             )
           res.statusCode = 201
-          return { order }
+          return { order: customerOrder(order) }
         })
       })
     }
@@ -303,33 +274,20 @@ export function createApi(db, captcha = createCaptcha()) {
       return {
         orders: db
           .prepare(`SELECT ${orderFields} FROM orders WHERE userId = ? ORDER BY id DESC`)
-          .all(user.id),
+          .all(user.id)
+          .map(customerOrder),
       }
     }
     const file = path.match(/^\/api\/orders\/(\d+)\/(file|delivery|certificate)$/)
     if (req.method === 'GET' && file) return downloadOrder(db, res, user, file[1], file[2])
 
-    if (key === 'GET /api/tickets') {
-      const owned = db.prepare('SELECT id FROM tickets WHERE userId = ? ORDER BY id DESC').all(user.id)
-      return { tickets: owned.map((row) => ticketThread(db, row.id)) }
+    if (/^\/api\/tickets(?:\/|$)/.test(path)) {
+      const handle = () => ticketApi(db, req, res, path, user)
+      return req.method === 'GET' ? handle() : limit(req, 'writes', handle)
     }
-    const reply = path.match(/^\/api\/tickets\/(\d+)\/messages$/)
-    if (req.method === 'POST' && (path === '/api/tickets' || reply)) {
-      return limit(req, 'writes', async () => {
-        const input = await readJson(req)
-        const body = field(input.body, 'a message', 4000)
-        const subject = reply ? undefined : field(input.subject, 'a subject', 160)
-        const ticketId = reply?.[1]
-        if (
-          reply &&
-          !db.prepare('SELECT id FROM tickets WHERE userId = ? AND id = ?').get(user.id, ticketId)
-        ) {
-          throw new HttpError(404, 'Ticket not found.')
-        }
-        const ticket = postMessage(db, { userId: user.id, subject, ticketId, role: 'customer', body })
-        res.statusCode = 201
-        return { ticket }
-      })
+    if (/^\/api\/orders\/\d+\/(?:payment|report|pay\/\d+)$/.test(path)) {
+      const handle = () => paymentApi(db, req, res, path, user)
+      return req.method === 'GET' ? handle() : limit(req, 'writes', handle)
     }
     throw new HttpError(404, 'API endpoint not found.')
   }

@@ -1,3 +1,5 @@
+import { StaffTicket } from './Tickets'
+import PaymentEditor, { paymentChange } from './PaymentEditor'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   LayoutDashboard,
@@ -19,7 +21,6 @@ import {
   ShieldCheck,
   Check,
   ArrowLeft,
-  ExternalLink,
 } from 'lucide-react'
 import Proposals from './Proposals'
 import OrderTerms, { orderName } from './OrderTerms'
@@ -44,7 +45,7 @@ const tabs = [
 ]
 const groups = {
   orders: ['submitted', 'in_progress', 'completed', 'cancelled'],
-  payments: ['unpaid', 'paid', 'refunded'],
+  payments: ['unpaid', 'review', 'paid', 'refunded', 'cancelled'],
   tickets: ['open', 'answered', 'closed'],
   customers: ['customer', 'admin', 'suspended'],
 }
@@ -53,6 +54,7 @@ const words = {
   in_progress: 'در حال ترجمه',
   completed: 'تکمیل شده',
   cancelled: 'لغو شده',
+  review: 'در حال بررسی',
   paid: 'پرداخت شده',
   unpaid: 'پرداخت نشده',
   refunded: 'بازپرداخت شده',
@@ -66,7 +68,11 @@ const words = {
 const label = (s, fa) => (fa ? words[s] || s : s[0].toUpperCase() + s.slice(1).replaceAll('_', ' '))
 const status = (item, section) =>
   section === 'payments'
-    ? item.paymentStatus
+    ? item.paymentReportedAt
+      ? 'review'
+      : item.paymentStatus === 'unpaid' && item.status === 'cancelled'
+        ? 'cancelled'
+        : item.paymentStatus
     : section === 'customers'
       ? item.suspended
         ? 'suspended'
@@ -80,7 +86,18 @@ const date = (value, fa) =>
   new Date(value).toLocaleString(fa ? 'fa-IR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })
 const tFor = (fa) => (en, faText) => (fa ? faText : en)
 function exportData(rows, section) {
-  const keys = Object.keys(rows[0]).filter((key) => !['paymentUrl', 'notes', 'messages'].includes(key))
+  const keys = Object.keys(rows[0]).filter(
+    (key) =>
+      ![
+        'paymentUrl',
+        'paymentReference',
+        'paymentReport',
+        'refundReference',
+        'paymentNote',
+        'notes',
+        'messages',
+      ].includes(key),
+  )
   function safe(value) {
     const text = String(value ?? '')
     return '"' + (/^[\s]*[=+@-]/.test(text) ? "'" : '') + text.replaceAll('"', '""') + '"'
@@ -123,17 +140,27 @@ function Row({ item, section, people, fa, onClick }) {
       </span>
       <span className="ctl-name">
         <b dir="auto">{heading}</b>
+        {section === 'tickets' && item.unread && (
+          <span className="ticket-indicator">{t('Unread', 'خوانده نشده')}</span>
+        )}
+        {section === 'tickets' && item.priority === 'urgent' && (
+          <span className="ctl-badge urgent">{t('Urgent', 'فوری')}</span>
+        )}
         <small>
           <bdi>#{item.id}</bdi> · {section === 'customers' ? item.email : person.name}
         </small>
       </span>
       <span className="ctl-context">
         {section === 'payments'
-          ? item.paymentUrl
-            ? t('Link assigned', 'لینک ثبت شد')
-            : t('No link', 'بدون لینک')
+          ? item.paidAt || item.refundedAt || item.paymentReportedAt
+            ? date(item.refundedAt || item.paidAt || item.paymentReportedAt, fa)
+            : item.paymentUrl
+              ? t('Link assigned', 'لینک ثبت شد')
+              : item.paymentStatus === 'unpaid' && item.status !== 'cancelled'
+                ? t('No link', 'بدون لینک')
+                : '—'
           : item.createdAt
-            ? date(item.createdAt, fa)
+            ? date(item.updatedAt || item.createdAt, fa)
             : item.phone}
       </span>
       {item.price != null && <strong dir="ltr">{usd(item.price)}</strong>}
@@ -146,7 +173,11 @@ function Overview({ data, fa, show, people }) {
   const t = tFor(fa)
   const open = data.tickets.filter((o) => o.status === 'open').length
   const active = data.orders.filter((o) => ['submitted', 'in_progress'].includes(o.status)).length
-  const paid = data.orders.filter((o) => o.paymentStatus === 'paid').reduce((s, o) => s + o.price, 0)
+  const paid =
+    data.orders
+      .filter((o) => o.paymentStatus === 'paid')
+      .reduce((s, o) => s + Math.round(o.price * 100), 0) / 100
+  const review = data.orders.filter((o) => o.paymentReportedAt)
   const missing = data.orders.filter(
     (o) => o.status !== 'cancelled' && o.paymentStatus === 'unpaid' && !o.paymentUrl,
   )
@@ -169,6 +200,13 @@ function Overview({ data, fa, show, people }) {
           </button>
         ))}
       </div>
+      {review.length > 0 && (
+        <button className="ctl-alert" onClick={() => show('payments', null, 'review')}>
+          <Wallet size={19} />
+          {t('Payments awaiting verification', 'پرداخت‌های در انتظار بررسی')} ({review.length}){' '}
+          <ChevronRight className="next-arrow" size={16} />
+        </button>
+      )}
       {missing.length > 0 && (
         <button className="ctl-alert" onClick={() => show('payments', null, 'missing')}>
           <Wallet size={19} />
@@ -231,9 +269,9 @@ function ConsentInfo({ item, fa }) {
 function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
   const t = tFor(fa)
   const own = section === 'customers' && user.id === item.id
-  const ticket = section === 'tickets'
+  const [formError, setFormError] = useState('')
   const customer = section === 'customers'
-  const order = !ticket && !customer
+  const order = !customer
   function submit(e) {
     e.preventDefault()
     const body = Object.fromEntries(new FormData(e.currentTarget))
@@ -255,28 +293,15 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
           return
       } else delete body.email
     }
-    if (ticket) {
-      if (!body.body.trim()) delete body.body
-      else if (body.status === item.status) body.status = 'answered'
-    }
+    setFormError('')
     if (order) {
-      if (
-        body.paymentStatus !== item.paymentStatus &&
-        !confirm(
-          t(
-            'Update the payment record? This does not transfer or refund money.',
-            'وضعیت پرداخت تغییر کند؟ این کار موجب انتقال یا بازپرداخت وجه نمی‌شود.',
-          ),
-        )
-      )
-        return
-      for (const key of Object.keys(body)) if (body[key] === (item[key] ?? '')) delete body[key]
-    }
-    save(
-      (ticket ? 'tickets' : customer ? 'users' : 'orders') + '/' + item.id,
-      body,
-      ticket ? 'POST' : 'PATCH',
-    )
+      try {
+        const patch = paymentChange(item, body, fa)
+        if (patch) save('orders/' + item.id, patch, 'PATCH')
+      } catch (err) {
+        setFormError(err.message)
+      }
+    } else save('users/' + item.id, body, 'PATCH')
   }
   const [delivery, setDelivery] = useState(null)
   const [uploadError, setUploadError] = useState('')
@@ -300,17 +325,11 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
     reader.onload = () =>
       save(
         'orders/' + item.id + '/delivery',
-        { fileName: delivery.name, base64: reader.result.split(',')[1] },
+        { revision: item.revision, fileName: delivery.name, base64: reader.result.split(',')[1] },
         'POST',
       )
     reader.readAsDataURL(delivery)
   }
-  const options = (group) =>
-    groups[group].map((s) => (
-      <option key={s} value={s}>
-        {label(s, fa)}
-      </option>
-    ))
   return (
     <div className="ctl-box ctl-editor">
       <h2 dir="auto">{orderName(item, fa) || item.name || item.subject}</h2>
@@ -323,7 +342,7 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
           </>
         )}
       </p>
-      {!ticket && <ConsentInfo {...{ item, fa }} />}
+      <ConsentInfo {...{ item, fa }} />
       {order && (
         <>
           <div className="ctl-summary">
@@ -357,65 +376,8 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
           )}
         </>
       )}
-      {ticket && (
-        <div className="ctl-thread">
-          {item.messages.map((m, i) => (
-            <div key={i} className={'ctl-note ' + m.role}>
-              <b>{m.role === 'support' ? t('Support', 'پشتیبانی') : person.name}</b> ·{' '}
-              <small>{date(m.createdAt, fa)}</small>
-              <p dir="auto">{m.body}</p>
-            </div>
-          ))}
-        </div>
-      )}
-      <form onSubmit={submit}>
-        {order && (
-          <>
-            <div className="ctl-pair">
-              <label className="field">
-                {t('Order status', 'وضعیت سفارش')}
-                <select name="status" disabled={!!item.deliveryName} defaultValue={item.status}>
-                  {groups.orders
-                    .filter((s) => s !== 'completed' || item.deliveryName)
-                    .map((s) => (
-                      <option value={s} key={s}>
-                        {label(s, fa)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="field">
-                {t('Payment status', 'وضعیت پرداخت')}
-                <select name="paymentStatus" defaultValue={item.paymentStatus}>
-                  {options('payments')}
-                </select>
-              </label>
-            </div>
-            <label className="field">
-              {t('Payment link', 'لینک پرداخت')}
-              <input
-                type="url"
-                pattern="https://.+"
-                dir="ltr"
-                name="paymentUrl"
-                maxLength="2048"
-                placeholder="https://…"
-                defaultValue={item.paymentUrl || ''}
-              />
-            </label>
-            <small>
-              {t(
-                'Use a provider link for this exact order total. Clear it to remove the link. Verify payments and refunds with your provider before updating the record.',
-                'لینک پرداخت مبلغ دقیق سفارش را وارد کنید. برای حذف، فیلد را خالی کنید. پرداخت و بازپرداخت را ابتدا در درگاه بررسی کنید.',
-              )}
-            </small>
-            {item.paymentUrl && (
-              <a className="link" href={item.paymentUrl} target="_blank" rel="noopener noreferrer">
-                {t('Open saved link', 'باز کردن لینک ذخیره‌شده')} <ExternalLink size={14} />
-              </a>
-            )}
-          </>
-        )}
+      <form onSubmit={submit} onChange={() => setFormError('')}>
+        {order && <PaymentEditor {...{ item, fa, groups, label }} />}
         {customer && (
           <>
             <label className="field">
@@ -456,19 +418,10 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
             )}
           </>
         )}
-        {ticket && (
-          <>
-            <label className="field">
-              {t('Reply', 'پاسخ')}
-              <textarea name="body" dir="auto" rows={4} maxLength={4000} />
-            </label>
-            <label className="field">
-              {t('Ticket status', 'وضعیت تیکت')}
-              <select name="status" defaultValue={item.status}>
-                {options('tickets')}
-              </select>
-            </label>
-          </>
+        {formError && (
+          <span className="error" role="alert">
+            {formError}
+          </span>
         )}
         <button className="btn" disabled={busy}>
           <Check size={18} />
@@ -491,23 +444,41 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
               {item.deliveryName}
             </a>
           )}
-          <label className="field">
-            {t('Translated document · PDF, DOCX or TXT', 'فایل ترجمه · PDF، DOCX یا TXT')}
-            <input
-              type="file"
-              accept=".docx,.pdf,.txt"
-              onChange={(e) => {
-                setDelivery(e.target.files[0])
-                setUploadError('')
-              }}
-            />
-          </label>
-          {uploadError && <span className="error">{uploadError}</span>}
-          <button className="btn secondary" disabled={!delivery || busy} onClick={deliver}>
-            {item.deliveryName
-              ? t('Replace translation', 'جایگزینی ترجمه')
-              : t('Deliver translation', 'تحویل ترجمه')}
-          </button>
+          {item.paymentStatus === 'refunded' ? (
+            <small>
+              {t(
+                'Refund recorded. Delivery changes are locked.',
+                'بازپرداخت ثبت شده و امکان تغییر فایل تحویل وجود ندارد.',
+              )}
+            </small>
+          ) : item.paymentStatus !== 'paid' ? (
+            <small>
+              {t(
+                'Verify payment before starting or delivering the translation.',
+                'پیش از شروع یا تحویل ترجمه، پرداخت را تأیید کنید.',
+              )}
+            </small>
+          ) : (
+            <>
+              <label className="field">
+                {t('Translated document · PDF, DOCX or TXT', 'فایل ترجمه · PDF، DOCX یا TXT')}
+                <input
+                  type="file"
+                  accept=".docx,.pdf,.txt"
+                  onChange={(e) => {
+                    setDelivery(e.target.files[0])
+                    setUploadError('')
+                  }}
+                />
+              </label>
+              {uploadError && <span className="error">{uploadError}</span>}
+              <button className="btn secondary" disabled={!delivery || busy} onClick={deliver}>
+                {item.deliveryName
+                  ? t('Replace translation', 'جایگزینی ترجمه')
+                  : t('Deliver translation', 'تحویل ترجمه')}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -523,6 +494,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
       activeTab.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
   }, [section, fa])
   const [unread, setUnread] = useState(0)
+  const [unreadTickets, setUnreadTickets] = useState(0)
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -531,25 +503,41 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [limit, setLimit] = useState(25)
+  const fetchSequence = useRef(0)
   async function reload() {
+    const version = ++fetchSequence.current
     setBusy(true)
     setError('')
     try {
       const [result, site] = await Promise.all([api('/admin/overview'), api('/settings')])
+      if (version !== fetchSequence.current) return
       setData(result)
       setUnread(result.unread)
+      setUnreadTickets(result.tickets.filter((o) => o.unread).length)
       setSettings(site.settings)
     } catch (e) {
-      setError(e.message)
+      if (version === fetchSequence.current) setError(e.message)
     } finally {
-      setBusy(false)
+      if (version === fetchSequence.current) setBusy(false)
     }
   }
   useEffect(() => {
     reload()
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible')
+        api('/admin/tickets/unread')
+          .then(({ unread }) => setUnreadTickets(unread))
+          .catch(() => {})
+    }, 30000)
+    return () => clearInterval(timer)
   }, [])
   function show(key, id = null, filter = '') {
-    if ((key === 'proposals' || section === 'proposals') && !busy) reload()
+    if (
+      (['proposals', 'payments', 'orders', 'tickets', 'overview'].includes(key) ||
+        section === 'proposals') &&
+      !busy
+    )
+      reload()
     setQuery('')
     setFilter(filter)
     setSelected(id)
@@ -570,7 +558,9 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
       setMessage(t('Changes saved', 'تغییرات ذخیره شد'))
       await reload()
       window.scrollTo(0, 0)
+      return true
     } catch (e) {
+      if (e.status === 409) await reload()
       setError(e.message)
       window.scrollTo(0, 0)
     } finally {
@@ -600,6 +590,13 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
       '#' + o.id,
       o.fileName,
       o.subject,
+      o.orderId && '#' + o.orderId,
+      o.category,
+      o.priority,
+      o.paymentReport,
+      o.paymentReference,
+      o.refundReference,
+      ...(o.messages || []).map((message) => message.body),
       o.action,
       o.target,
       person.name,
@@ -609,9 +606,13 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
       .join(' ')
       .toLowerCase()
     const matches =
-      filter === 'missing'
-        ? o.status !== 'cancelled' && o.paymentStatus === 'unpaid' && !o.paymentUrl
-        : !filter || status(o, section) === filter
+      filter === 'unread'
+        ? o.unread
+        : filter === 'urgent'
+          ? o.priority === 'urgent'
+          : filter === 'missing'
+            ? o.status !== 'cancelled' && o.paymentStatus === 'unpaid' && !o.paymentUrl
+            : !filter || status(o, section) === filter
     return matches && text.includes(query.toLowerCase().trim())
   })
   return (
@@ -637,6 +638,11 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
               >
                 <Icon size={18} />
                 {t(en, ir)}
+                {key === 'tickets' && unreadTickets > 0 && (
+                  <span className="ticket-indicator" aria-hidden="true">
+                    {unreadTickets.toLocaleString(fa ? 'fa' : 'en')}
+                  </span>
+                )}
                 {key === 'inbox' && unread > 0 && (
                   <span className="inbox-count" aria-hidden="true">
                     {unread.toLocaleString(fa ? 'fa' : 'en')}
@@ -662,7 +668,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                 title
               )}
             </h1>
-            {!['settings', 'blog', 'inbox', 'proposals'].includes(section) && !item && (
+            {!['settings', 'blog', 'inbox', 'proposals'].includes(section) && (
               <button
                 className="ctl-refresh"
                 aria-label={t('Refresh', 'به‌روزرسانی')}
@@ -702,6 +708,14 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
             <SiteSettings {...{ settings, fa }} save={publish} history={data.rulesHistory} />
           ) : section === 'overview' ? (
             <Overview {...{ data, fa, show, people }} />
+          ) : item && section === 'tickets' ? (
+            <StaffTicket
+              key={item.id}
+              {...{ item, fa, busy, save }}
+              person={people[item.userId]}
+              openOrder={(id) => show('payments', id)}
+              refresh={reload}
+            />
           ) : item ? (
             <Editor
               key={section + JSON.stringify(item)}
@@ -740,6 +754,12 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                         {label(key, fa)}
                       </option>
                     ))}
+                    {section === 'tickets' && (
+                      <>
+                        <option value="unread">{t('Unread', 'خوانده نشده')}</option>
+                        <option value="urgent">{t('Urgent', 'فوری')}</option>
+                      </>
+                    )}
                     {section === 'payments' && (
                       <option value="missing">{t('Missing link', 'بدون لینک')}</option>
                     )}

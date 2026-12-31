@@ -1,16 +1,9 @@
+import { ticketThread, closeTicket, postMessage } from './tickets.mjs'
+import { updateOrder } from './payments.mjs'
 import { completeOrder } from './delivery.mjs'
 import { basename } from 'node:path'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
-import {
-  maxFileSize,
-  openDatabase,
-  orderFields,
-  postMessage,
-  ticketThread,
-  userFields,
-  write,
-  audit,
-} from './db.mjs'
+import { maxFileSize, openDatabase, orderFields, userFields, write, audit } from './db.mjs'
 
 const help = `Nava operator console
 
@@ -92,14 +85,10 @@ function run(db, command, id, arg) {
     if (command === 'status') {
       if (!['submitted', 'in_progress', 'cancelled'].includes(arg))
         throw new Error('Invalid order status. See --help.')
-      const updated = db
-        .prepare(
-          `UPDATE orders SET status = ? WHERE id = ? AND delivery IS NULL RETURNING ${orderFields}`,
-        )
-        .get(arg, id)
-      if (!updated) throw new Error('This order has already been delivered.')
-      audit(db, null, 'Order status changed to ' + arg, 'Order #' + id)
-      return updated
+      return write(db, () => {
+        const { revision } = db.prepare('SELECT revision FROM orders WHERE id=?').get(id)
+        return updateOrder(db, null, id, { revision, status: arg }).order
+      })
     }
     if (!arg || !/\.(pdf|docx|txt)$/i.test(arg)) throw new Error('Provide a PDF, DOCX or TXT file.')
     const file = statSync(arg)
@@ -118,9 +107,7 @@ function run(db, command, id, arg) {
         throw new Error('Provide a message with 1 to 4000 characters.')
       return postMessage(db, { ticketId: id, role: 'support', body })
     }
-    db.prepare("UPDATE tickets SET status = 'closed' WHERE id = ?").run(id)
-    audit(db, null, 'Ticket closed', 'Ticket #' + id)
-    return ticketThread(db, id)
+    return closeTicket(db, id)
   }
   throw new Error('Unknown command. See --help.')
 }

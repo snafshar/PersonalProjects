@@ -10,7 +10,7 @@
     "pretest": "npm run build",
     "start": "node server/index.mjs",
     "test": "node --test server/*.test.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/plans.mjs"
+    "test:browser": "node tests/browser.mjs && node tests/plans.mjs && node tests/support.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.2",

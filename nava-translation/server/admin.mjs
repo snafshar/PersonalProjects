@@ -1,24 +1,17 @@
+import { updateOrder } from './payments.mjs'
+import { listTickets } from './tickets.mjs'
 import { newInquiryCount } from './contact.mjs'
 import { chatUrl } from '../shared/chats.js'
 import { currentUser } from './auth.mjs'
-import { audit, maxFileSize, orderFields, ticketThread, userFields, write } from './db.mjs'
+import { audit, maxFileSize, orderFields, userFields, write } from './db.mjs'
 import { completeOrder } from './delivery.mjs'
 import { fixedPlans, allPlans } from '../shared/rates.js'
 import { field, HttpError, readJson, downloadOrder } from './api.mjs'
 
 const accountColumns = userFields + ', suspended'
-const orderStatuses = ['submitted', 'in_progress', 'completed', 'cancelled']
-const paymentStatuses = ['unpaid', 'paid', 'refunded']
-const ticketStatuses = ['open', 'answered', 'closed']
-
 function requireRow(row) {
   if (!row) throw new HttpError(404, 'Record not found.')
   return row
-}
-
-function choice(value, options) {
-  if (!options.includes(value)) throw new HttpError(400, 'Invalid status.')
-  return value
 }
 
 function flag(value) {
@@ -253,32 +246,6 @@ function updateUser(db, actor, id, input) {
   return { user }
 }
 
-function updateOrder(db, actor, id, input) {
-  const prior = requireRow(db.prepare(`SELECT ${orderFields} FROM orders WHERE id = ?`).get(id))
-  const status = input.status === undefined ? prior.status : choice(input.status, orderStatuses)
-  if ((status === 'completed') !== Boolean(prior.deliveryName)) {
-    throw new HttpError(409, 'An order is completed by uploading a translation.')
-  }
-  const paymentStatus =
-    input.paymentStatus === undefined
-      ? prior.paymentStatus
-      : choice(input.paymentStatus, paymentStatuses)
-  let paymentUrl = prior.paymentUrl
-  if (input.paymentUrl !== undefined)
-    paymentUrl = [null, ''].includes(input.paymentUrl) ? null : https(input.paymentUrl).href
-  const order = db
-    .prepare(
-      `UPDATE orders SET status=?, paymentStatus=?, paymentUrl=? WHERE id=? RETURNING ${orderFields}`,
-    )
-    .get(status, paymentStatus, paymentUrl, id)
-  const changed = []
-  if (status !== prior.status) changed.push('Order ' + status)
-  if (paymentStatus !== prior.paymentStatus) changed.push('Payment ' + paymentStatus)
-  if (paymentUrl !== prior.paymentUrl) changed.push('Payment link ' + (paymentUrl ? 'set' : 'removed'))
-  if (changed.length) audit(db, actor, changed.join(', '), 'Order #' + id)
-  return { order }
-}
-
 function deliver(db, actor, id, input) {
   const file = field(input.fileName, 'the file name', 255)
   if (
@@ -291,36 +258,15 @@ function deliver(db, actor, id, input) {
   const source = Buffer.from(input.base64, 'base64')
   if (source.length > maxFileSize) throw new HttpError(413, 'Choose a file up to 10 MB.')
   if (source.toString('base64') !== input.base64) throw new HttpError(400, 'Invalid document encoding.')
-  const prior = requireRow(db.prepare('SELECT status FROM orders WHERE id=?').get(id))
+  const prior = requireRow(db.prepare('SELECT status,revision FROM orders WHERE id=?').get(id))
+  if (input.revision !== prior.revision)
+    throw new HttpError(409, 'This order changed. Refresh and review it before delivery.')
   if (prior.status === 'cancelled') throw new HttpError(409, 'Reopen this order before delivery.')
   return { order: completeOrder(db, actor, id, file, source) }
 }
 
-function updateTicket(db, actor, id, input) {
-  requireRow(db.prepare('SELECT 1 FROM tickets WHERE id=?').get(id))
-  const body = field(input.body, 'a reply', 4000, false)
-  const status = choice(input.status ?? (body ? 'answered' : null), ticketStatuses)
-  if (body) db.prepare("INSERT INTO messages (ticketId,role,body) VALUES (?,'support',?)").run(id, body)
-  db.prepare('UPDATE tickets SET status=? WHERE id=?').run(status, id)
-  audit(db, actor, body ? 'Ticket reply (' + status + ')' : 'Ticket ' + status, 'Ticket #' + id)
-  return { ticket: ticketThread(db, id) }
-}
-
 function overview(db) {
-  const tickets = db
-    .prepare('SELECT id,userId,subject,createdAt,status FROM tickets ORDER BY id DESC')
-    .all()
-  const byId = new Map(
-    tickets.map((ticket) => {
-      ticket.messages = []
-      return [ticket.id, ticket]
-    }),
-  )
-  for (const { ticketId, ...msg } of db
-    .prepare('SELECT ticketId,body,role,createdAt FROM messages ORDER BY id')
-    .iterate()) {
-    byId.get(ticketId).messages.push(msg)
-  }
+  const tickets = listTickets(db)
   return {
     unread: newInquiryCount(db),
     users: db.prepare(`SELECT ${accountColumns} FROM users ORDER BY id DESC`).all(),
@@ -347,9 +293,8 @@ export async function adminApi(db, req, res, path, user) {
   }
   const settings = req.method === 'PATCH' && path === '/api/admin/settings'
   const edit = req.method === 'PATCH' && path.match(/^\/api\/admin\/(users|orders)\/(\d+)$/)
-  const ticket = req.method === 'POST' && path.match(/^\/api\/admin\/tickets\/(\d+)$/)
   const delivery = req.method === 'POST' && path.match(/^\/api\/admin\/orders\/(\d+)\/delivery$/)
-  if (!settings && !edit && !ticket && !delivery) throw new HttpError(404, 'API endpoint not found.')
+  if (!settings && !edit && !delivery) throw new HttpError(404, 'API endpoint not found.')
   const input = await readJson(
     req,
     delivery ? Math.ceil(maxFileSize / 3) * 4 + 4096 : settings ? 768 * 1024 : undefined,
@@ -359,7 +304,6 @@ export async function adminApi(db, req, res, path, user) {
     const actor = currentUser(db, req)
     if (!actor?.admin || actor.id !== user.id) throw new HttpError(403, 'Administrator access required.')
     if (settings) return saveSettings(db, actor.id, input)
-    if (ticket) return updateTicket(db, actor.id, ticket[1], input)
     if (delivery) return deliver(db, actor.id, delivery[1], input)
     return edit[1] === 'users'
       ? updateUser(db, actor.id, edit[2], input)

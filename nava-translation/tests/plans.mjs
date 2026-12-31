@@ -73,13 +73,11 @@ try {
   await customer.locator('html[dir=rtl]').waitFor()
   assert.match(await customer.locator('.selected-plan').innerText(), /فوری/)
   await customer.goto(origin, { waitUntil: 'networkidle' })
-  await customer
-    .locator('#estimate input[type="file"]')
-    .setInputFiles({
-      name: 'Institute.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('research '.repeat(2500)),
-    })
+  await customer.locator('#estimate input[type="file"]').setInputFiles({
+    name: 'Institute.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('research '.repeat(2500)),
+  })
   const outputs = customer.locator('.estimate-numbers strong')
   await outputs.first().waitFor()
   for (const [plan, amount, hours] of [
@@ -159,6 +157,10 @@ try {
   await customer.waitForURL('**/#account/payment/1')
   await waitText(customer, '$264.75')
   assert.equal(await customer.getByRole('link', { name: 'Pay now' }).count(), 0)
+  await button(customer, 'Request payment link').click()
+  await waitText(customer, 'View request #1')
+  await customer.reload()
+  await waitText(customer, 'View request #1')
   await button(staff, 'Refresh proposals').click()
   await waitText(staff, 'Accepted')
   await button(staff, 'Open order #1').click()
@@ -167,16 +169,42 @@ try {
   await button(staff, 'Save changes').click()
   await waitText(staff, 'Changes saved')
   await button(customer, 'Refresh').click()
-  assert.equal(await customer.getByRole('link', { name: 'Pay now' }).getAttribute('href'), payment)
+  const pay = customer.getByRole('link', { name: 'Pay now' })
+  const checkout = await pay.getAttribute('href')
+  assert.equal(checkout, '/api/orders/1/pay/2')
+  const opened = await customer.request.get(origin + checkout, { maxRedirects: 0 })
+  assert.equal(opened.status(), 302)
+  assert.equal(opened.headers().location, payment)
+  await capture(customer, 'pay')
+  await button(customer, 'I already paid').click()
+  await customer.fill('[name=reference]', 'receipt-1')
+  await button(customer, 'Send for verification').click()
+  await waitText(customer, 'Payment under review')
+  assert.equal(await pay.count(), 0)
+  assert.equal((await customer.request.get(origin + checkout, { maxRedirects: 0 })).status(), 409)
+  await button(staff, 'Refresh').click()
+  await waitText(staff, 'receipt-1')
+  await staff.selectOption('[name=paymentStatus]', 'paid')
+  await staff.fill('[name=total]', '264.74')
+  await staff.fill('[name=reference]', 'receipt-1')
+  await staff.check('[name=verified]')
+  await button(staff, 'Save changes').click()
+  await waitText(staff, 'Enter the exact order total you verified with the provider.')
+  await staff.fill('[name=total]', '۲۶۴٫۷۵')
+  await capture(staff, 'verify')
+  staff.once('dialog', (d) => d.accept())
+  await button(staff, 'Save changes').click()
+  await staff.locator('.payment-admin-record:not(.review)').waitFor()
+  await button(customer, 'Refresh').click()
+  await waitText(customer, 'Payment receipt')
+  await capture(customer, 'receipt')
   await button(sidebar, 'Orders').click()
   await staff.locator('button.admin-row').first().click()
-  await staff
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'translated.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('فایل ترجمه و واژه‌نامه'),
-    })
+  await staff.locator('input[type=file]').setInputFiles({
+    name: 'translated.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('فایل ترجمه و واژه‌نامه'),
+  })
   staff.once('dialog', (d) => d.accept())
   const response = staff.waitForResponse((r) => r.url().endsWith('/api/admin/orders/1/delivery'))
   await button(staff, 'Deliver translation').click()

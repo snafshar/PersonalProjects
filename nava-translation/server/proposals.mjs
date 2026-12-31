@@ -1,3 +1,4 @@
+import { customerOrder } from './payments.mjs'
 import { currentUser } from './auth.mjs'
 import { audit, orderFields, write } from './db.mjs'
 import { getSettings } from './admin.mjs'
@@ -166,7 +167,7 @@ function accept(db, user, p, input) {
     "UPDATE proposals SET source=NULL,status='accepted',revision=revision+1,acceptedAt=? WHERE id=?",
   ).run(now, p.id)
   audit(db, user.id, 'Quote accepted', 'Proposal #' + p.id + ' → Order #' + order.id)
-  return { order }
+  return { order: customerOrder(order) }
 }
 
 export async function proposalApi(db, req, res, path, user, admin = false) {

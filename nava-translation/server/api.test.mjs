@@ -183,6 +183,26 @@ test('private orders, independently priced submissions and operator document del
   assert.equal(await file.text(), source)
   assert.match(file.headers.get('content-disposition'), /attachment; filename\*=UTF-8''%/)
   assert.equal(operator('orders')[0].email, 'a@example.com')
+  const coordinator = { ...another, email: 'coordinator@example.org' }
+  const staffAccount = await register(coordinator)
+  operator('grant-admin', staffAccount.user.id)
+  const { cookie: staff } = await api('signin', { body: coordinator })
+  await api('admin/' + path, {
+    method: 'PATCH',
+    cookie: staff,
+    body: { revision: 1, paymentUrl: 'https://example.org/orders/1' },
+  })
+  await api('admin/' + path, {
+    method: 'PATCH',
+    cookie: staff,
+    body: {
+      revision: 2,
+      paymentStatus: 'paid',
+      verified: true,
+      verifiedCents: 25,
+      paymentReference: 'verified-1',
+    },
+  })
   assert.equal(operator('status', order.id, 'in_progress').status, 'in_progress')
   const downloaded = join(directory, 'original.txt')
   operator('source', order.id, downloaded)
@@ -209,7 +229,7 @@ test('private ticket threads, support replies, closure and reopening', async (t)
   })
   const path = 'tickets/' + ticket.id + '/messages'
   await api(path, { cookie: second.cookie, body: { body: 'Other customer' }, status: 404 })
-  await api(path, { cookie, body: { body: '' }, status: 400 })
+  await api(path, { cookie, body: { body: '', revision: 1 }, status: 400 })
   assert.deepEqual((await api('tickets', { cookie: second.cookie })).tickets, [])
   assert.equal(operator('tickets')[0].id, ticket.id)
   assert.equal(operator('reply', ticket.id, 'Choose a file.').status, 'answered')
@@ -218,7 +238,11 @@ test('private ticket threads, support replies, closure and reopening', async (t)
   const thread = (await api('tickets', { cookie })).tickets[0]
   assert.equal(thread.status, 'closed')
   assert.equal(thread.messages[1].role, 'support')
-  const reopened = await api(path, { cookie, body: { body: 'Which types?' }, status: 201 })
+  const reopened = await api(path, {
+    cookie,
+    body: { body: 'Which types?', revision: thread.revision },
+    status: 201,
+  })
   assert.equal(reopened.ticket.status, 'open')
   assert.equal(reopened.ticket.messages.length, 3)
 })

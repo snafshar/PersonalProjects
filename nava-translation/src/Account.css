@@ -82,6 +82,7 @@
   text-align: start;
 }
 .account-menu nav button {
+  position: relative;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -233,23 +234,13 @@
   margin: 0;
   font-weight: 550;
 }
-.account-notes,
-.account-message {
+.account-notes {
   padding: 14px 18px;
   background: #f7f9fd;
   border-radius: 12px;
   font-size: 14px;
   margin-bottom: 18px;
 }
-.account-message.support {
-  background: #edf3ff;
-}
-.account-message time {
-  margin-inline-start: 10px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.account-message p,
 .account-notes p {
   margin-top: 6px;
   line-height: 1.75;
@@ -413,5 +404,33 @@
   }
   .account-reload {
     width: 30px;
+  }
+}
+
+.account-unread {
+  position: absolute;
+  inset-inline-end: 5px;
+  inset-block-start: 4px;
+  color: white;
+  font-size: 11px;
+  line-height: 18px;
+  min-width: 18px;
+  text-align: center;
+  background: var(--blue);
+  border-radius: 12px;
+  padding-inline: 4px;
+}
+.account .account-payment a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 960px) {
+  .account-unread {
+    inset-inline-end: 0;
+    inset-block-start: -3px;
+    line-height: 16px;
+    min-width: 16px;
+    font-size: 10px;
   }
 }

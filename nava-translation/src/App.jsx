@@ -138,9 +138,10 @@ export default function App({ initial }) {
     document.documentElement.style.setProperty('--blue', settings.accent)
   }, [settings])
   const [notice, setNotice] = useState('')
-  const tab = /^account\/(orders|new|profile|tickets|pricing|admin|proposals|payment\/\d+)$/.exec(
-    page,
-  )?.[1]
+  const ticketMatch = /^account\/tickets(?:\/(new(?:\/\d+)?|\d+))?$/.exec(page)
+  const tab = ticketMatch
+    ? 'tickets'
+    : /^account\/(orders|new|profile|pricing|admin|proposals|payment\/\d+)$/.exec(page)?.[1]
   function go(tab) {
     location.hash = 'account/' + tab
   }
@@ -174,7 +175,7 @@ export default function App({ initial }) {
     document.documentElement.dir = fa ? 'rtl' : 'ltr'
   }, [fa])
   useEffect(() => {
-    if (tab && user === null) setAuth({ target: tab, mode: 'signin' })
+    if (tab && user === null) setAuth({ target: page.slice('account/'.length), mode: 'signin' })
     if (tab || page === 'top') window.scrollTo(0, 0)
     else document.getElementById(page)?.scrollIntoView()
   }, [page, !!tab, user === null])
@@ -275,6 +276,7 @@ export default function App({ initial }) {
           <Payment key={tab} fa={fa} id={tab.split('/')[1]} />
         ) : user && tab ? (
           <Account
+            ticketRoute={ticketMatch?.[1] || ''}
             {...{ user, setUser, tab, go, signout, fa, settings, refresh }}
             onCustom={() => choose('custom')}
             onAccepted={(order) => {

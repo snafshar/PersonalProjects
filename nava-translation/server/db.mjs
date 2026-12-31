@@ -1,3 +1,5 @@
+import { setupTickets } from './tickets.mjs'
+import { setupPayments } from './payments.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,7 +13,7 @@ import { aboutEn, aboutFa, rulesEn, rulesFa } from '../shared/content.js'
 export const maxFileSize = 10 * 1024 * 1024
 export const userFields = 'id, name, email, phone, admin, consentVersion, consentAt'
 export const orderFields =
-  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId'
+  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId, revision, paymentReportedAt, paymentReport, paymentReference, paidAt, refundReference, refundedAt, paymentNote'
 
 // Keep related changes and their audit entry atomic, including when a separate
 // operator process is active. The callback must be synchronous.
@@ -81,6 +83,8 @@ function migrate(db) {
     ) STRICT;
   `)
   setupPlans(db)
+  setupTickets(db)
+  setupPayments(db)
   const defaults = {
     plansVersion: 1,
     turnaround,
@@ -181,31 +185,4 @@ export function openDatabase(
   `)
   write(db, () => migrate(db))
   return db
-}
-
-export function ticketThread(db, id) {
-  const ticket = db
-    .prepare('SELECT id, userId, subject, createdAt, status FROM tickets WHERE id = ?')
-    .get(id)
-  if (ticket) {
-    ticket.messages = db
-      .prepare('SELECT body, createdAt, role FROM messages WHERE ticketId = ? ORDER BY id')
-      .all(id)
-  }
-  return ticket
-}
-
-export function postMessage(db, { userId, subject, ticketId, role, body }) {
-  return write(db, () => {
-    if (subject) {
-      ticketId = db
-        .prepare('INSERT INTO tickets (userId, subject) VALUES (?, ?)')
-        .run(userId, subject).lastInsertRowid
-    }
-    const status = role === 'customer' ? 'open' : 'answered'
-    db.prepare('UPDATE tickets SET status = ? WHERE id = ?').run(status, ticketId)
-    db.prepare('INSERT INTO messages (ticketId, role, body) VALUES (?, ?, ?)').run(ticketId, role, body)
-    if (role === 'support') audit(db, null, 'Ticket reply', 'Ticket #' + ticketId)
-    return ticketThread(db, ticketId)
-  })
 }

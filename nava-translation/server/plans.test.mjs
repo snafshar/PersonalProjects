@@ -206,6 +206,22 @@ function checkCertificate(pdf, order, translation) {
   assert.ok(!Object.hasOwn(order, 'certificatePdf'))
 }
 
+async function pay(admin, order) {
+  const path = 'admin/orders/' + order.id
+  const { order: linked } = await admin(path, {
+    revision: order.revision,
+    paymentUrl: 'https://example.org/nava/' + order.id,
+  })
+  const { order: paid } = await admin(path, {
+    revision: linked.revision,
+    paymentStatus: 'paid',
+    verified: true,
+    verifiedCents: Math.round(order.price * 100),
+    paymentReference: 'test-payment-' + order.id,
+  })
+  return paid
+}
+
 test('eligible deliveries issue private certificates and replacements bind to the new file through both delivery paths', async (t) => {
   const { customer, guest, other, admin, operator, directory } = await fixture(t)
   const { order } = await customer('orders', premium, 201)
@@ -215,10 +231,16 @@ test('eligible deliveries issue private certificates and replacements bind to th
   await customer(cert, undefined, 404)
   await admin('admin/' + cert, undefined, 404)
   await admin('admin/settings', { certificates: { premium: false } })
-  await admin('admin/' + path, { status: 'cancelled' })
-  await admin('admin/' + path + '/delivery', file('cancelled delivery'), 409)
-  await admin('admin/' + path, { status: 'in_progress' })
-  const deliver = async (text) => (await admin('admin/' + path + '/delivery', file(text))).order
+  await admin('admin/' + path, { revision: order.revision, status: 'cancelled' })
+  await admin('admin/' + path + '/delivery', { ...file('cancelled delivery'), revision: 2 }, 409)
+  const { order: reopened } = await admin('admin/' + path, { revision: 2, status: 'submitted' })
+  let current = await pay(admin, reopened)
+  current = (await admin('admin/' + path, { revision: current.revision, status: 'in_progress' })).order
+  const deliver = async (text) => {
+    current = (await admin('admin/' + path + '/delivery', { ...file(text), revision: current.revision }))
+      .order
+    return current
+  }
   const first = await deliver('Version one')
   const pdf = await customer(cert)
   checkCertificate(pdf, first, 'Version one')
@@ -248,6 +270,7 @@ test('eligible deliveries issue private certificates and replacements bind to th
     )
   ).order
   await admin('admin/settings', { certificates: { standard: true } })
+  await pay(admin, basic)
   const completed = operator('deliver', String(basic.id), replacement)
   assert.equal(completed.status, 'completed')
   assert.equal(completed.certificateId, null)
@@ -380,10 +403,11 @@ test('a request without a file needs a current, accepted staff quote before a ma
   const pay = 'admin/orders/' + order.id
   await customer(pay, { paymentUrl }, 403)
   await admin(pay, { paymentUrl: 'http://example.org/pay' }, 400)
-  await admin(pay, { paymentUrl })
+  await admin(pay, { paymentUrl, revision: order.revision })
   const orders = (await customer('orders')).orders
   assert.equal(orders.length, 1)
-  assert.equal(orders[0].paymentUrl, paymentUrl)
+  assert.equal(orders[0].paymentUrl, null)
+  assert.equal(orders[0].paymentHost, 'example.org')
   assert.equal(orders[0].paymentStatus, 'unpaid')
   assert.deepEqual((await other('orders')).orders, [])
 })
@@ -429,7 +453,11 @@ test('urgent source and delivery access stay private across quote acceptance, wi
   await checkFile(path + '/file')
   const url = 'orders/' + order.id
   await checkFile(url + '/file')
-  const { order: completed } = await admin('admin/' + url + '/delivery', file('Three Persian words'))
+  const paid = await pay(admin, order)
+  const { order: completed } = await admin('admin/' + url + '/delivery', {
+    ...file('Three Persian words'),
+    revision: paid.revision,
+  })
   assert.equal((await customer(url + '/delivery')).toString(), 'Three Persian words')
   checkCertificate(await customer(url + '/certificate'), completed, 'Three Persian words')
   await other(url + '/delivery', undefined, 404)

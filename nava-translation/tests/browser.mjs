@@ -1,3 +1,5 @@
+import { openDatabase, write } from '../server/db.mjs'
+import { updateOrder } from '../server/payments.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -112,6 +114,18 @@ try {
   await capture('submitted')
   const translated = join(directory, 'letter.txt')
   writeFileSync(translated, 'Have a good day.')
+  const fixture = openDatabase(directory)
+  write(fixture, () => {
+    updateOrder(fixture, null, 1, { revision: 1, paymentUrl: 'https://example.com/pay/123' })
+    updateOrder(fixture, null, 1, {
+      revision: 2,
+      paymentStatus: 'paid',
+      paymentReference: 'txn-browser-1',
+      verifiedCents: 32,
+      verified: true,
+    })
+  })
+  fixture.close()
   operator('deliver', '1', translated)
   await click('Refresh')
   await check('Completed')
@@ -324,22 +338,16 @@ try {
   assert.equal(await sidebar.locator('.inbox-count').count(), 0)
   await sidebar.getByRole('button', { name: 'Orders', exact: true }).click()
   await page.locator('button.admin-row').first().click()
-  const paymentUrl = 'https://example.com/pay/123'
-  await page.fill('input[name=paymentUrl]', paymentUrl)
+  await page.getByText('txn-browser-1').waitFor()
   await capture('admin-edit-order')
-  const saved = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/admin/orders/1') && response.request().method() === 'PATCH',
-  )
-  await click('Save changes')
-  assert.equal((await saved).status(), 200)
   await sidebar.getByRole('link', { name: 'My account', exact: true }).click()
   await page.waitForURL('**/#account/orders')
   await page.setViewportSize({ width: 375, height: 812 })
   await page.locator('.account-summary').click()
   await link('Payment details').click()
   await page.waitForURL('**/#account/payment/1')
-  assert.equal(await link('Pay now').getAttribute('href'), paymentUrl)
+  await check('Payment receipt')
+  assert.equal(await link('Pay now').count(), 0)
   await capture('payment-mobile')
   await link('My orders').click()
   await check('Completed')

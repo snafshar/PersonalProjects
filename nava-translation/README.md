@@ -45,12 +45,30 @@ The named volume persists the database. For console commands in a running contai
 - **Overview** shows active orders, payments recorded as paid, account and ticket counts, missing payment links and recent activity.
 - **Orders** lets staff inspect order details and consent, download originals, change order status and upload or replace translations. Uploading a translation marks the order completed and makes it available to the customer.
 - **Custom proposals** lets staff review private requests, download an attached document, decline a request or send and revise a quote. Enter the total in USD and the expected turnaround in hours. Confirm the scope and whether a certificate is included. Customers can review the latest quote under **My account → Custom proposals**. Acceptance creates one order and opens its payment page. A request without an attachment can be quoted on scope alone. Arrange a secure transfer of the required documents before starting work.
-- **Payments** lets staff paste a dedicated HTTPS link from their payment provider. Select the order, verify the amount and payee, and save the link. A customer who has already submitted the order can refresh **Payment details** or reopen it through **My orders**. Customers can request a link through a ticket while they wait. Opening a link does not mark the order paid. Mark payments or refunds only after verifying them externally. Remove or disable stale links with the provider.
+- **Payments** lists orders awaiting a link or verification and records full payments and refunds. Follow the [payment workflow](#payments-and-reconciliation) below.
 - **Customers** manages profile data, roles, suspensions and session revocation. Administrator access includes all customer documents, links and tickets.
-- **Tickets** supports replies and closing or reopening threads. **Activity** shows the last 500 audit entries. The searchable lists offer CSV export. Keep exported data private.
+- **Tickets** shows the shared staff inbox, priority, unread counts, related orders and conversations. Staff can answer, close or reopen a thread. Customers can close a resolved issue or reopen it with a new reply. Tickets stay inside the account. The application does not send email or messaging notifications.
+- **Activity** shows the last 500 audit entries. The searchable lists offer CSV export. Keep exported data private.
 - **Blog** starts with four English and Persian articles. Select an article or create one. Save a draft in either language, then complete both versions to publish. The last published version stays visible while you edit. Add section headings with `## ` and separate paragraphs with blank lines. Long articles have a linked contents list. Preview the page and the search snippet before publishing. The slug becomes permanent on first publication. Unpublish an article to remove it from public pages, the sitemap and both feeds. Only private articles can be deleted.
 - **Contact inbox** receives messages from the public [Contact us page](http://localhost:3000/contact). Guests complete a one-use CAPTCHA. Mark messages new, read or resolved. **Reply by email** opens the staff member's mail app. Send the reply there. A visitor's email address is self-reported, so use an authenticated ticket to discuss order details.
 - **Site settings** manages branding, accent color, announcements, homepage copy, pricing, registration, ordering, contact details, search settings, About us and website rules. Edit both languages as needed and select **Review changes → Publish**. Desktop and mobile previews illustrate the homepage.
+
+### Payments and reconciliation
+
+1. After an order is submitted or a Custom quote is accepted, check the exact order number, customer and USD total. Create a dedicated, single-use HTTPS payment link with your payment provider. In **Payments**, select that order, paste the link and choose **Save changes**. Verify the destination carefully. Nava cannot check the amount configured on an external checkout page.
+2. The customer uses **My orders → Payment details**. **Request payment link** opens one private support thread for that order. Assigning the link closes that request and leaves a notice in the conversation. Replies after closure reopen the conversation as an ordinary payment question. Keep links out of ticket messages.
+3. **Pay now** checks the signed-in order owner, current order version and payment state before redirecting. The provider handles payment. A customer who has paid can select **I already paid** and send a transaction reference. This pauses checkout while staff review it. Never request card details, passwords or one-time codes.
+4. Check the transaction directly with the provider. Match the customer, order, currency, amount and final settlement status. Choose **Confirm payment**, enter the exact amount and unique provider transaction ID, check the verification box and confirm. Opening checkout or reporting a transaction cannot mark the order paid. Work and file delivery require recorded payment.
+5. For an unmatched report, check for pending or duplicate charges before choosing **Unable to verify**. Explain the issue in the customer-visible field. This re-enables checkout. Use a private ticket to investigate discrepancies. Staff can replace or remove an unpaid link outside review. Disable old links and sessions at the provider as well, including on cancellation.
+6. Issue any refund with the provider first. To record a completed full refund, choose **Record full refund** and verify the full amount and distinct refund reference. This cancels undelivered work. Previous deliveries remain available. Payment and refund entries are final. Customers can review the history and print their receipt in **Payment details**.
+
+This integration supports one full USD payment and one full refund per order, without provider API keys, webhooks or automatic settlement. Partial payments, partial refunds and chargebacks need manual investigation and separate reconciliation. Store provider references securely. The built-in checks cannot independently establish whether funds moved. Keep backups private.
+
+### Support inbox
+
+Customers can open a ticket from a specific order or from **Support tickets → New ticket**. Choose a category, related order when relevant, and priority. Both customer and staff views support search and status filters. A staff reply normally sets the ticket to **Answered**. A customer reply returns it to **Open**. Opening a conversation marks that revision read for the viewer. Staff share read state. A newer message prevents a stale reply or status update from overwriting the thread. Review the latest conversation before resubmitting a draft.
+
+The database upgrade keeps previous conversation text and order balances. It associates an earlier built-in link request only when its original wording, open state, single customer message and order owner all match. Older payments keep their existing status without inventing transaction references or dates.
 
 ### Connect direct chats
 
@@ -110,7 +128,7 @@ node server/operator.mjs status 1 in_progress
 node server/operator.mjs deliver 1 /private/work/translation.docx
 ```
 
-The source command requires a new file path. Open untrusted uploads in an isolated environment. Delivery attaches a PDF, DOCX or TXT file and marks the order completed. Customers can refresh My orders and expand the order to download it.
+The source command requires a new file path. Open untrusted uploads in an isolated environment. After staff verify payment in the control panel, delivery attaches a PDF, DOCX or TXT file and marks the order completed. Customers can refresh My orders and expand the order to download it.
 
 ```sh
 node server/operator.mjs tickets
@@ -128,7 +146,7 @@ npm test
 CHROMIUM=/usr/bin/chromium npm run test:browser
 ```
 
-The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The browser suite uses Playwright Core with an installed Chromium executable. It covers all five plans, Persian uploads, price and time changes, proposal review and acceptance, private certificates, CAPTCHA, consent, account access, payment link assignment, customer checkout, delivery, profile updates, tickets, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server.
+The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The browser suite uses Playwright Core with an installed Chromium executable. It covers all five plans, Persian uploads, price and time changes, proposal review and acceptance, private certificates, CAPTCHA, consent, account access, payment link assignment, private checkout redirects, verification, full refunds, delivery, profile updates, ticket replies and reopening, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server.
 
 ## Before accepting customer documents
 

@@ -1,0 +1,249 @@
+.payment-wrap {
+  max-width: 895px;
+  margin: auto;
+}
+.payment-head,
+.payment-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.payment-head .link,
+.pay-action .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  font-size: 14px;
+}
+.payment-title {
+  margin: 26px 0 20px;
+}
+.payment-title h1 {
+  font-size: clamp(25px, 4vw, 32px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.payment-title span,
+.pay-action small,
+.payment-history time {
+  color: var(--muted);
+}
+.payment-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 20px;
+}
+.payment-layout .pay-card {
+  width: 100%;
+  margin: 0;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 30px);
+}
+.pay-summary > b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+.pay-summary svg {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+.pay-summary strong {
+  font-size: 19px;
+}
+.pay-action h2 {
+  font-size: 21px;
+  font-weight: 650;
+}
+.pay-action p.error {
+  color: #aa2941;
+}
+.pay-action .settled {
+  color: #14805a;
+  background: #edf9f2;
+}
+.pay-action small,
+.admin-payment small {
+  line-height: 1.6;
+  font-size: 13px;
+  font-weight: 400;
+}
+.pay-review-note,
+.pay-record,
+.verify-amount,
+.payment-admin-record {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--wash);
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.pay-review-note {
+  background: #fff8ea;
+  text-align: start;
+}
+.pay-record bdi {
+  direction: ltr;
+}
+.pay-record [dir='ltr'] {
+  font-size: 21px;
+  font-weight: 600;
+}
+.pay-record time {
+  color: var(--muted);
+}
+.pay-info .order-terms {
+  background: white;
+  padding: 2px 6px;
+}
+.report-form {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 100%;
+  text-align: start;
+}
+.payment-history {
+  text-align: start;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  font-size: 14px;
+}
+.payment-history summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  list-style: none;
+}
+.payment-history summary::after {
+  content: '+';
+  margin-inline-start: auto;
+}
+.payment-history[open] summary::after {
+  content: '−';
+}
+.payment-history li {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  list-style: none;
+  align-items: center;
+  margin-top: 12px;
+}
+.payment-history time {
+  font-size: 12px;
+}
+.payment-history ol {
+  padding: 0;
+}
+.admin-payment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.verify-amount {
+  gap: 16px;
+  padding: 20px;
+}
+.verify-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.6;
+}
+.verify-check input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  margin-top: 3px;
+  flex-shrink: 0;
+  accent-color: var(--blue);
+}
+.payment-admin-record {
+  background: #edf8f4;
+  color: #186748;
+}
+.payment-admin-record.review {
+  background: #fff6e3;
+  color: #754809;
+}
+.payment-admin-record p {
+  line-height: 1.6;
+}
+.ctl-badge.review,
+.ticket-indicator {
+  background: #fff3dd;
+  color: #87480e;
+}
+.ctl-badge.urgent {
+  background: #fff1f1;
+  color: #a03136;
+}
+.ctl-name .ticket-indicator {
+  font-size: 12px;
+  border-radius: 8px;
+  margin-inline-start: 6px;
+  padding: 1px 5px;
+}
+@media (max-width: 740px) {
+  .payment-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .payment-wrap,
+  .payment-layout .pay-card {
+    max-width: 515px;
+  }
+  .payment-title {
+    margin: 16px 0;
+  }
+  .payment-layout .pay-info {
+    gap: 12px;
+    padding: 15px;
+  }
+  .pay-info .pay-summary {
+    padding: 13px;
+    gap: 10px;
+    font-size: 14px;
+  }
+}
+@media print {
+  body:has(.pay-page) header,
+  .payment-head,
+  .pay-action .btn,
+  .pay-support,
+  .pay-info .order-terms,
+  .payment-history,
+  .pay-page .link,
+  .pay-page .pay-icon,
+  .notice {
+    display: none !important;
+  }
+  .payment-wrap:before {
+    content: 'Nava';
+    font-size: 30px;
+    font-weight: 600;
+  }
+  .payment-layout {
+    grid-template-columns: 1fr;
+  }
+  .payment-layout .pay-card {
+    max-width: 100%;
+    box-shadow: none;
+  }
+  .pay-page {
+    padding: 0;
+    min-height: 0;
+    background: white;
+  }
+}

@@ -1,3 +1,4 @@
+import { HttpError } from './http.mjs'
 import { randomBytes } from 'node:crypto'
 import { certificatePdf } from './certificate.mjs'
 import { audit, orderFields } from './db.mjs'
@@ -6,8 +7,11 @@ import { audit, orderFields } from './db.mjs'
 // Each replacement has a fresh reference. Earlier downloads stay bound to
 // their original file through the PDF's document digest.
 export function completeOrder(db, actor, id, name, delivery) {
-  const prior = db.prepare('SELECT id,direction,certificate,status FROM orders WHERE id=?').get(id)
+  const prior = db
+    .prepare('SELECT id,direction,certificate,status,paymentStatus FROM orders WHERE id=?')
+    .get(id)
   if (!prior || prior.status === 'cancelled') throw new Error('Reopen this order before delivery.')
+  if (prior.paymentStatus !== 'paid') throw new HttpError(409, 'Confirm the payment before delivery.')
   let pdf = null,
     certificateId = null,
     certificateAt = null
@@ -19,7 +23,7 @@ export function completeOrder(db, actor, id, name, delivery) {
   }
   const order = db
     .prepare(
-      `UPDATE orders SET status='completed',deliveryName=?,delivery=?,certificateId=?,certificateAt=?,certificatePdf=?
+      `UPDATE orders SET status='completed',revision=revision+1,deliveryName=?,delivery=?,certificateId=?,certificateAt=?,certificatePdf=?
     WHERE id=? RETURNING ${orderFields}`,
     )
     .get(name, delivery, certificateId, certificateAt, pdf, id)

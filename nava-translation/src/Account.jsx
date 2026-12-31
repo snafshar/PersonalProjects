@@ -20,6 +20,7 @@ import OrderTerms, { orderName } from './OrderTerms'
 import { api } from './api.js'
 import './Account.css'
 import { PaymentStatus } from './Payment'
+import Tickets, { useTicketCount } from './Tickets'
 import { Settings2 } from 'lucide-react'
 
 const tabs = [
@@ -42,7 +43,9 @@ export default function Account({
   refresh,
   onAccepted,
   onCustom,
+  ticketRoute,
 }) {
+  const [unread, setUnread] = useTicketCount(tab)
   const [proposalId, setProposalId] = useState(null)
   function openProposal(id) {
     setProposalId(id)
@@ -70,8 +73,20 @@ export default function Account({
                   go(key)
                 }}
                 aria-current={tab === key ? 'page' : undefined}
+                aria-description={
+                  key === 'tickets' && unread > 0
+                    ? fa
+                      ? unread.toLocaleString('fa-IR') + ' تیکت خوانده نشده'
+                      : unread + ' unread'
+                    : undefined
+                }
               >
                 <Icon size={19} />
+                {key === 'tickets' && unread > 0 && (
+                  <b className="account-unread" aria-hidden="true">
+                    {unread > 99 ? '99+' : unread.toLocaleString(fa ? 'fa-IR' : 'en')}
+                  </b>
+                )}
                 <span>{fa ? ir : en}</span>
                 <span>{fa ? shortFa : shortEn}</span>
               </button>
@@ -85,8 +100,10 @@ export default function Account({
           )}
         </aside>
         <div className="account-body" key={tab}>
-          {tab === 'orders' || tab === 'tickets' ? (
-            <Records openProposal={openProposal} type={tab} title={title} go={go} fa={fa} />
+          {tab === 'tickets' ? (
+            <Tickets {...{ fa, title, go, setUnread }} route={ticketRoute || ''} />
+          ) : tab === 'orders' ? (
+            <Orders {...{ openProposal, title, go, fa }} />
           ) : (
             <>
               <h1>{title}</h1>
@@ -105,20 +122,18 @@ export default function Account({
   )
 }
 
-function Records({ type, title, go, fa, openProposal }) {
-  const orders = type === 'orders'
+function Orders({ title, go, fa, openProposal }) {
   const [records, setRecords] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [creating, setCreating] = useState(false)
   const [active, setActive] = useState(null)
   useEffect(() => {
     if (!loading) return
     let cancelled = false
     setError('')
-    api('/' + type)
+    api('/orders')
       .then((data) => {
-        if (!cancelled) setRecords(data[type])
+        if (!cancelled) setRecords(data.orders)
       })
       .catch((err) => {
         if (!cancelled) setError(err.message)
@@ -129,18 +144,9 @@ function Records({ type, title, go, fa, openProposal }) {
     return () => {
       cancelled = true
     }
-  }, [type, loading])
+  }, [loading])
 
-  const EmptyIcon = orders ? Files : MessageSquareText
   const refresh = fa ? 'به‌روزرسانی' : 'Refresh'
-  const add = orders ? (fa ? 'سفارش جدید' : 'New order') : fa ? 'تیکت جدید' : 'New ticket'
-  function updateTicket(ticket) {
-    setLoading(false)
-    setError('')
-    setCreating(false)
-    setRecords((previous) => [ticket, ...previous.filter((item) => item.id !== ticket.id)])
-    setActive(ticket.id)
-  }
   return (
     <>
       <div className="account-heading">
@@ -154,15 +160,9 @@ function Records({ type, title, go, fa, openProposal }) {
         >
           <RefreshCw size={17} />
         </button>
-        {!creating && (
-          <button
-            className="btn"
-            disabled={!orders && !records}
-            onClick={() => (orders ? go('new') : setCreating(true))}
-          >
-            <Plus size={17} /> {add}
-          </button>
-        )}
+        <button className="btn" onClick={() => go('new')}>
+          <Plus size={17} /> {fa ? 'سفارش جدید' : 'New order'}
+        </button>
       </div>
       {error && (
         <p className="account-error" role="alert">
@@ -170,34 +170,16 @@ function Records({ type, title, go, fa, openProposal }) {
         </p>
       )}
       {loading && !records && <p role="status">{fa ? 'در حال بارگذاری…' : 'Loading…'}</p>}
-      {creating && (
-        <div className="account-card account-create">
-          <h2>{add}</h2>
-          <TicketForm fa={fa} cancel={() => setCreating(false)} save={updateTicket} />
-        </div>
-      )}
-      {!creating && records?.length === 0 && (
+      {records?.length === 0 && (
         <div className="account-card account-empty">
           <span>
-            <EmptyIcon size={30} strokeWidth={1.6} />
+            <Files size={30} strokeWidth={1.6} />
           </span>
-          <h2>
-            {orders
-              ? fa
-                ? 'هنوز سفارشی ندارید'
-                : 'No orders yet'
-              : fa
-                ? 'هنوز تیکتی ندارید'
-                : 'No tickets yet'}
-          </h2>
+          <h2>{fa ? 'هنوز سفارشی ندارید' : 'No orders yet'}</h2>
           <p>
-            {orders
-              ? fa
-                ? 'برای شروع، یک سفارش جدید ایجاد و فایل خود را بارگذاری کنید.'
-                : 'Start a new order to upload your document and get a quote.'
-              : fa
-                ? 'اگر سؤالی دارید، یک تیکت برای پشتیبانی ارسال کنید.'
-                : 'Open a ticket to ask our team about a translation or your account.'}
+            {fa
+              ? 'برای شروع، یک سفارش جدید ایجاد و فایل خود را بارگذاری کنید.'
+              : 'Start a new order to upload your document and get a quote.'}
           </p>
         </div>
       )}
@@ -211,25 +193,21 @@ function Records({ type, title, go, fa, openProposal }) {
               onClick={() => setActive(active === item.id ? null : item.id)}
             >
               <span className="account-doc">
-                {orders ? <FileText size={22} /> : <MessageSquareText size={22} />}
+                <FileText size={22} />
               </span>
               <span className="account-name">
-                <strong dir="auto">{orders ? orderName(item, fa) : item.subject}</strong>
+                <strong dir="auto">{orderName(item, fa)}</strong>
                 <small>
                   <bdi>#{item.id}</bdi> · <DateLabel value={item.createdAt} fa={fa} />
                 </small>
               </span>
-              {orders && <bdi className="account-price">${item.price.toFixed(2)}</bdi>}
+              <bdi className="account-price">${item.price.toFixed(2)}</bdi>
               <Status status={item.status} fa={fa} />
               <ChevronDown className="account-caret" size={18} />
             </button>
             {active === item.id && (
               <div className="account-details">
-                {orders ? (
-                  <Order item={item} fa={fa} openProposal={openProposal} />
-                ) : (
-                  <Thread item={item} fa={fa} save={updateTicket} />
-                )}
+                <Order item={item} fa={fa} openProposal={openProposal} />
               </div>
             )}
           </article>
@@ -253,9 +231,6 @@ function Status({ status, fa }) {
     in_progress: fa ? 'در حال ترجمه' : 'In progress',
     completed: fa ? 'تکمیل شده' : 'Completed',
     cancelled: fa ? 'لغو شده' : 'Cancelled',
-    open: fa ? 'باز' : 'Open',
-    answered: fa ? 'پاسخ داده شده' : 'Answered',
-    closed: fa ? 'بسته شده' : 'Closed',
   }
   return <span className={'account-status ' + status}>{labels[status]}</span>
 }
@@ -303,11 +278,9 @@ function Order({ item, fa, openProposal }) {
         <a className="link" href={'#account/payment/' + item.id}>
           {fa ? 'جزئیات پرداخت' : 'Payment details'}
         </a>
-        {item.paymentStatus === 'unpaid' && item.status !== 'cancelled' && item.paymentUrl && (
-          <a href={item.paymentUrl} className="btn" target="_blank" rel="noopener noreferrer">
-            {fa ? 'پرداخت' : 'Pay now'}
-          </a>
-        )}
+        <a className="link" href={'#account/tickets/new/' + item.id}>
+          <MessageSquareText size={16} /> {fa ? 'پشتیبانی سفارش' : 'Get order support'}
+        </a>
       </div>
       <div className="account-actions">
         {!!item.hasSource && (
@@ -322,106 +295,6 @@ function Order({ item, fa, openProposal }) {
         )}
       </div>
     </>
-  )
-}
-
-function Thread({ item, fa, save }) {
-  return (
-    <>
-      {item.messages.map((message, index) => (
-        <div key={index} className={'account-message ' + message.role}>
-          <strong>
-            {message.role === 'support' ? (fa ? 'پشتیبانی نوا' : 'Nava support') : fa ? 'شما' : 'You'}
-          </strong>
-          <DateLabel value={message.createdAt} fa={fa} time />
-          <p dir="auto">{message.body}</p>
-        </div>
-      ))}
-      <TicketForm fa={fa} ticket={item} save={save} />
-    </>
-  )
-}
-
-function TicketForm({ fa, ticket, cancel, save }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [subject, setSubject] = useState('')
-  const [body, setBody] = useState('')
-  async function send(event) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      const result = ticket
-        ? await api('/tickets/' + ticket.id + '/messages', { body })
-        : await api('/tickets', { subject, body })
-      setBody('')
-      save(result.ticket)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  const sendReply =
-    ticket?.status === 'closed'
-      ? fa
-        ? 'بازگشایی و ارسال پاسخ'
-        : 'Reopen and reply'
-      : fa
-        ? 'ارسال پاسخ'
-        : 'Send reply'
-  return (
-    <form className="account-form" onSubmit={send}>
-      {!ticket && (
-        <label className="field">
-          {fa ? 'موضوع' : 'Subject'}
-          <input
-            dir="auto"
-            required
-            disabled={busy}
-            maxLength={160}
-            value={subject}
-            onChange={(event) => setSubject(event.target.value)}
-          />
-        </label>
-      )}
-      <label className="field">
-        {ticket ? (fa ? 'پاسخ شما' : 'Your reply') : fa ? 'پیام' : 'Message'}
-        <textarea
-          dir="auto"
-          rows={ticket ? 3 : 5}
-          required
-          disabled={busy}
-          maxLength={4000}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-        />
-      </label>
-      {error && (
-        <p className="account-error" role="alert">
-          {fa ? 'پیام ارسال نشد. دوباره تلاش کنید.' : error}
-        </p>
-      )}
-      <div className="account-actions">
-        <button className="btn" disabled={busy || !body.trim() || (!ticket && !subject.trim())}>
-          {busy
-            ? fa
-              ? 'در حال ارسال…'
-              : 'Sending…'
-            : ticket
-              ? sendReply
-              : fa
-                ? 'ارسال تیکت'
-                : 'Submit ticket'}
-        </button>
-        {cancel && (
-          <button className="btn secondary" type="button" disabled={busy} onClick={cancel}>
-            {fa ? 'انصراف' : 'Cancel'}
-          </button>
-        )}
-      </div>
-    </form>
   )
 }
 
