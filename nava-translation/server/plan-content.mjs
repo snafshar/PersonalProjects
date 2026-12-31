@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { planRulesEn, planRulesFa } from '../shared/content.js'
+import { paymentFaqEn, paymentFaqFa } from '../shared/home.js'
+import { planRulesEn, planRulesFa, paymentRulesEn, paymentRulesFa } from '../shared/content.js'
 
 // Fingerprints of the original bilingual defaults let us recognize untouched
 // paragraphs and FAQ rows without overwriting admin edits or storing a second copy.
@@ -55,5 +56,25 @@ export function upgradePlanContent(settings, defaults) {
     const supplement = lang === 'En' ? planRulesEn : planRulesFa
     if (key(settings[rules]) === previous[rules]) settings[rules] = defaults[rules]
     else if (!settings[rules].includes(supplement)) settings[rules] += '\n\n' + supplement
+  }
+}
+
+export function upgradePaymentContent(settings) {
+  for (const [lang, oldText, newText, supplement, faqs] of [
+    ['En', 'Prices are in US dollars.', 'Base prices are in US dollars.', paymentRulesEn, paymentFaqEn],
+    [
+      'Fa',
+      'قیمت‌ها به دلار آمریکا هستند.',
+      'قیمت‌های پایه به دلار آمریکا هستند.',
+      paymentRulesFa,
+      paymentFaqFa,
+    ],
+  ]) {
+    const rules = 'rules' + lang
+    settings[rules] = settings[rules].replace(oldText, newText)
+    if (!settings[rules].includes(supplement)) settings[rules] += '\n\n' + supplement
+    const rows = settings['faq' + lang]
+    for (const row of faqs)
+      if (rows.length < 12 && !rows.some(([question]) => question === row[0])) rows.push(row)
   }
 }

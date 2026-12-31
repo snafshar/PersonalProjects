@@ -1,3 +1,4 @@
+import { setupMail } from './mail-queue.mjs'
 import { setupTickets } from './tickets.mjs'
 import { setupPayments } from './payments.mjs'
 import { DatabaseSync } from 'node:sqlite'
@@ -6,14 +7,17 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stepsFa, stepsEn, faqFa, faqEn } from '../shared/home.js'
 import { setupPlans } from './plan-schema.mjs'
-import { upgradePlanContent } from './plan-content.mjs'
+import { upgradePaymentContent, upgradePlanContent } from './plan-content.mjs'
 import { cents, turnaround, certificates } from '../shared/rates.js'
 import { aboutEn, aboutFa, rulesEn, rulesFa } from '../shared/content.js'
 
+export const siteSettings = (db) =>
+  JSON.parse(db.prepare('SELECT data FROM settings WHERE id=1').get().data)
 export const maxFileSize = 10 * 1024 * 1024
-export const userFields = 'id, name, email, phone, admin, consentVersion, consentAt'
+export const userFields =
+  'id, name, email, phone, admin, consentVersion, consentAt, mailLanguage, emailAlerts'
 export const orderFields =
-  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId, revision, paymentReportedAt, paymentReport, paymentReference, paidAt, refundReference, refundedAt, paymentNote'
+  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId, revision, paymentReportedAt, paymentReport, paymentReference, paidAt, refundReference, refundedAt, paymentNote, paymentCurrency, paymentMethod, paymentMinor, paymentRate, acceptedAt, pausedAt'
 
 // Keep related changes and their audit entry atomic, including when a separate
 // operator process is active. The callback must be synchronous.
@@ -43,6 +47,8 @@ function migrate(db) {
   const columns = {
     users: {
       ...consent,
+      mailLanguage: "TEXT NOT NULL DEFAULT 'en' CHECK(mailLanguage IN ('en','fa'))",
+      emailAlerts: 'INTEGER NOT NULL DEFAULT 1 CHECK(emailAlerts IN (0,1))',
       admin: 'INTEGER NOT NULL DEFAULT 0 CHECK(admin IN (0, 1))',
       suspended: 'INTEGER NOT NULL DEFAULT 0 CHECK(suspended IN (0, 1))',
     },
@@ -85,7 +91,10 @@ function migrate(db) {
   setupPlans(db)
   setupTickets(db)
   setupPayments(db)
+  setupMail(db)
   const defaults = {
+    currencies: { USD: '1' },
+    currencyVersion: 1,
     plansVersion: 1,
     turnaround,
     certificates,
@@ -127,8 +136,9 @@ function migrate(db) {
   } else {
     const saved = JSON.parse(row.data)
     const settings = { ...defaults, ...saved, cents: { ...cents, ...saved.cents } }
-    if (!saved.plansVersion) {
-      upgradePlanContent(settings, defaults)
+    if (!saved.plansVersion || !saved.currencyVersion) {
+      if (!saved.plansVersion) upgradePlanContent(settings, defaults)
+      if (!saved.currencyVersion) upgradePaymentContent(settings)
       settings.revision++
       settings.rulesVersion++
       db.prepare('INSERT INTO rulesHistory (version,rulesEn,rulesFa) VALUES (?,?,?)').run(
@@ -136,7 +146,12 @@ function migrate(db) {
         settings.rulesEn,
         settings.rulesFa,
       )
-      audit(db, null, 'Plan and policy upgrade', 'Rules v' + settings.rulesVersion)
+      audit(
+        db,
+        null,
+        !saved.currencyVersion ? 'Payment and notification policy upgrade' : 'Plan and policy upgrade',
+        'Rules v' + settings.rulesVersion,
+      )
     }
     if (!saved.plansVersion || Object.keys(defaults).some((key) => !Object.hasOwn(saved, key))) {
       db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(settings))

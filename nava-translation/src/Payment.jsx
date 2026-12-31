@@ -15,11 +15,14 @@ import {
   Ticket,
 } from 'lucide-react'
 import { planName } from '../shared/rates'
+import { orderUsdCents, paymentRoute } from '../shared/currency'
+import { CurrencyPreference, LocalAmount, MethodName, RateTerms } from './Currency'
 import OrderTerms, { orderName } from './OrderTerms'
 import { api } from './api'
 import './Payment.css'
 
 const copy = {
+  requested: ['Payment requested', 'درخواست پرداخت ثبت شد'],
   assigned: ['Payment link assigned', 'لینک پرداخت ثبت شد'],
   replaced: ['Payment link replaced', 'لینک پرداخت تغییر کرد'],
   removed: ['Payment link removed', 'لینک پرداخت حذف شد'],
@@ -39,7 +42,7 @@ export function PaymentHistory({ events, fa }) {
         {fa ? 'سوابق پرداخت' : 'Payment history'}
       </summary>
       <ol>
-        {events.map(({ kind, createdAt }, i) => (
+        {events.map(({ kind, createdAt, currency, amountMinor, rate }, i) => (
           <li key={i}>
             <span>{copy[kind]?.[fa ? 1 : 0] || kind}</span>
             <time dateTime={createdAt}>
@@ -48,6 +51,22 @@ export function PaymentHistory({ events, fa }) {
                 timeStyle: 'short',
               })}
             </time>
+            {currency && (
+              <div className="event-terms">
+                {amountMinor ? (
+                  <LocalAmount item={{ paymentCurrency: currency, paymentMinor: amountMinor }} fa={fa} />
+                ) : (
+                  <bdi>{currency}</bdi>
+                )}
+                {' · '}
+                <MethodName currency={currency} fa={fa} />
+                {!!amountMinor && currency !== 'USD' && (
+                  <div>
+                    <RateTerms {...{ currency, rate, fa }} />
+                  </div>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ol>
@@ -60,6 +79,8 @@ export function PaymentStatus({ item, fa }) {
   if (item.status === 'cancelled') return fa ? 'لغو شده' : 'Cancelled'
   if (item.paymentReportedAt) return fa ? 'در حال بررسی پرداخت' : 'Payment under review'
   if (item.paymentNote) return fa ? 'نیاز به پیگیری' : 'Action required'
+  if (!item.paymentHost && !item.paymentUrl && item.paymentCurrency && item.paymentCurrency !== 'USD')
+    return fa ? 'در انتظار اعلام مبلغ' : 'Awaiting local quote'
   return item.paymentHost || item.paymentUrl
     ? fa
       ? 'در انتظار پرداخت'
@@ -67,6 +88,87 @@ export function PaymentStatus({ item, fa }) {
     : fa
       ? 'در انتظار لینک'
       : 'Awaiting link'
+}
+
+function LockedTerms({ item, fa }) {
+  const currency = item.paymentCurrency || 'USD'
+  return (
+    <>
+      <LocalAmount item={item} fa={fa} />
+      <span>
+        <MethodName {...{ currency, fa }} />
+      </span>
+      {currency !== 'USD' && (
+        <small>
+          <RateTerms currency={currency} rate={item.paymentRate} fa={fa} />
+        </small>
+      )}
+    </>
+  )
+}
+
+function RequestPayment({ data, fa, busy, run, ticket }) {
+  const { order: item, currencies, ticketId } = data
+  const t = (en, ir) => (fa ? ir : en)
+  const current = item.paymentCurrency || 'USD'
+  const [currency, setCurrency] = useState(current)
+  const changed = currency !== current
+  function request() {
+    run(() =>
+      api('/orders/' + item.id + '/currency', {
+        currency,
+        revision: item.revision,
+        language: fa ? 'fa' : 'en',
+      }),
+    )
+  }
+
+  return (
+    <>
+      <CurrencyPreference
+        value={currency}
+        onChange={setCurrency}
+        fa={fa}
+        currencies={currencies}
+        usdCents={orderUsdCents(item.price)}
+        disabled={busy}
+      />
+      {changed ? (
+        <small>
+          {t('Send your request to change your preferred currency from', 'برای تغییر ارز پرداخت از')}{' '}
+          <bdi>{current}</bdi> {t('to', 'به')} <bdi>{currency}</bdi>
+          {fa ? ' درخواست را ارسال کنید.' : '.'}
+        </small>
+      ) : (
+        <small>
+          {ticket
+            ? t(
+                'Your request is with support. Any payment link will appear here after review.',
+                'درخواست شما برای پشتیبانی ارسال شد. لینک پرداخت در صورت تأیید اینجا نمایش داده می‌شود.',
+              )
+            : t(
+                'Your order is saved. You can pay here once Nava assigns a link to this order.',
+                'سفارش ثبت شد. پس از ثبت لینک توسط نوا می‌توانید از اینجا پرداخت کنید.',
+              )}
+        </small>
+      )}
+      {(!ticket || changed) && (
+        <button className="btn" disabled={busy} onClick={request}>
+          <Ticket size={17} />
+          {currency === 'USD'
+            ? t('Request payment link', 'درخواست لینک پرداخت')
+            : t('Request local quote', 'درخواست قیمت به ارز انتخابی')}
+        </button>
+      )}
+      {ticket && (
+        <a className="btn secondary" href={ticket}>
+          <Ticket size={17} />
+          {t('View request #', 'مشاهده درخواست شماره ')}
+          {ticketId}
+        </a>
+      )}
+    </>
+  )
 }
 
 function PaymentActions({ data, fa, busy, run }) {
@@ -83,13 +185,19 @@ function PaymentActions({ data, fa, busy, run }) {
   const providerRef = paid ? item.paymentReference : item.refundReference
   const date = paid ? item.paidAt : item.refundedAt
   const ticket = ticketId && '#account/tickets/' + ticketId
+  const currency = item.paymentCurrency || 'USD'
+  const paused =
+    item.paymentHost &&
+    (!item.paymentMinor ||
+      item.paymentMethod !== paymentRoute(currency) ||
+      !Object.hasOwn(data.currencies || { USD: '1' }, currency))
   return (
     <>
       <div className={'pay-icon ' + (settled ? 'settled' : '')}>
         <Icon size={26} />
       </div>
       <h2 role="status">
-        <PaymentStatus item={item} fa={fa} />
+        {paused ? t('Payment paused', 'پرداخت متوقف شده است') : <PaymentStatus item={item} fa={fa} />}
       </h2>
       {settled ? (
         <>
@@ -106,10 +214,16 @@ function PaymentActions({ data, fa, busy, run }) {
           </p>
           <div className="pay-record">
             <b>{paid ? t('Payment receipt', 'رسید پرداخت') : t('Refund record', 'رسید بازپرداخت')}</b>
-            <span dir="ltr">${item.price.toFixed(2)} USD</span>
+            <LockedTerms {...{ item, fa }} />
+            {!paid && item.paymentReference && (
+              <span>
+                {t('Original payment', 'شناسه پرداخت اولیه')} · <bdi>{item.paymentReference}</bdi>
+              </span>
+            )}
             {providerRef && (
               <span>
-                {t('Reference', 'شناسه')} · <bdi>{providerRef}</bdi>
+                {paid ? t('Reference', 'شناسه') : t('Refund reference', 'شناسه بازپرداخت')} ·{' '}
+                <bdi>{providerRef}</bdi>
               </span>
             )}
             {date && (
@@ -142,6 +256,7 @@ function PaymentActions({ data, fa, busy, run }) {
             )}
           </p>
           <div className="pay-record">
+            <LockedTerms {...{ item, fa }} />
             {t('Your reference', 'شناسه شما')}
             <bdi>{item.paymentReport}</bdi>
           </div>
@@ -156,24 +271,47 @@ function PaymentActions({ data, fa, busy, run }) {
           )}
           {item.paymentHost ? (
             <>
+              <div className="pay-record">
+                <b>{t('Quoted amount', 'مبلغ اعلام‌شده برای پرداخت')}</b>
+                <LockedTerms {...{ item, fa }} />
+              </div>
               {!report && (
                 <>
-                  <p>
-                    {t(
-                      'Check the payee and amount on',
-                      'مبلغ و نام دریافت‌کننده را در این درگاه بررسی کنید',
-                    )}{' '}
-                    <bdi dir="ltr">{item.paymentHost}</bdi>
-                  </p>
-                  <a
-                    className="btn"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    href={'/api' + path + '/pay/' + item.revision}
-                  >
-                    {t('Pay now', 'پرداخت')}
-                    <ExternalLink size={17} />
-                  </a>
+                  {paused ? (
+                    <p>
+                      {t(
+                        'This checkout is unavailable. Contact support for another payment option.',
+                        'این روش در دسترس نیست. برای تغییر روش پرداخت با پشتیبانی تماس بگیرید.',
+                      )}
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        {t(
+                          'Verify the payee, currency and exact amount on',
+                          'نام دریافت‌کننده، ارز و مبلغ دقیق را در این درگاه بررسی کنید',
+                        )}{' '}
+                        <bdi dir="ltr">{item.paymentHost}</bdi>
+                      </p>
+                      {currency === 'IRR' && (
+                        <small>
+                          {t(
+                            'Domestic checkout uses rials. The toman amount is for reference only.',
+                            'درگاه داخلی بر حسب ریال است. مبلغ به تومان فقط برای مقایسه است.',
+                          )}
+                        </small>
+                      )}
+                      <a
+                        className="btn"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        href={'/api' + path + '/pay/' + item.revision}
+                      >
+                        {t('Pay now', 'پرداخت')}
+                        <ExternalLink size={17} />
+                      </a>
+                    </>
+                  )}
                   <small>
                     {t(
                       'If you already paid, send your transaction reference below and wait for confirmation.',
@@ -230,44 +368,7 @@ function PaymentActions({ data, fa, busy, run }) {
               )}
             </>
           ) : (
-            <>
-              <p>
-                {ticket
-                  ? t(
-                      'Your request is with support. The payment link will appear here once assigned.',
-                      'درخواست شما برای پشتیبانی ارسال شد. لینک پرداخت پس از ثبت اینجا قرار می‌گیرد.',
-                    )
-                  : t(
-                      'Your order is saved. Staff will assign a payment link for this exact amount.',
-                      'سفارش ثبت شد. پشتیبانی لینک پرداخت همین مبلغ را اینجا قرار می‌دهد.',
-                    )}
-              </p>
-              {ticket ? (
-                <a className="btn secondary" href={ticket}>
-                  <Ticket size={17} />
-                  {t('View request #', 'مشاهده درخواست شماره ')}
-                  {ticketId}
-                </a>
-              ) : (
-                <button
-                  className="btn"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const { ticket } = await api('/tickets', {
-                        orderId: item.id,
-                        category: 'payment_link',
-                        language: fa ? 'fa' : 'en',
-                      })
-                      return { ...data, ticketId: ticket.id }
-                    })
-                  }
-                >
-                  <Ticket size={17} />
-                  {t('Request payment link', 'درخواست لینک پرداخت')}
-                </button>
-              )}
-            </>
+            <RequestPayment {...{ data, fa, busy, run, ticket }} />
           )}
         </>
       )}
@@ -317,7 +418,9 @@ export default function Payment({ id, fa }) {
         setError(
           fa
             ? e.status === 400
-              ? 'فقط شناسه معتبر تراکنش را از روی رسید وارد کنید. اطلاعات کارت و رمز را ارسال نکنید.'
+              ? item?.paymentHost
+                ? 'فقط شناسه معتبر تراکنش را از روی رسید وارد کنید. اطلاعات کارت و رمز را ارسال نکنید.'
+                : 'ارز انتخابی را بررسی و دوباره تلاش کنید.'
               : e.status === 409
                 ? 'وضعیت سفارش تغییر کرده است. جزئیات را دوباره بررسی کنید.'
                 : e.status === 404
@@ -377,7 +480,7 @@ export default function Payment({ id, fa }) {
                   <b>{planName(item.plan, fa)}</b>
                 </div>
                 <div>
-                  {t('Order total', 'مبلغ سفارش')}
+                  {t('Base price', 'مبلغ پایه سفارش')}
                   <strong dir="ltr">
                     <span>${item.price.toFixed(2)}</span> USD
                   </strong>
@@ -386,7 +489,7 @@ export default function Payment({ id, fa }) {
               <OrderTerms item={item} fa={fa} />
             </section>
             <section className="pay-card pay-action">
-              <PaymentActions key={item.revision} {...{ data, fa, busy, run }} />
+              <PaymentActions key={item.id + '-' + item.revision} {...{ data, fa, busy, run }} />
               {error && (
                 <p role="alert" className="error">
                   {error}

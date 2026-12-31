@@ -48,7 +48,15 @@ export function setSession(db, req, res, userId) {
   )
 }
 
-export async function register(db, name, email, password, consentVersion = null, validate) {
+export async function register(
+  db,
+  name,
+  email,
+  password,
+  consentVersion = null,
+  validate,
+  mailLanguage = 'en',
+) {
   const salt = randomBytes(16)
   const passwordHash = await hashPassword(password, salt)
   // The policy may change during password hashing. Validate under the write lock.
@@ -56,7 +64,7 @@ export async function register(db, name, email, password, consentVersion = null,
     validate?.()
     return db
       .prepare(
-        `INSERT INTO users (name, email, salt, passwordHash, consentVersion, consentAt) VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO users (name, email, salt, passwordHash, consentVersion, consentAt,mailLanguage) VALUES (?, ?, ?, ?, ?, ?,?)
     ON CONFLICT(email) DO NOTHING RETURNING ${userFields}`,
       )
       .get(
@@ -66,6 +74,7 @@ export async function register(db, name, email, password, consentVersion = null,
         passwordHash,
         consentVersion,
         consentVersion == null ? null : new Date().toISOString(),
+        mailLanguage,
       )
   })
 }

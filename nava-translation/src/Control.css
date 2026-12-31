@@ -476,3 +476,13 @@
     gap: 12px;
   }
 }
+.ctl-total {
+  display: block;
+  font-size: clamp(15px, 1.5vw, 20px);
+  line-height: 1.5;
+  padding-inline-end: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.admin-row strong {
+  overflow-wrap: anywhere;
+}

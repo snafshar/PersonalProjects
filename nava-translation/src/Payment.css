@@ -247,3 +247,31 @@
     background: white;
   }
 }
+
+.pay-record .local-amount {
+  font-size: 21px;
+  font-weight: 650;
+  justify-content: center;
+  color: var(--blue);
+}
+.pay-record .toman {
+  flex-basis: 100%;
+}
+.pay-record .toman bdi,
+.pay-record small bdi {
+  font: inherit;
+}
+.event-terms {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: #526583;
+  overflow-wrap: anywhere;
+}
+.event-terms .local-amount {
+  color: var(--ink);
+  font-weight: 600;
+}
+.payment-history li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}

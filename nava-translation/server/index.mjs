@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createMailService } from './mail-queue.mjs'
 import { createApi, HttpError } from './api.mjs'
 import { openDatabase } from './db.mjs'
 import { createPublicPages } from './seo.mjs'
@@ -66,10 +67,12 @@ async function serveApp(req, res, dist, path, publicPages) {
 export function createApp({
   directory,
   captcha,
+  mailOptions,
   dist = fileURLToPath(new URL('../dist', import.meta.url)),
 } = {}) {
   const db = openDatabase(directory)
-  const api = createApi(db, captcha)
+  const mail = createMailService(db, mailOptions)
+  const api = createApi(db, captcha, mail)
   const publicPages = createPublicPages(db, dist)
   const server = createServer({ requestTimeout: 90_000, headersTimeout: 15_000 }, async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -102,7 +105,8 @@ export function createApp({
       res.end(JSON.stringify({ error: error.message }))
     }
   })
-  server.on('close', () => db.close())
+  server.once('listening', mail.start)
+  server.on('close', () => mail.stop().finally(() => db.close()))
   return server
 }
 

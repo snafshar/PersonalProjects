@@ -189,6 +189,14 @@ export default function CustomFields({ fa, draft, change, available }) {
           </label>
         )}
       </div>
+      {draft.paymentCurrency && draft.paymentCurrency !== 'USD' && (
+        <small className="proposal-zone">
+          {fa
+            ? 'بودجه و پیشنهاد نوا به دلار آمریکا ثبت می‌شود. ارز درخواستی برای پرداخت'
+            : 'The budget and quote use USD. Your requested payment currency is'}{' '}
+          <bdi>{draft.paymentCurrency}</bdi>.
+        </small>
+      )}
       <label className="field">
         {fa ? 'توضیحات تکمیلی (اختیاری)' : 'Special instructions (optional)'}
         <textarea

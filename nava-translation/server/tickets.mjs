@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { currentUser } from './auth.mjs'
 import { audit, write } from './db.mjs'
 import { field, HttpError, readJson } from './http.mjs'
+import { queueNotice } from './mail-queue.mjs'
 
 // Called inside the database upgrade transaction, after setting up orders.
 export function setupTickets(db) {
@@ -136,7 +137,7 @@ function create(db, actor, input) {
     if (!Number.isSafeInteger(orderId) || orderId < 1) throw new HttpError(400, 'Choose a valid order.')
     order = db
       .prepare(
-        'SELECT status,paymentStatus,paymentUrl,paymentReportedAt FROM orders WHERE id=? AND userId=?',
+        'SELECT status,paymentStatus,paymentUrl,paymentReportedAt,paymentCurrency FROM orders WHERE id=? AND userId=?',
       )
       .get(orderId, actor)
     if (!order) throw new HttpError(404, 'Order not found.')
@@ -162,6 +163,9 @@ function create(db, actor, input) {
       language === 'fa'
         ? `لطفاً لینک پرداخت سفارش شماره ${orderId} را در حساب من قرار دهید.`
         : `Please add the payment link for order #${orderId} to my account.`
+    if (order.paymentCurrency !== 'USD')
+      body +=
+        ' ' + (language === 'fa' ? 'ارز درخواستی' : 'Requested currency') + ' · ' + order.paymentCurrency
   }
   subject = field(subject, 'a subject', 160)
   body = field(body, 'a message', 4000)
@@ -177,11 +181,33 @@ function create(db, actor, input) {
     now,
   )
   audit(db, actor, 'Ticket created', 'Ticket #' + id)
+  queueNotice(db, category === 'payment_link' ? 'ticket.link_request' : 'ticket.opened', find(db, id))
   return { id, created: true }
 }
 
+// The currency preference and its support request change atomically.
+export function requestLink(db, order, language, changed) {
+  const result = create(db, order.userId, { orderId: order.id, category: 'payment_link', language })
+  if (!result.created && changed) {
+    change(db, find(db, result.id, order.userId), order.userId, 'customer', {
+      status: 'open',
+      body:
+        (language === 'fa' ? 'تغییر ارز درخواستی به' : 'Please change my payment currency to') +
+        ' ' +
+        order.paymentCurrency,
+    })
+  }
+  return result
+}
+
 // Internal writes share the revision and unread rules with replies over HTTP.
-function change(db, ticket, actor, role, { body = '', status, priority = ticket.priority }) {
+function change(
+  db,
+  ticket,
+  actor,
+  role,
+  { body = '', status, priority = ticket.priority, notify = true },
+) {
   if (!['normal', 'urgent'].includes(priority) || !['open', 'answered', 'closed'].includes(status))
     throw new HttpError(400, 'Check the ticket status and priority.')
   if (!body && status === ticket.status && priority === ticket.priority) return
@@ -217,6 +243,17 @@ function change(db, ticket, actor, role, { body = '', status, priority = ticket.
     Number(role === 'customer'),
     ticket.id,
   )
+  if (notify) {
+    const kind =
+      status === 'closed'
+        ? 'closed'
+        : ticket.status === 'closed'
+          ? 'reopened'
+          : body
+            ? role + '_reply'
+            : 'updated'
+    queueNotice(db, 'ticket.' + kind, { ...ticket, revision: ticket.revision + 1 })
+  }
   audit(
     db,
     actor,
@@ -268,6 +305,7 @@ export function resolveLinkRequests(db, orderId, actor, reason) {
     ],
   }
   change(db, row, actor, 'support', {
+    notify: false,
     body: replies[reason][row.language === 'fa' ? 1 : 0],
     status: 'closed',
   })

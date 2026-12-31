@@ -1,3 +1,4 @@
+import CurrencySettings, { CurrencyReview, changedCurrencies, validRate } from './CurrencySettings'
 import SearchPreview from './SearchPreview'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeftRight, Check, Eye, Monitor, Smartphone, Plus, Trash2 } from 'lucide-react'
@@ -37,6 +38,7 @@ const keys = [
 function edit(settings) {
   return {
     ...settings,
+    currencies: settings.currencies ?? { USD: '1' },
     rates: Object.fromEntries(plans.map((k) => [k, (settings.cents[k] / 100).toFixed(2)])),
   }
 }
@@ -70,6 +72,9 @@ function changes(base, draft) {
       patch.certificates ??= {}
       patch.certificates[key] = draft.certificates[key]
     }
+  }
+  if (changedCurrencies(base.currencies ?? { USD: '1' }, draft.currencies).length) {
+    patch.currencies = draft.currencies
   }
   return patch
 }
@@ -375,7 +380,7 @@ function HomepageCopy({ fa, language, draft, update }) {
   )
 }
 
-function Confirm({ fa, close, publish, topics, version }) {
+function Confirm({ fa, close, publish, topics, version, before, after }) {
   const panel = useRef(null)
   useEffect(() => {
     const el = panel.current
@@ -395,6 +400,7 @@ function Confirm({ fa, close, publish, topics, version }) {
           <li key={title}>{title}</li>
         ))}
       </ul>
+      {after && <CurrencyReview {...{ fa, before, after }} />}
       {version && (
         <p>
           {fa
@@ -440,6 +446,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
       fa ? 'خدمات و قیمت' : 'Service & pricing',
       ['ordersOpen', 'signupOpen', 'showPrices', 'cents', 'turnaround', 'certificates'],
     ],
+    ['currencies', fa ? 'ارزها' : 'Currencies', ['currencies']],
     [
       'social',
       fa ? 'راه‌های ارتباطی' : 'Social links',
@@ -551,6 +558,14 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
         fa
           ? 'حداقل ساعت را بین ۱ و ۸۷۶۰ و ظرفیت روزانه را بین ۱ و ۱٬۰۰۰٬۰۰۰ کلمه به صورت عدد صحیح وارد کنید.'
           : 'Enter whole numbers from 1 to 8,760 for minimum hours and 1 to 1,000,000 for daily word capacity.',
+      )
+    }
+    if (Object.entries(draft.currencies).some(([code, rate]) => !validRate(code, rate))) {
+      setTab('currencies')
+      return setError(
+        fa
+          ? 'نرخ‌های مشخص‌شده را اصلاح کنید یا برای قیمت‌گذاری هر سفارش خالی بگذارید.'
+          : 'Correct the highlighted rates or clear them to quote per order.',
       )
     }
     setConfirming(true)
@@ -680,6 +695,13 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
               </label>
             ))}
           </div>
+        )}
+        {tab === 'currencies' && (
+          <CurrencySettings
+            fa={fa}
+            currencies={draft.currencies}
+            onChange={(next) => update('currencies', next)}
+          />
         )}
         {tab === 'seo' && (
           <div className="site-stack site-seo">
@@ -864,6 +886,8 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
           close={() => setConfirming(false)}
           publish={publish}
           topics={changedTitles}
+          before={base.currencies ?? { USD: '1' }}
+          after={patch.currencies}
           version={ruleChange ? base.rulesVersion + 1 : null}
         />
       )}

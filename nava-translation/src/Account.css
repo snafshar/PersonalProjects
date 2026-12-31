@@ -434,3 +434,22 @@
     font-size: 10px;
   }
 }
+.account-price {
+  max-width: 15rem;
+  overflow-wrap: anywhere;
+}
+.account-alerts {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475773;
+}
+.account-form .account-alerts input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 3px 0;
+  accent-color: var(--blue);
+}

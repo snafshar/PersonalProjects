@@ -20,6 +20,14 @@ import {
 } from 'lucide-react'
 import { api } from './api'
 import { Consent } from './Policies'
+import {
+  CurrencyPreference,
+  CurrencyEstimate,
+  CurrencySelect,
+  PlanEstimate,
+  RateTerms,
+} from './Currency'
+import { orderUsdCents } from '../shared/currency'
 import { fixedPlans, allPlans, planName, estimateFor, duration } from '../shared/rates.js'
 import CustomFields, { proposalInput } from './CustomFields'
 import './Estimate.css'
@@ -63,11 +71,35 @@ function money(dollars) {
   return '$' + dollars.toFixed(2)
 }
 
-export function Pricing({ fa, choose, settings }) {
+export function Pricing({ fa, choose, settings, estimator }) {
   const copy = details(fa)
+  const currency = estimator?.draft.paymentCurrency || 'USD'
+  const rate = currency !== 'USD' && settings.currencies?.[currency]
   const certificateName = fa ? 'گواهی ترجمه نوا' : 'Nava Certificate of Translation'
   return (
     <div className="plan-comparison">
+      {estimator && (
+        <div className="plan-currency">
+          <label className="field">
+            {fa ? 'ارز دلخواه برای پرداخت' : 'Preferred payment currency'}
+            <CurrencySelect
+              value={currency}
+              onChange={(paymentCurrency) => estimator.setDraft((old) => ({ ...old, paymentCurrency }))}
+              fa={fa}
+              currencies={settings.currencies}
+              name="pricingCurrency"
+            />
+          </label>
+          {rate ? (
+            <div aria-live="polite">
+              {fa ? 'برآورد برای ۱٬۰۰۰ کلمه' : 'Estimates for 1,000 words'} ·{' '}
+              <RateTerms {...{ currency, rate, fa }} />
+            </div>
+          ) : (
+            <CurrencyEstimate currency={currency} currencies={settings.currencies} fa={fa} />
+          )}
+        </div>
+      )}
       <div className="plans">
         {fixedPlans.map((id) => {
           const { icon: Icon, description, features } = copy[id]
@@ -82,8 +114,14 @@ export function Pricing({ fa, choose, settings }) {
               <p>{description}</p>
               <div className="rate">
                 <strong dir="ltr">{money(settings.cents[id] / 100)}</strong>{' '}
-                {fa ? 'برای هر کلمه' : 'per word'}
+                {fa ? 'دلار برای هر کلمه' : 'USD per word'}
               </div>
+              {rate && (
+                <div className="plan-local">
+                  <PlanEstimate usdCents={settings.cents[id] * 1000} {...{ currency, rate, fa }} />
+                  <span>{fa ? 'برآورد برای ۱٬۰۰۰ کلمه' : 'Estimate for 1,000 words'}</span>
+                </div>
+              )}
               <div className="plan-time">
                 <Clock3 size={16} />
                 <span>
@@ -130,6 +168,11 @@ export function Pricing({ fa, choose, settings }) {
           </button>
         </article>
       </div>
+      <p className="plan-disclaimer">
+        {fa
+          ? 'مبلغ نهایی ارز انتخابی پیش از پرداخت اعلام می‌شود. امکان پرداخت داخلی ایران به ریال به درگاه موجود بستگی دارد.'
+          : 'Review the final amount before paying. Domestic payment in Iranian rials depends on provider availability.'}
+      </p>
       <p className="plan-disclaimer">
         {fa
           ? 'زمان‌ها برای نمونه‌ای هزارکلمه‌ای برآورد شده‌اند و پس از تأیید پرداخت و دریافت کامل فایل‌ها محاسبه می‌شوند.'
@@ -201,7 +244,13 @@ function readFile(file) {
   })
 }
 
-export const emptyDraft = { direction: 'en-fa', plan: 'standard', notes: '', doc: null }
+export const emptyDraft = {
+  direction: 'en-fa',
+  plan: 'standard',
+  notes: '',
+  doc: null,
+  paymentCurrency: 'USD',
+}
 
 function EstimateSummary({ fa, custom, estimate }) {
   const { price, hours, certificate } = estimate
@@ -214,7 +263,7 @@ function EstimateSummary({ fa, custom, estimate }) {
       )}
       <div className="estimate-numbers">
         <div>
-          <span>{fa ? 'هزینه تقریبی' : 'Estimated price'}</span>
+          <span>{fa ? 'برآورد به دلار آمریکا' : 'Estimated price (USD)'}</span>
           <strong dir="ltr">{money(price)}</strong>
         </div>
         <div>
@@ -297,7 +346,7 @@ export function Estimator({
   settings,
   refresh,
 }) {
-  const { direction, plan, notes, doc, chosen } = draft
+  const { direction, plan, notes, doc, chosen, paymentCurrency = 'USD' } = draft
   const custom = plan === 'custom'
   const estimate = doc && estimateFor(settings, plan, doc.words)
   const input = useRef(null)
@@ -309,7 +358,15 @@ export function Estimator({
   const [accepted, setAccepted] = useState(false)
   React.useEffect(
     () => setAccepted(false),
-    [settings.rulesVersion, estimate?.price, estimate?.hours, settings.certificates[plan], doc, plan],
+    [
+      settings.rulesVersion,
+      estimate?.price,
+      estimate?.hours,
+      settings.certificates[plan],
+      doc,
+      plan,
+      paymentCurrency,
+    ],
   )
   const change = (props) => {
     setDraft((old) => ({ ...old, ...props }))
@@ -397,6 +454,7 @@ export function Estimator({
       plan,
       direction,
       notes,
+      paymentCurrency,
       acceptedRules: accepted,
       consentVersion: settings.rulesVersion,
     }
@@ -531,6 +589,13 @@ export function Estimator({
             )}
             {custom && !doc && drop}
             {doc && <EstimateSummary {...{ fa, custom, estimate }} />}
+            <CurrencyPreference
+              value={paymentCurrency}
+              onChange={(currency) => change({ paymentCurrency: currency })}
+              currencies={settings.currencies}
+              usdCents={estimate && orderUsdCents(estimate.price)}
+              fa={fa}
+            />
             {custom ? (
               <CustomFields {...{ fa, draft, change }} available={settings.certificates.custom} />
             ) : (

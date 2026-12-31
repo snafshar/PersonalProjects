@@ -1,8 +1,9 @@
-import { parseMinor, decimalMinor } from '../shared/currency.js'
+import { parseMinor, decimalMinor, orderUsdCents } from '../shared/currency.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, ClipboardList, Download, Plus, RefreshCw } from 'lucide-react'
 import { api } from './api'
 import { Consent } from './Policies'
+import { CurrencyEstimate, MethodName } from './Currency'
 import { duration } from '../shared/rates'
 import { timingNote } from './OrderTerms'
 import './Proposals.css'
@@ -161,6 +162,14 @@ function Quote({ proposal: p, fa, admin, settings, busy, save, openOrder }) {
           <dd>{p.quoteCertificate ? t('Included', 'دارد') : t('Not included', 'ندارد')}</dd>
         </div>
       </dl>
+      {p.status === 'quoted' && (
+        <CurrencyEstimate
+          currency={p.paymentCurrency}
+          currencies={settings.currencies}
+          usdCents={p.quoteCents}
+          fa={fa}
+        />
+      )}
       {p.quoteNotes && <p dir="auto">{p.quoteNotes}</p>}
       {!!p.certificate && !p.quoteCertificate && (
         <strong className="proposal-warning">
@@ -260,6 +269,12 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
           <dd>{p.budgetCents ? usd(p.budgetCents) : t('Unspecified', 'مشخص نشده')}</dd>
         </div>
         <div>
+          <dt>{t('Requested payment currency', 'ارز درخواستی برای پرداخت')}</dt>
+          <dd>
+            <bdi>{p.paymentCurrency || 'USD'}</bdi> · <MethodName currency={p.paymentCurrency} fa={fa} />
+          </dd>
+        </div>
+        <div>
           <dt>{t('Certificate requested', 'درخواست گواهی')}</dt>
           <dd>{p.certificate ? t('Yes', 'بله') : t('No', 'خیر')}</dd>
         </div>
@@ -267,7 +282,7 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
           <div>
             <dt>{t('Standard estimate at submission', 'برآورد استاندارد هنگام ثبت')}</dt>
             <dd>
-              {usd(Math.round(p.referencePrice * 100))} · {duration(p.referenceHours, fa)}
+              {usd(orderUsdCents(p.referencePrice))} · {duration(p.referenceHours, fa)}
             </dd>
           </div>
         )}

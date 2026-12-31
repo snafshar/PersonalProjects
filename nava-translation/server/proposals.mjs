@@ -1,4 +1,6 @@
-import { customerOrder } from './payments.mjs'
+import { paymentRoute } from '../shared/currency.js'
+import { queueNotice } from './mail-queue.mjs'
+import { requestedCurrency, customerOrder } from './payments.mjs'
 import { currentUser } from './auth.mjs'
 import { audit, orderFields, write } from './db.mjs'
 import { getSettings } from './admin.mjs'
@@ -16,7 +18,7 @@ import { estimateFor } from '../shared/rates.js'
 // Explicit projection for customer reads. Never include a BLOB or staff identity.
 const columns = `id,userId,createdAt,direction,requestType,organization,scope,deadline,timeZone,
  budgetCents,certificate,notes,fileName,words,referencePrice,referenceHours,consentVersion,consentAt,
- status,revision,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewedAt,acceptedAt,
+ status,revision,paymentCurrency,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewedAt,acceptedAt,
  (SELECT id FROM orders WHERE proposalId=proposals.id) AS orderId`
 const cost = (value) => Number.isInteger(value) && value >= 1 && value <= 100000000
 const readOne = (db, id) => db.prepare('SELECT ' + columns + ' FROM proposals WHERE id=?').get(id)
@@ -86,8 +88,8 @@ async function create(db, req, res, user) {
       .prepare(
         `INSERT INTO proposals
     (userId,createdAt,direction,requestType,organization,scope,deadline,timeZone,budgetCents,
-    certificate,notes,fileName,source,words,referencePrice,referenceHours,consentVersion,consentAt)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    certificate,notes,fileName,source,words,referencePrice,referenceHours,consentVersion,consentAt,paymentCurrency)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .run(
         user.id,
@@ -100,10 +102,13 @@ async function create(db, req, res, user) {
         reference?.hours ?? null,
         settings.rulesVersion,
         now,
+        requestedCurrency(input.paymentCurrency),
       )
     audit(db, user.id, 'Custom proposal received', 'Proposal #' + result.lastInsertRowid)
     res.statusCode = 201
-    return { proposal: readOne(db, result.lastInsertRowid) }
+    const proposal = readOne(db, result.lastInsertRowid)
+    queueNotice(db, 'proposal.received', proposal)
+    return { proposal }
   })
 }
 
@@ -143,7 +148,13 @@ function review(db, user, p, input) {
     p.id,
   )
   audit(db, user.id, quote ? 'Custom quote sent' : 'Custom request declined', 'Proposal #' + p.id)
-  return { proposal: readOne(db, p.id) }
+  const proposal = readOne(db, p.id)
+  queueNotice(
+    db,
+    !quote ? 'proposal.declined' : p.status === 'quoted' ? 'proposal.revised' : 'proposal.quoted',
+    proposal,
+  )
+  return { proposal }
 }
 
 function accept(db, user, p, input) {
@@ -157,16 +168,24 @@ function accept(db, user, p, input) {
   const order = db
     .prepare(
       `INSERT INTO orders
-    (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,proposalId)
+    (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,proposalId,paymentCurrency,paymentMethod)
     SELECT userId,COALESCE(fileName, 'Custom #' || id),source,direction,'custom',?,words,
-      quoteCents/100.0,?,?,quoteHours,quoteCertificate,id
+      quoteCents/100.0,?,?,quoteHours,quoteCertificate,id,paymentCurrency,?
     FROM proposals WHERE id=? RETURNING ${orderFields}`,
     )
-    .get([p.scope, p.notes, p.quoteNotes].filter(Boolean).join('\n\n'), settings.rulesVersion, now, p.id)
+    .get(
+      [p.scope, p.notes, p.quoteNotes].filter(Boolean).join('\n\n'),
+      settings.rulesVersion,
+      now,
+      paymentRoute(p.paymentCurrency),
+      p.id,
+    )
   db.prepare(
     "UPDATE proposals SET source=NULL,status='accepted',revision=revision+1,acceptedAt=? WHERE id=?",
   ).run(now, p.id)
   audit(db, user.id, 'Quote accepted', 'Proposal #' + p.id + ' → Order #' + order.id)
+  queueNotice(db, 'proposal.accepted', { ...p, revision: p.revision + 1 })
+  queueNotice(db, 'order.received', order)
   return { order: customerOrder(order) }
 }
 

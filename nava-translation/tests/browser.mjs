@@ -63,7 +63,7 @@ try {
     buffer: Buffer.from('روز خوبی داشته باشید'),
   })
   await check('$0.20')
-  await page.locator('.quote select').selectOption('professional')
+  await page.locator('.quote select[name=plan]').selectOption('professional')
   await check('$0.32')
   await capture('estimate')
   await click('Continue to order')

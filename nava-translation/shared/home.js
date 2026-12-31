@@ -33,7 +33,7 @@ export const faqEn = [
   ],
   [
     'How is the price calculated?',
-    'We multiply the readable source word count by the plan’s rate in US dollars. The same rates apply in both directions. The first estimate uses Standard. Switch plans to compare prices and delivery times. For a Custom project, the Standard estimate is a reference and staff will quote separately.',
+    'We multiply the readable source word count by the plan’s base rate in US dollars. The same rates apply in both directions. The first estimate uses Standard. Switch plans to compare prices and delivery times. For a Custom project, the Standard estimate is a reference and staff will quote separately.',
   ],
   [
     'Can I translate from Persian to English?',
@@ -63,7 +63,7 @@ export const faqFa = [
   ],
   [
     'هزینه ترجمه چگونه محاسبه می‌شود؟',
-    'تعداد کلمات خوانای متن مبدأ در نرخ هر کلمه ضرب می‌شود. قیمت‌ها به دلار آمریکا و در هر دو جهت یکسان‌اند. ابتدا برآورد طرح استاندارد را می‌بینید. برای مقایسه هزینه و زمان، طرح را تغییر دهید. در درخواست سفارشی این برآورد فقط برای مقایسه است و تیم نوا قیمت جداگانه‌ای پیشنهاد می‌دهد.',
+    'تعداد کلمات خوانای متن مبدأ در نرخ هر کلمه ضرب می‌شود. قیمت‌های پایه به دلار آمریکا و در هر دو جهت یکسان‌اند. ابتدا برآورد طرح استاندارد را می‌بینید. برای مقایسه هزینه و زمان، طرح را تغییر دهید. در درخواست سفارشی این برآورد فقط برای مقایسه است و تیم نوا قیمت جداگانه‌ای پیشنهاد می‌دهد.',
   ],
   [
     'آیا می‌توانم از فارسی به انگلیسی ترجمه کنم؟',
@@ -86,3 +86,34 @@ export const faqFa = [
     'طرح سفارشی را انتخاب کنید و شرح کار، مهلت محلی و منطقه زمانی را بنویسید. می‌توانید فایل، بودجه و نیاز به گواهی را هم مشخص کنید. قیمت، زمان و محدوده کار را در بخش درخواست‌های سفارشی بررسی کنید. با پذیرش پیشنهاد، سفارش ثبت می‌شود. پیوند پرداخت را پس از تخصیص توسط مسئول مربوطه در جزئیات پرداخت ببینید.',
   ],
 ]
+
+export const paymentFaqEn = [
+  [
+    'Can I pay in euros or another currency?',
+    'Choose a currency in the estimator or Payment details. Prices start in USD. A displayed conversion is an estimate. If no rate is available, request a local quote. Staff will check availability. Before paying, match the currency, method and total in your account to the provider page.',
+  ],
+  [
+    'Can I use an Iranian bank card?',
+    'Select Iran domestic payment to request a local link without Visa or Mastercard. It depends on provider availability and applicable requirements. The payment amount is in rials (IRR). We also show tomans for comparison. Ten rials equal one toman.',
+  ],
+  [
+    'How can I follow my order?',
+    'Check My orders and Payment details for the latest status. If you have paid, report the transaction reference once and wait for verification. When email is enabled, you can choose your notification language and manage alerts in Personal information. Files and payment links stay in your account.',
+  ],
+]
+export const paymentFaqFa = [
+  [
+    'آیا می‌توانم به یورو یا ارز دیگری پرداخت کنم؟',
+    'در بخش برآورد یا جزئیات پرداخت، ارز را انتخاب کنید. مبنای قیمت دلار آمریکا و مبلغ تبدیل‌شده تقریبی است. اگر نرخی وجود ندارد، قیمت محلی درخواست کنید تا نوا امکان پرداخت را بررسی کند. پیش از پرداخت، ارز، روش و مبلغ حساب کاربری را با اطلاعات درگاه تطبیق دهید.',
+  ],
+  [
+    'آیا می‌توانم از کارت بانکی ایرانی استفاده کنم؟',
+    'برای درخواست درگاه محلی بدون نیاز به ویزا یا مسترکارت، پرداخت داخلی ایران را انتخاب کنید. این روش به دسترسی به درگاه و الزامات مربوط بستگی دارد. مبلغ پرداخت به ریال ایران (IRR) است و معادل تومانی آن هم نمایش داده می‌شود. هر ده ریال یک تومان است.',
+  ],
+  [
+    'چطور سفارشم را پیگیری کنم؟',
+    'آخرین وضعیت در سفارش‌های من و جزئیات پرداخت نمایش داده می‌شود. پس از پرداخت، شناسه تراکنش را یک بار ثبت کنید و منتظر تأیید بمانید. در صورت فعال بودن ایمیل، زبان و دریافت اعلان‌ها را در اطلاعات شخصی تنظیم کنید. فایل‌ها و لینک پرداخت فقط در حساب کاربری در دسترس هستند.',
+  ],
+]
+faqEn.push(...paymentFaqEn)
+faqFa.push(...paymentFaqFa)

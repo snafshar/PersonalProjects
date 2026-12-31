@@ -1,0 +1,257 @@
+.mail-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  padding: clamp(16px, 3vw, 30px);
+  overflow-wrap: anywhere;
+}
+
+.mail-line,
+.mail-setting,
+.mail-nav,
+.mail-test,
+.mail-record,
+.mail-panel .link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mail-line,
+.mail-test,
+.mail-record {
+  flex-wrap: wrap;
+}
+
+.mail-record,
+.mail-top {
+  justify-content: space-between;
+}
+
+.mail-panel h2 {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.mail-panel h3,
+.mail-panel strong {
+  font-size: 16px;
+  font-weight: 610;
+}
+
+.mail-panel small,
+.mail-panel strong {
+  display: block;
+}
+
+.mail-panel small,
+.mail-test p,
+.mail-setup p {
+  margin-top: 4px;
+  line-height: 1.65;
+}
+
+.mail-panel .link {
+  font-size: 14px;
+  gap: 6px;
+}
+
+.mail-panel button:disabled,
+.mail-panel input:disabled {
+  cursor: not-allowed;
+}
+
+.mail-nav {
+  border-bottom: 1px solid var(--line);
+  gap: clamp(12px, 2.5vw, 32px);
+  align-items: stretch;
+}
+
+.mail-nav button {
+  padding: 0 0 11px;
+  margin-bottom: -1px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+}
+
+.mail-nav button[aria-pressed='true'],
+.mail-nav button:hover {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+
+.mail-stack,
+.mail-groups,
+.mail-counts,
+.mail-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.mail-setup {
+  padding: 16px;
+  border-radius: 12px;
+  background: #fff9ed;
+  color: #784909;
+  border: 1px solid #f5e5bb;
+  font-size: 14px;
+}
+
+.mail-test p {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.mail-test {
+  align-items: end;
+  gap: 16px;
+}
+
+.mail-test > div,
+.mail-record > div:first-child {
+  flex: 1 1 240px;
+}
+
+.mail-panel .field,
+.mail-panel select {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mail-test .field {
+  flex: 0 1 155px;
+}
+
+.mail-settings {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+
+.mail-groups {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mail-setting {
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  cursor: pointer;
+}
+
+.mail-setting:focus-within,
+.mail-setting:hover {
+  border-color: #9fb5fa;
+}
+
+.mail-setting svg {
+  color: var(--blue);
+  margin-top: 3px;
+  align-self: flex-start;
+}
+
+.mail-master {
+  background: var(--wash);
+}
+
+.mail-setting input[type='checkbox'] {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  margin: 0;
+  margin-inline-start: auto;
+  padding: 0;
+  accent-color: var(--blue);
+  cursor: inherit;
+}
+
+.mail-counts {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mail-counts button {
+  text-align: start;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  color: #50617b;
+  font-size: 14px;
+}
+
+.mail-counts strong {
+  font-size: 22px;
+  margin-top: 4px;
+  color: var(--ink);
+}
+
+.mail-counts button[aria-pressed='true'],
+.mail-counts button:hover {
+  border-color: var(--blue);
+  background: var(--soft);
+  color: var(--blue);
+}
+
+.mail-record {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+
+.mail-record .error {
+  margin-top: 8px;
+}
+
+.mail-record .mail-failed {
+  color: #a7213b;
+  background: #fff0f4;
+}
+
+.mail-record .mail-sent {
+  color: #0f674f;
+  background: #e8f8f1;
+}
+
+.mail-record .mail-skipped {
+  color: #576379;
+  background: #eff2f8;
+}
+
+.mail-filters {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+}
+
+.mail-preview h3 {
+  margin: 8px 0 16px;
+}
+
+.mail-preview iframe {
+  width: 100%;
+  height: 520px;
+  background: #f6f8fd;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: block;
+}
+
+@media (max-width: 740px) {
+  .mail-groups,
+  .mail-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mail-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mail-test .field {
+    flex: 1 0 100%;
+  }
+  .mail-setting {
+    padding: 13px;
+  }
+  .mail-nav button {
+    font-size: 14px;
+  }
+}

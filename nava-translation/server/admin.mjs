@@ -1,9 +1,9 @@
-import { updateOrder } from './payments.mjs'
+import { currencySettings, updateOrder } from './payments.mjs'
 import { listTickets } from './tickets.mjs'
 import { newInquiryCount } from './contact.mjs'
 import { chatUrl } from '../shared/chats.js'
 import { currentUser } from './auth.mjs'
-import { audit, maxFileSize, orderFields, userFields, write } from './db.mjs'
+import { siteSettings, audit, maxFileSize, orderFields, userFields, write } from './db.mjs'
 import { completeOrder } from './delivery.mjs'
 import { fixedPlans, allPlans } from '../shared/rates.js'
 import { field, HttpError, readJson, downloadOrder } from './api.mjs'
@@ -55,7 +55,7 @@ function social(key, value) {
 }
 
 export function getSettings(db) {
-  const settings = JSON.parse(db.prepare('SELECT data FROM settings WHERE id=1').get().data)
+  const settings = siteSettings(db)
   for (const key of ['telegram', 'whatsapp']) settings[key] = chatUrl(key, settings[key])
   return settings
 }
@@ -110,6 +110,7 @@ function saveSettings(db, actor, input) {
   if (input.rulesVersion !== undefined && input.rulesVersion !== saved.rulesVersion) {
     throw new HttpError(409, 'The rules have changed. Refresh before editing.')
   }
+  if (input.currencies !== undefined) settings.currencies = currencySettings(input.currencies)
   if (input.cents !== undefined) {
     const rates = input.cents
     if (!rates || typeof rates !== 'object' || Array.isArray(rates))

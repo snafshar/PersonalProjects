@@ -27,6 +27,7 @@ export default function Auth({ fa, mode, close, success, settings, refresh }) {
       const data = Object.fromEntries(new FormData(e.currentTarget))
       if (signup) {
         data.acceptedRules = accepted
+        data.mailLanguage = fa ? 'fa' : 'en'
         data.consentVersion = settings.rulesVersion
       }
       const { user } = await api(signup ? '/signup' : '/signin', data)

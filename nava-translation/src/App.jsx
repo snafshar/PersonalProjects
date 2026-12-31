@@ -248,9 +248,11 @@ export default function App({ initial }) {
         {...{ fa, user, open, signout }}
         dashboard={user && tab}
         toggle={() => {
+          setNotice('')
           const dest = localized(route, !fa) + location.hash
           if (
             tab ||
+            (draft.paymentCurrency && draft.paymentCurrency !== 'USD') ||
             draft.doc ||
             draft.chosen ||
             draft.custom ||
@@ -285,7 +287,7 @@ export default function App({ initial }) {
             }}
           >
             {tab === 'pricing' ? (
-              <Pricing settings={settings} fa={fa} choose={choose} />
+              <Pricing estimator={estimateProps} settings={settings} fa={fa} choose={choose} />
             ) : tab === 'new' ? (
               <Estimator {...estimateProps} checkout />
             ) : null}

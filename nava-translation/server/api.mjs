@@ -1,5 +1,7 @@
 import { ticketApi } from './tickets.mjs'
-import { paymentApi, customerOrder } from './payments.mjs'
+import { paymentRoute } from '../shared/currency.js'
+import { queueNotice, createMailService } from './mail-queue.mjs'
+import { requestedCurrency, paymentApi, customerOrder } from './payments.mjs'
 import { HttpError, field, readJson } from './http.mjs'
 export { HttpError, field, readJson } from './http.mjs'
 import { estimateFor, fixedPlans, allPlans } from '../shared/rates.js'
@@ -109,7 +111,7 @@ function createLimiter() {
   }
 }
 
-export function createApi(db, captcha = createCaptcha()) {
+export function createApi(db, captcha = createCaptcha(), mail = createMailService(db)) {
   setupBlog(db)
   setupContact(db)
   const limit = createLimiter()
@@ -164,7 +166,9 @@ export function createApi(db, captcha = createCaptcha()) {
             requireConsent(input, settings)
           }
           validate()
-          user = await register(db, name, email, password, input.consentVersion, validate)
+          const language = input.mailLanguage ?? 'en'
+          if (!['en', 'fa'].includes(language)) throw new HttpError(400, 'Choose an email language.')
+          user = await register(db, name, email, password, input.consentVersion, validate, language)
           if (!user)
             throw new HttpError(409, 'An account already exists for this email. Please sign in.')
           res.statusCode = 201
@@ -195,6 +199,8 @@ export function createApi(db, captcha = createCaptcha()) {
     if (path.startsWith('/api/admin/')) {
       if (!user.admin) throw new HttpError(403, 'Administrator access required.')
       const action = () => {
+        if (path === '/api/admin/mail' || path.startsWith('/api/admin/mail/'))
+          return mail.api(req, path, user)
         if (/^\/api\/admin\/tickets(?:\/|$)/.test(path)) return ticketApi(db, req, res, path, user, true)
         if (/^\/api\/admin\/orders\/\d+\/payment$/.test(path))
           return paymentApi(db, req, res, path, user, true)
@@ -213,10 +219,24 @@ export function createApi(db, captcha = createCaptcha()) {
         const input = await readJson(req)
         const name = field(input.name ?? user.name, 'your name', 100)
         const phone = field(input.phone ?? user.phone, 'your phone number', 40, false)
-        const updated = db
-          .prepare(`UPDATE users SET name = ?, phone = ? WHERE id = ? RETURNING ${userFields}`)
-          .get(name, phone, user.id)
-        return { user: updated }
+        return write(db, () => {
+          const active = currentUser(db, req)
+          if (active?.id !== user.id) throw new HttpError(401, 'Please sign in again.')
+          const language = input.mailLanguage ?? active.mailLanguage
+          const alerts = input.emailAlerts ?? Boolean(active.emailAlerts)
+          if (!['en', 'fa'].includes(language) || typeof alerts !== 'boolean')
+            throw new HttpError(400, 'Check email preferences.')
+          const updated = db
+            .prepare(
+              `UPDATE users SET name=?,phone=?,mailLanguage=?,emailAlerts=? WHERE id=? RETURNING ${userFields}`,
+            )
+            .get(name, phone, language, Number(alerts), user.id)
+          if (!alerts)
+            db.prepare(
+              "UPDATE mailQueue SET status='skipped' WHERE recipientId=? AND status='queued' AND kind!='test'",
+            ).run(user.id)
+          return { user: updated }
+        })
       })
     }
 
@@ -246,10 +266,11 @@ export function createApi(db, captcha = createCaptcha()) {
               409,
               'Plan details changed. Review your price, timing and certificate before submitting.',
             )
+          const currency = requestedCurrency(input.paymentCurrency)
           const order = db
             .prepare(
-              `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING ${orderFields}`,
+              `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,paymentCurrency,paymentMethod)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING ${orderFields}`,
             )
             .get(
               user.id,
@@ -264,7 +285,10 @@ export function createApi(db, captcha = createCaptcha()) {
               new Date().toISOString(),
               hours,
               Number(certificate),
+              currency,
+              paymentRoute(currency),
             )
+          queueNotice(db, 'order.received', order)
           res.statusCode = 201
           return { order: customerOrder(order) }
         })
@@ -285,7 +309,7 @@ export function createApi(db, captcha = createCaptcha()) {
       const handle = () => ticketApi(db, req, res, path, user)
       return req.method === 'GET' ? handle() : limit(req, 'writes', handle)
     }
-    if (/^\/api\/orders\/\d+\/(?:payment|report|pay\/\d+)$/.test(path)) {
+    if (/^\/api\/orders\/\d+\/(?:payment|report|currency|pay\/\d+)$/.test(path)) {
       const handle = () => paymentApi(db, req, res, path, user)
       return req.method === 'GET' ? handle() : limit(req, 'writes', handle)
     }

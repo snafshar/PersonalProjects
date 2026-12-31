@@ -105,6 +105,8 @@ test('registration, session recovery, profile editing and signout across restart
     admin: 0,
     consentVersion: 1,
     consentAt: user.consentAt,
+    mailLanguage: 'en',
+    emailAlerts: 1,
   })
   await api('signup', { body: { ...customer, email: 'a@example.com' }, status: 409 })
   await api('signin', { body: { ...customer, password: 'incorrect' }, status: 401 })

@@ -321,3 +321,48 @@
   margin-top: 10px;
   text-align: center;
 }
+.plan-currency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  margin: 0 auto 24px;
+  gap: 10px;
+  color: #526583;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.plan-currency .field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 100%;
+  color: var(--ink);
+}
+.plan-currency .field select {
+  width: min(295px, 100%);
+}
+.plan-local {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.plan-local .local-amount {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--blue);
+}
+@container (max-width: 550px) {
+  .plan-currency .field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+  }
+  .plan-currency .field select {
+    width: 100%;
+  }
+}

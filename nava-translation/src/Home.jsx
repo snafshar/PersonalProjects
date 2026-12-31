@@ -88,7 +88,7 @@ export default function Home({ fa, choose, support, posts, settings, ...estimato
           <div className="wash">
             <section className="section" id="pricing">
               <h2>{fa ? 'طرح‌های ترجمه' : 'Translation plans'}</h2>
-              <Pricing settings={settings} fa={fa} choose={choose} />
+              <Pricing estimator={estimator} settings={settings} fa={fa} choose={choose} />
             </section>
           </div>
         )}

@@ -1,3 +1,4 @@
+import { LocalAmount } from './Currency'
 import React, { useEffect, useState } from 'react'
 import {
   Check,
@@ -201,8 +202,23 @@ function Orders({ title, go, fa, openProposal }) {
                   <bdi>#{item.id}</bdi> · <DateLabel value={item.createdAt} fa={fa} />
                 </small>
               </span>
-              <bdi className="account-price">${item.price.toFixed(2)}</bdi>
-              <Status status={item.status} fa={fa} />
+              <bdi className="account-price">
+                {item.paymentCurrency !== 'USD' && item.paymentMinor ? (
+                  <LocalAmount item={item} fa={fa} />
+                ) : (
+                  '$' + item.price.toFixed(2)
+                )}
+              </bdi>
+              <Status
+                status={
+                  item.pausedAt
+                    ? 'paused'
+                    : item.status === 'submitted' && item.acceptedAt
+                      ? 'accepted'
+                      : item.status
+                }
+                fa={fa}
+              />
               <ChevronDown className="account-caret" size={18} />
             </button>
             {active === item.id && (
@@ -227,6 +243,8 @@ function DateLabel({ value, fa, time = false }) {
 
 function Status({ status, fa }) {
   const labels = {
+    paused: fa ? 'متوقف شده' : 'Paused',
+    accepted: fa ? 'پذیرفته شده' : 'Accepted',
     submitted: fa ? 'ثبت شده' : 'Submitted',
     in_progress: fa ? 'در حال ترجمه' : 'In progress',
     completed: fa ? 'تکمیل شده' : 'Completed',
@@ -271,6 +289,18 @@ function Order({ item, fa, openProposal }) {
           <p dir="auto">{item.notes}</p>
         </div>
       )}
+      {item.paymentCurrency !== 'USD' && (
+        <p>
+          {fa ? 'قیمت پایه' : 'Base price'} · <bdi dir="ltr">{item.price.toFixed(2)} USD</bdi> ·{' '}
+          {item.paymentMinor ? (
+            <LocalAmount item={item} fa={fa} />
+          ) : (
+            <>
+              {fa ? 'ارز درخواستی' : 'Requested currency'} <bdi>{item.paymentCurrency}</bdi>
+            </>
+          )}
+        </p>
+      )}
       <div className="account-payment">
         <span>
           <PaymentStatus item={item} fa={fa} />
@@ -300,6 +330,8 @@ function Order({ item, fa, openProposal }) {
 
 function Profile({ user, setUser, fa }) {
   const [name, setName] = useState(user.name)
+  const [mailLanguage, setMailLanguage] = useState(user.mailLanguage)
+  const [emailAlerts, setEmailAlerts] = useState(!!user.emailAlerts)
   const [phone, setPhone] = useState(user.phone)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -310,7 +342,7 @@ function Profile({ user, setUser, fa }) {
     setError('')
     setSaved(false)
     try {
-      const response = await api('/me', { name, phone }, 'PATCH')
+      const response = await api('/me', { name, phone, mailLanguage, emailAlerts }, 'PATCH')
       setUser(response.user)
       setName(response.user.name)
       setPhone(response.user.phone)
@@ -354,6 +386,30 @@ function Profile({ user, setUser, fa }) {
           onChange={(event) => setPhone(event.target.value)}
           maxLength={40}
         />
+      </label>
+      <label className="field">
+        {fa ? 'زبان ایمیل' : 'Email language'}
+        <select
+          name="mailLanguage"
+          disabled={busy}
+          value={mailLanguage}
+          onChange={(e) => setMailLanguage(e.target.value)}
+        >
+          <option value="en">English</option>
+          <option value="fa">فارسی</option>
+        </select>
+      </label>
+      <label className="account-alerts">
+        <input
+          name="emailAlerts"
+          type="checkbox"
+          disabled={busy}
+          checked={emailAlerts}
+          onChange={(e) => setEmailAlerts(e.target.checked)}
+        />
+        {fa
+          ? 'در صورت فعال بودن سرویس ایمیل، تغییرات سفارش، پرداخت، درخواست سفارشی و تیکت را به من اطلاع دهید.'
+          : 'Email me about orders, payments, proposals and tickets when email notifications are available.'}
       </label>
       {error && (
         <p className="account-error" role="alert">

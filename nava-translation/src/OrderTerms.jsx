@@ -19,9 +19,23 @@ export default function OrderTerms({ item, fa, admin = false, openProposal }) {
   const cancelled = item.status === 'cancelled'
   const showTimingNote = !!item.estimatedHours && !complete && !cancelled
   const t = (en, ir) => (fa ? ir : en)
-  if (!item.estimatedHours && !item.certificate && !item.proposalId) return null
+  if (
+    !item.acceptedAt &&
+    !item.pausedAt &&
+    !item.estimatedHours &&
+    !item.certificate &&
+    !item.proposalId
+  )
+    return null
   return (
     <section className="order-terms">
+      {item.pausedAt && <strong>{t('Translation paused', 'ترجمه متوقف شده است')}</strong>}
+      {!admin && item.acceptedAt && !cancelled && (
+        <div>
+          <span>{t('Order accepted', 'سفارش پذیرفته شد')}</span>
+          <bdi>{new Date(item.acceptedAt).toLocaleDateString(fa ? 'fa-IR' : 'en-US')}</bdi>
+        </div>
+      )}
       {item.proposalId &&
         (openProposal ? (
           <button type="button" className="link" onClick={() => openProposal(item.proposalId)}>

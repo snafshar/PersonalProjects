@@ -1,3 +1,4 @@
+import { queueNotice } from './mail-queue.mjs'
 import { HttpError } from './http.mjs'
 import { randomBytes } from 'node:crypto'
 import { certificatePdf } from './certificate.mjs'
@@ -23,11 +24,12 @@ export function completeOrder(db, actor, id, name, delivery) {
   }
   const order = db
     .prepare(
-      `UPDATE orders SET status='completed',revision=revision+1,deliveryName=?,delivery=?,certificateId=?,certificateAt=?,certificatePdf=?
+      `UPDATE orders SET status='completed',pausedAt=NULL,revision=revision+1,deliveryName=?,delivery=?,certificateId=?,certificateAt=?,certificatePdf=?
     WHERE id=? RETURNING ${orderFields}`,
     )
     .get(name, delivery, certificateId, certificateAt, pdf, id)
   audit(db, actor, 'Translation delivered', 'Order #' + id)
   if (pdf) audit(db, actor, 'Certificate issued', 'Order #' + id + ' · ' + certificateId)
+  queueNotice(db, prior.status === 'completed' ? 'order.replaced' : 'order.delivered', order)
   return order
 }

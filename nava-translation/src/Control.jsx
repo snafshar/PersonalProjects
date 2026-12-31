@@ -1,3 +1,5 @@
+import MailPanel from './MailPanel'
+import { formatMinor, minorDigits } from '../shared/currency'
 import { StaffTicket } from './Tickets'
 import PaymentEditor, { paymentChange } from './PaymentEditor'
 import React, { useEffect, useRef, useState } from 'react'
@@ -6,6 +8,7 @@ import {
   ClipboardList,
   BookOpen,
   Mail,
+  Send,
   Files,
   Users,
   Ticket,
@@ -39,6 +42,7 @@ const tabs = [
   ['customers', Users, 'Customers', 'کاربران'],
   ['tickets', Ticket, 'Tickets', 'تیکت‌ها'],
   ['inbox', Mail, 'Contact inbox', 'پیام‌های تماس'],
+  ['mail', Send, 'Email notifications', 'اعلان‌های ایمیلی'],
   ['blog', BookOpen, 'Blog', 'وبلاگ'],
   ['settings', Settings2, 'Site settings', 'تنظیمات سایت'],
   ['activity', History, 'Activity', 'رویدادها'],
@@ -50,6 +54,8 @@ const groups = {
   customers: ['customer', 'admin', 'suspended'],
 }
 const words = {
+  accepted: 'پذیرفته شده',
+  paused: 'متوقف شده',
   submitted: 'ثبت شده',
   in_progress: 'در حال ترجمه',
   completed: 'تکمیل شده',
@@ -79,7 +85,11 @@ const status = (item, section) =>
         : item.admin
           ? 'admin'
           : 'customer'
-      : item.status
+      : item.pausedAt
+        ? 'paused'
+        : item.status === 'submitted' && item.acceptedAt
+          ? 'accepted'
+          : item.status
 const usd = (value) =>
   '$' + value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const date = (value, fa) =>
@@ -163,7 +173,15 @@ function Row({ item, section, people, fa, onClick }) {
             ? date(item.updatedAt || item.createdAt, fa)
             : item.phone}
       </span>
-      {item.price != null && <strong dir="ltr">{usd(item.price)}</strong>}
+      {item.price != null && (
+        <strong dir="ltr">
+          {item.paymentMinor
+            ? formatMinor(item.paymentMinor, item.paymentCurrency, fa)
+            : item.paymentCurrency !== 'USD'
+              ? item.paymentCurrency + ' · ' + tFor(fa)('Quote', 'استعلام')
+              : usd(item.price)}
+        </strong>
+      )}
       <span className={'ctl-badge ' + flag}>{label(flag, fa)}</span>
       <ChevronRight size={17} className="next-arrow" />
     </button>
@@ -173,10 +191,25 @@ function Overview({ data, fa, show, people }) {
   const t = tFor(fa)
   const open = data.tickets.filter((o) => o.status === 'open').length
   const active = data.orders.filter((o) => ['submitted', 'in_progress'].includes(o.status)).length
-  const paid =
-    data.orders
-      .filter((o) => o.paymentStatus === 'paid')
-      .reduce((s, o) => s + Math.round(o.price * 100), 0) / 100
+  const paid = new Map()
+  for (const { paymentStatus, paymentMinor, paymentCurrency: code } of data.orders) {
+    if (paymentStatus === 'paid' && paymentMinor)
+      paid.set(code, (paid.get(code) ?? 0n) + BigInt(paymentMinor))
+  }
+  const received = Array.from(paid, ([code, total]) => {
+    const digits = minorDigits(code)
+    const raw = total.toString().padStart(digits + 1, '0')
+    const exact = digits ? raw.slice(0, -digits) + '.' + raw.slice(-digits) : raw
+    const amount = new Intl.NumberFormat(fa ? 'fa-IR' : 'en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(exact)
+    return (
+      <small className="ctl-total" key={code}>
+        {amount} {code}
+      </small>
+    )
+  })
   const review = data.orders.filter((o) => o.paymentReportedAt)
   const missing = data.orders.filter(
     (o) => o.status !== 'cancelled' && o.paymentStatus === 'unpaid' && !o.paymentUrl,
@@ -186,7 +219,12 @@ function Overview({ data, fa, show, people }) {
       <div className="ctl-metrics">
         {[
           [Files, t('Active orders', 'سفارش فعال'), active, 'orders'],
-          [Wallet, t('Payments received', 'پرداخت دریافتی'), usd(paid), 'payments'],
+          [
+            Wallet,
+            t('Payments received', 'پرداخت دریافتی'),
+            received.length ? received : '—',
+            'payments',
+          ],
           [Users, t('Accounts', 'حساب‌ها'), data.users.length, 'customers'],
           [Ticket, t('Open tickets', 'تیکت باز'), open, 'tickets'],
         ].map(([Icon, name, value, dest]) => (
@@ -266,7 +304,7 @@ function ConsentInfo({ item, fa }) {
     </small>
   )
 }
-function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
+function Editor({ item, section, person, fa, user, save, busy, openProposal, currencies }) {
   const t = tFor(fa)
   const own = section === 'customers' && user.id === item.id
   const [formError, setFormError] = useState('')
@@ -368,6 +406,26 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
               </a>
             )}
           </div>
+          {item.acceptedAt ? (
+            <p>
+              {t('Accepted', 'پذیرفته شده')} · {date(item.acceptedAt, fa)}
+            </p>
+          ) : (
+            item.status === 'submitted' &&
+            !item.pausedAt && (
+              <button
+                className="btn secondary compact"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  save('orders/' + item.id, { revision: item.revision, acceptOrder: true }, 'PATCH')
+                }
+              >
+                <Check size={16} />
+                {t('Accept order', 'پذیرش سفارش')}
+              </button>
+            )
+          )}
           <OrderTerms admin {...{ item, fa, openProposal }} />
           {item.notes && (
             <p dir="auto" className="ctl-note">
@@ -377,7 +435,7 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal }) {
         </>
       )}
       <form onSubmit={submit} onChange={() => setFormError('')}>
-        {order && <PaymentEditor {...{ item, fa, groups, label }} />}
+        {order && <PaymentEditor {...{ item, fa, groups, label, currencies }} />}
         {customer && (
           <>
             <label className="field">
@@ -668,7 +726,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                 title
               )}
             </h1>
-            {!['settings', 'blog', 'inbox', 'proposals'].includes(section) && (
+            {!['settings', 'blog', 'inbox', 'proposals', 'mail'].includes(section) && (
               <button
                 className="ctl-refresh"
                 aria-label={t('Refresh', 'به‌روزرسانی')}
@@ -693,6 +751,8 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
             busy && <p>{t('Loading…', 'در حال بارگیری…')}</p>
           ) : section === 'blog' ? (
             <BlogEditor fa={fa} settings={settings} />
+          ) : section === 'mail' ? (
+            <MailPanel fa={fa} />
           ) : section === 'inbox' ? (
             <Inbox fa={fa} onUnread={setUnread} />
           ) : section === 'proposals' ? (
@@ -720,6 +780,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
             <Editor
               key={section + JSON.stringify(item)}
               {...{ item, fa, section, user, save, busy }}
+              currencies={settings.currencies}
               openProposal={(id) => show('proposals', id)}
               person={people[item.userId] || item}
             />
@@ -749,7 +810,10 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                     aria-label={t('Filter', 'فیلتر')}
                   >
                     <option value="">{t('All statuses', 'همه وضعیت‌ها')}</option>
-                    {groups[section].map((key) => (
+                    {(section === 'orders'
+                      ? [...groups.orders, 'accepted', 'paused']
+                      : groups[section]
+                    ).map((key) => (
                       <option key={key} value={key}>
                         {label(key, fa)}
                       </option>

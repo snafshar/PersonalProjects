@@ -5,7 +5,7 @@ RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi \
     && npm ci && npm run build \
     && mkdir -p /release/node_modules && cp -r dist ssr-build shared server package.json /release/ \
-    && cp -r node_modules/react node_modules/react-dom node_modules/scheduler /release/node_modules/ \
+    && cp -r node_modules/react node_modules/react-dom node_modules/scheduler node_modules/nodemailer /release/node_modules/ \
     && chmod -R a+rX /release
 
 FROM node:24-bookworm-slim

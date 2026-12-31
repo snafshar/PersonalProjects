@@ -51,7 +51,7 @@ Check the language direction, file, plan and total before submitting. Include sp
 
 ## 6. Prices and payment links
 
-Prices are in US dollars. Submission does not itself charge your account. Use the payment link for your order and confirm the amount, currency and payee before authorizing payment. If the link is missing, the details differ or a payment appears to have failed, contact support before trying again. Do not send passwords, card details or one-time codes in messages.
+Base prices are in US dollars. Submission does not itself charge your account. Use the payment link for your order and confirm the amount, currency and payee before authorizing payment. If the link is missing, the details differ or a payment appears to have failed, contact support before trying again. Do not send passwords, card details or one-time codes in messages.
 
 An external payment provider may process the payment under its own terms and privacy policy. Your bank or provider may apply conversion charges or other fees. Keep the receipt and allow time for payment confirmation. A link or redirect alone is not proof of settlement.
 
@@ -109,7 +109,7 @@ const baseRulesFa = `این مقررات مربوط به حساب کاربری،
 
 ## ۶. قیمت و پیوند پرداخت
 
-قیمت‌ها به دلار آمریکا هستند. هنگام ثبت سفارش وجهی برداشت نمی‌شود. از پیوند پرداخت همان سفارش استفاده کنید و پیش از تأیید، مبلغ، واحد پول و دریافت‌کننده را بررسی کنید. اگر پیوند در دسترس نیست، مشخصات تفاوت دارد یا به نظر می‌رسد پرداخت ناموفق بوده، پیش از تلاش دوباره با پشتیبانی تماس بگیرید. هرگز رمز عبور، اطلاعات کارت یا کد یک‌بارمصرف را در پیام‌ها نفرستید.
+قیمت‌های پایه به دلار آمریکا هستند. هنگام ثبت سفارش وجهی برداشت نمی‌شود. از پیوند پرداخت همان سفارش استفاده کنید و پیش از تأیید، مبلغ، واحد پول و دریافت‌کننده را بررسی کنید. اگر پیوند در دسترس نیست، مشخصات تفاوت دارد یا به نظر می‌رسد پرداخت ناموفق بوده، پیش از تلاش دوباره با پشتیبانی تماس بگیرید. هرگز رمز عبور، اطلاعات کارت یا کد یک‌بارمصرف را در پیام‌ها نفرستید.
 
 ممکن است ارائه‌دهنده مستقلی پرداخت را طبق شرایط و سیاست حریم خصوصی خود پردازش کند. بانک یا ارائه‌دهنده پرداخت ممکن است بابت تبدیل ارز یا خدمات دیگر کارمزد بگیرد. رسید را نگه دارید و برای تأیید پرداخت فرصت دهید. مشاهده پیوند یا بازگشت از درگاه به‌تنهایی نشانه تسویه نیست.
 
@@ -175,5 +175,32 @@ export const planRulesFa = `## برآورد هزینه و زمان تحویل
 
 گواهی نوا سابقه ارائه خدمات ترجمه است. اعتبار ترجمه رسمی یا سوگندخورده، تأیید دولتی یا محضری ندارد، اصالت سند مبدأ را تأیید نمی‌کند و پذیرش آن تضمین نمی‌شود. به‌ویژه برای مهاجرت، امور قضایی، پذیرش دانشگاهی و کاربردهای تابع مقررات، شرایط مرجع دریافت‌کننده را پیش از سفارش بررسی کنید.`
 
-export const rulesEn = baseRulesEn + '\n\n' + planRulesEn
-export const rulesFa = baseRulesFa + '\n\n' + planRulesFa
+export const paymentRulesEn = `## Payment currency and local quotes
+
+USD is the base for plan prices, budgets and Custom quotes. Choose a payment currency regardless of your language. Availability depends on the payment provider and applicable requirements. A currency request does not guarantee a payment option. Converted estimates use the displayed rate per US dollar and round once to the nearest payment unit, with half units rounded up. Without a rate you can request a separate local total. Neither the estimate nor the request authorizes a payment.
+
+Check Payment details for the method, currency, exact total and rate or individual quote assigned to this order. This total stays fixed while the link is active. A replacement quote requires a fresh link. Pay only once, through the current link in your account. Stop if the payee, method, currency or total differs. If you may have paid, report the provider reference and wait for staff verification before trying again. Your bank or provider may charge additional fees or convert funds independently. Any full refund is verified against the original amount and payment currency. Bank fees, timing and exchange differences are outside Nava’s control.
+
+## Domestic payments in Iran
+
+Where available, select domestic payment in Iranian rials (IRR) to request a local provider that accepts Iranian bank cards without Visa or Mastercard. One toman equals ten rials. The exact rial amount is binding. Check the unit on the provider page and the matching toman equivalent before authorizing. If the amounts cannot be matched exactly, contact support. Domestic checkout requires a compatible provider and compliance with applicable requirements.
+
+## Account notifications
+
+When enabled, Nava sends service updates about orders, quotes, payment checks, delivery and support to the account email and authorized staff. The mail provider processes the recipient address and message for delivery. We retain a delivery log to follow up on failed messages. Manage language and email alerts in Personal information. Delivery can be delayed or fail. Check your private account for the latest terms, payment link and documents. Never send payment credentials by email.`
+export const paymentRulesFa = `## ارز پرداخت و پیشنهاد مبلغ محلی
+
+مبنای قیمت طرح‌ها، بودجه و پیشنهادهای سفارشی دلار آمریکا است. ارز پرداخت را مستقل از زبان سایت انتخاب کنید. امکان پرداخت به خدمات درگاه و الزامات مربوط بستگی دارد و درخواست یک ارز به معنای پذیرش آن نیست. برای برآورد، نرخ نمایش‌داده‌شده به ازای هر دلار را به کار می‌بریم و مبلغ کل را یک بار به نزدیک‌ترین واحد قابل پرداخت گرد می‌کنیم. نیم واحد به بالا گرد می‌شود. اگر نرخی ثبت نشده باشد، می‌توانید مبلغ جداگانه‌ای به ارز محلی درخواست کنید. برآورد یا درخواست به معنای اجازه برداشت وجه نیست.
+
+روش، ارز، مبلغ دقیق و نرخ یا پیشنهاد اختصاصی سفارش را در جزئیات پرداخت ببینید. مبلغ تا زمان اعتبار لینک ثابت می‌ماند. پیشنهاد جدید به لینک تازه نیاز دارد. فقط یک بار و از طریق لینک جاری در حساب خود پرداخت کنید. در صورت تفاوت دریافت‌کننده، روش، واحد پول یا مبلغ، پرداخت نکنید. اگر احتمال می‌دهید وجه کسر شده است، شناسه تراکنش را ثبت کنید و پیش از تلاش دوباره منتظر بررسی تیم نوا بمانید. بانک یا درگاه ممکن است کارمزد جداگانه دریافت کند یا وجه را تبدیل کند. بازپرداخت کامل با مبلغ و ارز پرداخت اولیه تطبیق داده می‌شود. کارمزد، زمان واریز بانکی و اختلاف نرخ تبدیل در اختیار نوا نیست.
+
+## پرداخت داخلی ایران
+
+در صورت دسترسی، گزینه پرداخت داخلی به ریال ایران (IRR) را انتخاب کنید تا درگاه محلی سازگار با کارت بانکی ایران و بدون نیاز به ویزا یا مسترکارت درخواست شود. هر تومان ده ریال است. ملاک تسویه مبلغ دقیق ریالی است. پیش از تأیید، واحد پول درگاه و معادل تومانی را بررسی کنید. اگر مبالغ دقیقاً برابر نیستند با پشتیبانی تماس بگیرید. پرداخت داخلی به درگاه سازگار و رعایت الزامات مربوط بستگی دارد.
+
+## اعلان‌های حساب
+
+در صورت فعال بودن سرویس، نوا تغییرات سفارش، پیشنهاد، بررسی پرداخت، تحویل و پشتیبانی را به ایمیل حساب و مدیران مجاز اطلاع می‌دهد. سرویس ایمیل برای ارسال پیام، نشانی گیرنده و متن ایمیل را پردازش می‌کند. گزارش ارسال را برای پیگیری خطاها نگه می‌داریم. زبان و دریافت اعلان‌ها را در اطلاعات شخصی تنظیم کنید. ممکن است ایمیل دیر برسد یا تحویل نشود. برای بررسی آخرین شرایط، لینک پرداخت و فایل‌ها به حساب خصوصی خود مراجعه کنید. هرگز اطلاعات محرمانه پرداخت را ایمیل نکنید.`
+
+export const rulesEn = [baseRulesEn, planRulesEn, paymentRulesEn].join('\n\n')
+export const rulesFa = [baseRulesFa, planRulesFa, paymentRulesFa].join('\n\n')
