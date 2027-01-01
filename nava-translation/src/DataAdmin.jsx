@@ -16,7 +16,6 @@ import {
 import { api } from './api'
 import { initialPair } from './Languages'
 import { languages, pairLabel } from '../shared/languages'
-import { currencyCodes } from '../shared/currency'
 import './DataAdmin.css'
 
 const endpoint = '/admin/data'
@@ -112,10 +111,13 @@ const translations = {
   status: 'وضعیت',
   createdAt: 'تاریخ ثبت',
   words: 'کلمات',
-  price: 'قیمت پایه به دلار',
+  price: 'قیمت پایه',
+  baseCurrency: 'ارز پایه',
+  pricingSnapshot: 'نرخ‌ها در زمان ثبت',
   estimatedHours: 'زمان تقریبی به ساعت',
   notes: 'یادداشت‌ها',
-  paymentCurrency: 'ارز',
+  paymentCurrency: 'ارز پرداخت',
+  priorPaymentCurrency: 'ارز پرداخت قبلی',
   paymentMethod: 'روش پرداخت',
   paymentMinor: 'مبلغ به کوچک‌ترین واحد ارز',
   paymentRate: 'نرخ',
@@ -275,7 +277,7 @@ function OfferFields({ fa, t, settings }) {
       </label>
       <div className="db-pair">
         <label className="field">
-          {t('Price in USD', 'قیمت به دلار')}
+          {t('Price in EUR', 'قیمت به یورو')}
           <input name="quotePrice" dir="ltr" inputMode="decimal" maxLength={16} required />
         </label>
         <label className="field">
@@ -287,11 +289,10 @@ function OfferFields({ fa, t, settings }) {
           <input name="deadline" type="datetime-local" required />
         </label>
         <label className="field">
-          {t('Payment preference', 'ارز پیشنهادی')}
-          <select name="paymentCurrency" defaultValue="USD">
-            {currencyCodes.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
+          {t('Ordering from', 'محل ثبت سفارش')}
+          <select name="paymentCurrency" defaultValue="EUR">
+            <option value="EUR">{t('Outside Iran · EUR', 'خارج از ایران · یورو')}</option>
+            <option value="IRR">{t('Iran · IRR', 'ایران · ریال')}</option>
           </select>
         </label>
       </div>
@@ -536,6 +537,7 @@ function ActionDialog({
         return setError(t('Check the target date.', 'مهلت را بررسی کنید.'))
       Object.assign(body, {
         direction: body.source + '-' + body.target,
+        baseCurrency: 'EUR',
         quoteHours: Number(body.quoteHours),
         quoteCertificate: !!body.quoteCertificate,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

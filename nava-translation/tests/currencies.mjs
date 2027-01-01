@@ -67,25 +67,27 @@ try {
   await staff.goto(url + '/#account/admin')
   await currencies()
   await staff.check('[name=enable-IRR]')
-  for (const [code, rate] of Object.entries({ EUR: '0.9', JPY: '145.9', KWD: '0.301' })) {
-    await staff.selectOption('[name=addCurrency]', code)
-    await click(staff, 'Add currency')
-    await staff.fill('[name=fx-' + code + ']', rate)
-  }
+  await staff.fill('[name=fx-IRR]', '100001')
   await shot(staff, 'site-settings')
   await publish()
-
   await buyer.goto(url, { waitUntil: 'networkidle' })
-  await buyer.selectOption('[name=pricingCurrency]', 'EUR')
-  await text(buyer.locator('.plan.standard'), '45.00 EUR')
+  const pricingRegion = buyer.locator('[name=pricingCurrency]')
+  assert.deepEqual(
+    await pricingRegion.locator('option').evaluateAll((options) => options.map((o) => o.value)),
+    ['EUR', 'IRR'],
+  )
+  await pricingRegion.selectOption('IRR')
+  await text(buyer.locator('.plan.standard'), '5,000,050 IRR')
   await buyer.locator('.locale').click()
-  await text(buyer.locator('.plan.standard'), '۴۵٫۰۰ EUR')
+  await text(buyer.locator('.plan.standard'), '۵٬۰۰۰٬۰۵۰ IRR')
   await buyer.locator('.locale').click()
   await buyer.setViewportSize({ width: 320, height: 880 })
   await buyer.locator('.plan-currency').scrollIntoViewIfNeeded()
   await shot(buyer, 'pricing')
-  await buyer.selectOption('[name=pricingCurrency]', 'USD')
+  await pricingRegion.selectOption('EUR')
   await buyer.setViewportSize({ width: 1366, height: 945 })
+  await staff.fill('[name=fx-IRR]', '')
+  await publish()
 
   async function submitOrder(id, code) {
     await buyer.goto(url + '/#account/new')
@@ -94,20 +96,16 @@ try {
       mimeType: 'text/plain',
       buffer: Buffer.from('word '.repeat(201)),
     })
-    await text(buyer, '$10.05')
-    assert.equal(await choice.inputValue(), 'USD')
+    await text(buyer, '€10.05')
+    assert.equal(await choice.inputValue(), 'EUR')
+    assert.deepEqual(
+      await choice.locator('option').evaluateAll((options) => options.map((o) => o.value)),
+      ['EUR', 'IRR'],
+    )
     if (code === 'EUR') {
-      for (const [unit, display] of Object.entries({
-        JPY: '1,466 JPY',
-        KWD: '3.025 KWD',
-        EUR: '9.05 EUR',
-      })) {
-        await choice.selectOption(unit)
-        await text(buyer.locator('.currency-preview'), display)
-      }
       await shot(buyer, 'euro-estimate')
     } else {
-      await buyer.locator('[name=domesticIran]').click()
+      await choice.selectOption('IRR')
       await text(buyer, 'Nava will quote the amount after review.')
       await buyer.locator('.locale').click()
       await buyer.setViewportSize({ width: 320, height: 880 })
@@ -118,22 +116,14 @@ try {
     await buyer.locator('.nava-consent input').check()
     await click(buyer, 'Submit order')
     await buyer.waitForURL('**/#account/payment/' + id)
-    await text(buyer, 'Awaiting local quote')
+    await text(buyer, code === 'EUR' ? 'Awaiting link' : 'Awaiting local quote')
     assert.equal(order(id).paymentCurrency, code)
     assert.equal(order(id).paymentMinor, null)
-    assert.equal(await choice.inputValue(), code)
+    assert.equal(await choice.count(), 0)
     assert.equal(await payNow.count(), 0)
-    if (code === 'EUR') {
-      await choice.selectOption('CAD')
-      await buyer.locator('.currency-unavailable').waitFor()
-      await click(buyer, 'Request local quote')
-      await text(buyer, 'View request #1')
-      assert.equal(order(id).paymentCurrency, 'CAD')
-      assert.equal(await payNow.count(), 0)
-      await choice.selectOption('EUR')
-    }
-    await click(buyer, 'Request local quote')
-    await buyer.getByRole('button', { name: 'Request local quote' }).waitFor({ state: 'hidden' })
+    const request = code === 'EUR' ? 'Request payment link' : 'Request local quote'
+    await click(buyer, request)
+    await buyer.getByRole('button', { name: request }).waitFor({ state: 'hidden' })
     await text(buyer, 'View request #' + id)
     assert.equal(order(id).paymentCurrency, code)
   }
@@ -148,9 +138,12 @@ try {
       .click()
     if (code === 'IRR') await staff.fill('[name=localTotal]', '۱۲۳۴۵۶۷')
     await text(staff.locator('.admin-local-summary'), display)
-    const provider = 'https://example.org/fixture/' + id
+    const provider =
+      code === 'EUR'
+        ? 'https://www.paypal.com/invoice/p/fixture-' + id
+        : 'https://example.org/fixture/' + id
     await staff.fill('[name=paymentUrl]', provider)
-    await staff.check('[name=providerConfirmed]')
+    if (code === 'IRR') await staff.check('[name=providerConfirmed]')
     await click(staff, 'Save changes')
     await text(staff, 'Changes saved')
     assert.equal(order(id).paymentMinor, minor)
@@ -166,25 +159,23 @@ try {
     assert.equal((await checkout()).headers().location, provider)
     assert.equal((await staff.request.get(url + path, { maxRedirects: 0 })).status(), 404)
     if (code === 'EUR') {
-      await text(record, '1 USD = 0.9 EUR')
+      assert.equal((await record.textContent()).includes('USD'), false)
+      await shot(buyer, 'euro-checkout')
+    } else {
       await currencies()
-      await click(staff, 'Disable EUR')
+      await staff.uncheck('[name=enable-IRR]')
       await publish()
       await click(buyer, 'Refresh')
       await text(buyer, 'Payment paused')
       assert.equal(await payNow.count(), 0)
       assert.equal((await checkout()).status(), 409)
-      await staff.selectOption('[name=addCurrency]', 'EUR')
-      await click(staff, 'Add currency')
-      await staff.fill('[name=fx-EUR]', '0.95')
+      await staff.check('[name=enable-IRR]')
+      await staff.fill('[name=fx-IRR]', '110001')
       await publish()
       await click(buyer, 'Refresh')
       await payNow.waitFor()
-      await text(record, '1 USD = 0.9 EUR')
-      await text(record, display)
       await click(nav, 'Orders')
-      await staff.locator('button.admin-row').filter({ hasText: 'EUR.txt' }).click()
-    } else {
+      await staff.locator('button.admin-row').filter({ hasText: 'IRR.txt' }).click()
       await text(record, 'Fixed quote from Nava')
       await text(record, '123,456.7 toman')
       await buyer.locator('.locale').click()
@@ -205,7 +196,7 @@ try {
       await staff.selectOption('[name=paymentStatus]', status)
       await staff.fill('[name=reference]', status + '-' + code)
       await staff.check('[name=verified]')
-      await staff.fill('[name=total]', '10.05')
+      await staff.fill('[name=total]', '10.06')
       await click(staff, 'Save changes')
       await text(staff, 'Enter the exact order total you verified with the provider.')
       await staff.fill('[name=total]', amount)
@@ -229,7 +220,7 @@ try {
     assert.equal(await buyer.locator('.event-terms').getByText(display, { exact: true }).count(), 4)
     assert.equal(order(id).paymentStatus, 'refunded')
   }
-  await checkout(1, 'EUR', '9.05', 905, '9.05 EUR')
+  await checkout(1, 'EUR', '10.05', 1005, '10.05 EUR')
   await checkout(2, 'IRR', '1234567', 1234567, '1,234,567 IRR')
   // Dashboard revenue excludes the two refunded orders and never combines unlike units.
   const paid = db.prepare(`INSERT INTO orders(userId,fileName,source,direction,plan,notes,words,price,

@@ -17,8 +17,8 @@ import {
   Ticket,
 } from 'lucide-react'
 import { planName } from '../shared/rates'
-import { orderUsdCents, paymentRoute } from '../shared/currency'
-import { CurrencyPreference, LocalAmount, MethodName, RateTerms } from './Currency'
+import { orderBaseCents, paymentRoute } from '../shared/currency'
+import { CurrencyEstimate, LocalAmount, MethodName, RateTerms } from './Currency'
 import OrderTerms, { orderName } from './OrderTerms'
 import { api } from './api'
 import './Payment.css'
@@ -44,7 +44,7 @@ export function PaymentHistory({ events, fa }) {
         {fa ? 'سوابق پرداخت' : 'Payment history'}
       </summary>
       <ol>
-        {events.map(({ kind, createdAt, currency, amountMinor, rate }, i) => (
+        {events.map(({ kind, createdAt, currency, amountMinor, rate, baseCurrency }, i) => (
           <li key={i}>
             <span>{copy[kind]?.[fa ? 1 : 0] || kind}</span>
             <time dateTime={createdAt}>
@@ -62,9 +62,9 @@ export function PaymentHistory({ events, fa }) {
                 )}
                 {' · '}
                 <MethodName currency={currency} fa={fa} />
-                {!!amountMinor && currency !== 'USD' && (
+                {!!amountMinor && currency !== baseCurrency && (
                   <div>
-                    <RateTerms {...{ currency, rate, fa }} />
+                    <RateTerms {...{ currency, rate, fa, baseCurrency }} />
                   </div>
                 )}
               </div>
@@ -84,7 +84,12 @@ export function PaymentStatus({ item, fa }) {
   if (item.offerStatus === 'declined') return fa ? 'برآورد رد شد' : 'Estimate declined'
   if (item.paymentReportedAt) return fa ? 'در حال بررسی پرداخت' : 'Payment under review'
   if (item.paymentNote) return fa ? 'نیاز به پیگیری' : 'Action required'
-  if (!item.paymentHost && !item.paymentUrl && item.paymentCurrency && item.paymentCurrency !== 'USD')
+  if (
+    !item.paymentHost &&
+    !item.paymentUrl &&
+    item.paymentCurrency &&
+    item.paymentCurrency !== item.baseCurrency
+  )
     return fa ? 'در انتظار اعلام مبلغ' : 'Awaiting local quote'
   return item.paymentHost || item.paymentUrl
     ? fa
@@ -103,9 +108,14 @@ function LockedTerms({ item, fa }) {
       <span>
         <MethodName {...{ currency, fa }} />
       </span>
-      {currency !== 'USD' && (
+      {currency !== item.baseCurrency && (
         <small>
-          <RateTerms currency={currency} rate={item.paymentRate} fa={fa} />
+          <RateTerms
+            currency={currency}
+            rate={item.paymentRate}
+            baseCurrency={item.baseCurrency}
+            fa={fa}
+          />
         </small>
       )}
     </>
@@ -115,9 +125,7 @@ function LockedTerms({ item, fa }) {
 function RequestPayment({ data, fa, busy, run, ticket }) {
   const { order: item, currencies, ticketId } = data
   const t = (en, ir) => (fa ? ir : en)
-  const current = item.paymentCurrency || 'USD'
-  const [currency, setCurrency] = useState(current)
-  const changed = currency !== current
+  const currency = item.paymentCurrency
   function request() {
     run(() =>
       api('/orders/' + item.id + '/currency', {
@@ -130,37 +138,31 @@ function RequestPayment({ data, fa, busy, run, ticket }) {
 
   return (
     <>
-      <CurrencyPreference
-        value={currency}
-        onChange={setCurrency}
+      <strong>
+        <MethodName currency={currency} fa={fa} /> · <bdi>{currency}</bdi>
+      </strong>
+      <CurrencyEstimate
+        currency={currency}
         fa={fa}
         currencies={currencies}
-        usdCents={orderUsdCents(item.price)}
-        disabled={busy}
+        baseCurrency={item.baseCurrency}
+        baseCents={orderBaseCents(item.price, item.baseCurrency)}
       />
-      {changed ? (
-        <small>
-          {t('Send your request to change your preferred currency from', 'برای تغییر ارز پرداخت از')}{' '}
-          <bdi>{current}</bdi> {t('to', 'به')} <bdi>{currency}</bdi>
-          {fa ? ' درخواست را ارسال کنید.' : '.'}
-        </small>
-      ) : (
-        <small>
-          {ticket
-            ? t(
-                'Your request is with support. Any payment link will appear here after review.',
-                'درخواست شما برای پشتیبانی ارسال شد. لینک پرداخت در صورت تأیید اینجا نمایش داده می‌شود.',
-              )
-            : t(
-                'Your order is saved. You can pay here once Nava assigns a link to this order.',
-                'سفارش ثبت شد. پس از ثبت لینک توسط نوا می‌توانید از اینجا پرداخت کنید.',
-              )}
-        </small>
-      )}
-      {(!ticket || changed) && (
+      <small>
+        {ticket
+          ? t(
+              'Your request is with support. Any payment link will appear here after review.',
+              'درخواست شما برای پشتیبانی ارسال شد. لینک پرداخت در صورت تأیید اینجا نمایش داده می‌شود.',
+            )
+          : t(
+              'Your order is saved. You can pay here once Nava assigns a link to this order.',
+              'سفارش ثبت شد. پس از ثبت لینک توسط نوا می‌توانید از اینجا پرداخت کنید.',
+            )}
+      </small>
+      {!ticket && (
         <button className="btn" disabled={busy} onClick={request}>
           <Ticket size={17} />
-          {currency === 'USD'
+          {currency === item.baseCurrency
             ? t('Request payment link', 'درخواست لینک پرداخت')
             : t('Request local quote', 'درخواست قیمت به ارز انتخابی')}
         </button>
@@ -195,7 +197,7 @@ function PaymentActions({ data, fa, busy, run }) {
     item.paymentHost &&
     (!item.paymentMinor ||
       item.paymentMethod !== paymentRoute(currency) ||
-      !Object.hasOwn(data.currencies || { USD: '1' }, currency))
+      !Object.hasOwn(data.currencies, currency))
   return (
     <>
       <div className={'pay-icon ' + (settled ? 'settled' : '')}>
@@ -493,7 +495,11 @@ export default function Payment({ id, fa, settings, refresh }) {
                 <div>
                   {t('Base price', 'مبلغ پایه سفارش')}
                   <strong dir="ltr">
-                    <span>${item.price.toFixed(2)}</span> USD
+                    <span>
+                      {item.baseCurrency === 'EUR' ? '€' : '$'}
+                      {item.price.toFixed(2)}
+                    </span>{' '}
+                    {item.baseCurrency}
                   </strong>
                 </div>
               </div>

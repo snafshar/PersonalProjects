@@ -6,7 +6,7 @@ import { queueNotice, createMailService } from './mail-queue.mjs'
 import { requestedCurrency, paymentApi, customerOrder } from './payments.mjs'
 import { HttpError, field, readJson } from './http.mjs'
 export { HttpError, field, readJson } from './http.mjs'
-import { estimateFor, fixedPlans, allPlans } from '../shared/rates.js'
+import { priceDetails, estimateFor, fixedPlans, allPlans } from '../shared/rates.js'
 import { proposalApi } from './proposals.mjs'
 import { blogAdmin, setupBlog } from './blog.mjs'
 import { contactAdmin, setupContact, submitContact } from './contact.mjs'
@@ -60,6 +60,9 @@ async function documentInput(req, db, submit = false) {
   const input = await readJson(req, uploadLimit)
   const { direction, plan = 'standard' } = input
   validatedPair(input, getSettings(db))
+  if (input.baseCurrency !== undefined && input.baseCurrency !== 'EUR')
+    throw new HttpError(409, 'Review the current euro estimate before continuing.')
+  if (input.paymentCurrency !== undefined) requestedCurrency(input.paymentCurrency)
   if (!(submit ? fixedPlans : allPlans).includes(plan))
     throw new HttpError(400, 'Choose a language direction and a translation plan.')
   if (submit) requireConsent(input, getSettings(db))
@@ -199,8 +202,15 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
 
     if (key === 'POST /api/estimate') {
       return limit(req, 'uploads', async () => {
-        const { words, plan } = await documentInput(req, db)
-        return { words, ...estimateFor(getSettings(db), plan, words) }
+        const { words, plan, direction, input } = await documentInput(req, db)
+        const settings = getSettings(db)
+        validatedPair(input, settings)
+        return {
+          words,
+          settingsRevision: settings.revision,
+          baseCurrency: 'EUR',
+          ...estimateFor(settings, plan, words, direction),
+        }
       })
     }
 
@@ -270,9 +280,10 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
           if (!settings.ordersOpen) throw new HttpError(403, 'New orders are paused.')
           requireConsent(input, settings)
           const { sourceName, targetName } = validatedPair(input, settings)
-          const { price, hours, certificate } = estimateFor(settings, plan, words)
+          const { price, hours, certificate } = estimateFor(settings, plan, words, direction)
+          const rates = priceDetails(settings, plan, direction, words)
           if (
-            input.quoteCents !== words * settings.cents[plan] ||
+            input.quoteCents !== rates.cents ||
             input.quoteHours !== hours ||
             input.certificate !== certificate
           )
@@ -283,8 +294,8 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
           const currency = requestedCurrency(input.paymentCurrency)
           const order = db
             .prepare(
-              `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,paymentCurrency,paymentMethod,sourceName,targetName)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING ${orderFields}`,
+              `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,paymentCurrency,paymentMethod,sourceName,targetName,baseCurrency,pricingSnapshot)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'EUR',?) RETURNING ${orderFields}`,
             )
             .get(
               user.id,
@@ -303,6 +314,7 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
               paymentRoute(currency),
               sourceName,
               targetName,
+              JSON.stringify({ ...rates, planCents: settings.cents[plan] }),
             )
           queueNotice(db, 'order.received', order)
           res.statusCode = 201

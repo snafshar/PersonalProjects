@@ -163,7 +163,7 @@ function create(db, actor, input) {
       language === 'fa'
         ? `لطفاً لینک پرداخت سفارش شماره ${orderId} را در حساب من قرار دهید.`
         : `Please add the payment link for order #${orderId} to my account.`
-    if (order.paymentCurrency !== 'USD')
+    if (order.paymentCurrency)
       body +=
         ' ' + (language === 'fa' ? 'ارز درخواستی' : 'Requested currency') + ' · ' + order.paymentCurrency
   }

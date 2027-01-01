@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  ratesForOrder,
   currencyCodes,
   minorDigits,
   orderUsdCents,
@@ -8,6 +9,8 @@ import {
   decimalMinor,
   formatMinor,
   convertUsd,
+  convertBase,
+  orderBaseCents,
   paymentRoute,
   tomanEquivalent,
 } from '../shared/currency.js'
@@ -100,4 +103,26 @@ test('legacy USD orders keep their exact price without rounding malformed totals
     String(Number.MAX_SAFE_INTEGER),
   )
   assert.throws(() => convertUsd(1, 'JPY', '0.1'))
+})
+
+test('EUR base stays exactly at par and Iran rates are per euro', () => {
+  assert.equal(orderBaseCents(12.05), 1205)
+  assert.equal(convertBase(1205, 'EUR', '1'), 1205)
+  assert.throws(() => convertBase(1205, 'EUR', '1.1'))
+  assert.equal(convertBase(1250, 'IRR', '100001'), 1250013)
+  assert.equal(convertBase(1250, 'EUR', '0.91', 'USD'), 1138)
+  assert.throws(() => orderBaseCents(1.001))
+  assert.throws(() => orderBaseCents(12.05, 'IRR'))
+})
+
+test('legacy settlement honors the Iran switch without confusing USD and EUR rates', () => {
+  const old = { baseCurrency: 'USD' }
+  const settings = { currencies: { EUR: '1', IRR: '950000' }, legacyCurrencies: { USD: '1' } }
+  assert.deepEqual(ratesForOrder(settings, old), { USD: '1', EUR: null, IRR: null })
+  settings.legacyCurrencies.IRR = '812345'
+  settings.legacyCurrencies.EUR = '0.91'
+  assert.deepEqual(ratesForOrder(settings, old), { USD: '1', EUR: null, IRR: null })
+  delete settings.currencies.IRR
+  assert.ok(!Object.hasOwn(ratesForOrder(settings, old), 'IRR'))
+  assert.equal(settings.legacyCurrencies.IRR, '812345')
 })

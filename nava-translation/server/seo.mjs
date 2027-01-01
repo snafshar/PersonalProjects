@@ -1,4 +1,5 @@
-import { allPlans, planName } from '../shared/rates.js'
+import { initialPair, pairLabel } from '../shared/languages.js'
+import { allPlans, planName, priceDetails } from '../shared/rates.js'
 import {
   englishPath,
   isFarsi,
@@ -98,6 +99,7 @@ function feed(origin, posts, fa, brand) {
 function schema({ settings, fa, route, posts, post }, origin, url, title, description, image) {
   const lang = fa ? 'fa' : 'en'
   const key = fa ? 'Fa' : 'En'
+  const direction = initialPair(settings)
   const org = { '@id': origin + '/#organization' }
   const site = { '@id': origin + '/#website' }
   const type =
@@ -200,15 +202,17 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
             ? fa
               ? 'پیشنهاد قیمت و زمان برای درخواست فوری یا سازمانی'
               : 'Request a price and turnaround for urgent or organizational work'
-            : undefined,
+            : pairLabel({ direction }, fa),
         url: url + '#pricing',
         priceSpecification:
           name === 'custom'
             ? undefined
             : {
                 '@type': 'UnitPriceSpecification',
-                priceCurrency: 'USD',
-                price: (settings.cents[name] / 100).toFixed(2),
+                priceCurrency: 'EUR',
+                price: priceDetails(settings, name, direction)
+                  .unit.toFixed(6)
+                  .replace(/(\.\d{2}\d*?)0+$/, '$1'),
                 unitText: fa ? 'کلمه مبدأ' : 'source word',
               },
       }))

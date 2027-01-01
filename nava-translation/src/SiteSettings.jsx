@@ -1,3 +1,4 @@
+import LanguagePricing from './LanguagePricing'
 import { LanguageSettings } from './Languages'
 import CurrencySettings, { CurrencyReview, changedCurrencies, validRate } from './CurrencySettings'
 import SearchPreview from './SearchPreview'
@@ -7,7 +8,15 @@ import { api } from './api'
 import { Policy } from './Policies'
 import './SiteSettings.css'
 
-import { fixedPlans as plans, allPlans, planName, estimateFor, duration } from '../shared/rates'
+import {
+  fixedPlans as plans,
+  allPlans,
+  planName,
+  estimateFor,
+  duration,
+  defaultLanguagePricing,
+  validateLanguagePricing,
+} from '../shared/rates'
 const hex = /^#[0-9a-f]{6}$/i
 const lists = ['stepsEn', 'stepsFa', 'faqEn', 'faqFa']
 const keys = [
@@ -40,7 +49,8 @@ const keys = [
 function edit(settings) {
   return {
     ...settings,
-    currencies: settings.currencies ?? { USD: '1' },
+    languagePricing: settings.languagePricing ?? defaultLanguagePricing,
+    currencies: settings.currencies ?? { EUR: '1' },
     rates: Object.fromEntries(plans.map((k) => [k, (settings.cents[k] / 100).toFixed(2)])),
   }
 }
@@ -77,7 +87,12 @@ function changes(base, draft) {
       patch.certificates[key] = draft.certificates[key]
     }
   }
-  if (changedCurrencies(base.currencies ?? { USD: '1' }, draft.currencies).length) {
+  if (
+    JSON.stringify(base.languagePricing ?? defaultLanguagePricing) !==
+    JSON.stringify(draft.languagePricing)
+  )
+    patch.languagePricing = draft.languagePricing
+  if (changedCurrencies(base.currencies ?? { EUR: '1' }, draft.currencies).length) {
     patch.currencies = draft.currencies
   }
   return patch
@@ -109,7 +124,10 @@ function PlanSettings({ fa, draft, update }) {
         const custom = id === 'custom'
         const label = planName(id, fa)
         const sample =
-          !custom && validTiming(draft.turnaround[id]) && Number(draft.rates[id]) > 0
+          !custom &&
+          validTiming(draft.turnaround[id]) &&
+          Number(draft.rates[id]) >= 0.01 &&
+          Number(draft.rates[id]) <= 1000
             ? estimateFor(
                 { ...draft, cents: { [id]: Math.round(Number(draft.rates[id]) * 100) } },
                 id,
@@ -148,10 +166,10 @@ function PlanSettings({ fa, draft, update }) {
               <>
                 <div className="site-plans">
                   <label className="field">
-                    {t('USD per word', 'دلار به ازای هر کلمه')}
+                    {t('EUR per word', 'یورو به ازای هر کلمه')}
                     <input
                       name={'rate-' + id}
-                      aria-label={label + ' · ' + t('USD per word', 'دلار به ازای هر کلمه')}
+                      aria-label={label + ' · ' + t('EUR per word', 'یورو به ازای هر کلمه')}
                       required
                       type="number"
                       dir="ltr"
@@ -187,8 +205,8 @@ function PlanSettings({ fa, draft, update }) {
                 </div>
                 {sample && (
                   <small>
-                    {t('Estimate for 2,000 words', 'برآورد برای ۲٬۰۰۰ کلمه')} ·{' '}
-                    <bdi dir="ltr">${sample.price.toFixed(2)}</bdi> · {duration(sample.hours, fa)}
+                    {t('Base estimate for 2,000 words', 'برآورد پایه برای ۲٬۰۰۰ کلمه')} ·{' '}
+                    <bdi dir="ltr">€{sample.price.toFixed(2)}</bdi> · {duration(sample.hours, fa)}
                   </small>
                 )}
               </>
@@ -451,6 +469,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
       ['ordersOpen', 'signupOpen', 'showPrices', 'cents', 'turnaround', 'certificates'],
     ],
     ['languages', fa ? 'زبان‌های ترجمه' : 'Languages', ['disabledLanguages', 'allowUnlisted']],
+    ['language-pricing', fa ? 'قیمت‌گذاری زبان‌ها' : 'Language pricing', ['languagePricing']],
     ['currencies', fa ? 'ارزها' : 'Currencies', ['currencies']],
     [
       'social',
@@ -553,8 +572,8 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
       setTab('service')
       return setError(
         fa
-          ? 'نرخ با دو رقم اعشار، از ۰٫۰۱ تا ۱۰۰۰ دلار وارد کنید.'
-          : 'Use USD rates from $0.01 to $1,000 with up to two decimals.',
+          ? 'نرخ با دو رقم اعشار، از ۰٫۰۱ تا ۱۰۰۰ یورو وارد کنید.'
+          : 'Use EUR rates from €0.01 to €1,000 with up to two decimals.',
       )
     }
     if (plans.some((k) => !validTiming(draft.turnaround[k]))) {
@@ -564,6 +583,12 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
           ? 'حداقل ساعت را بین ۱ و ۸۷۶۰ و ظرفیت روزانه را بین ۱ و ۱٬۰۰۰٬۰۰۰ کلمه به صورت عدد صحیح وارد کنید.'
           : 'Enter whole numbers from 1 to 8,760 for minimum hours and 1 to 1,000,000 for daily word capacity.',
       )
+    }
+    try {
+      validateLanguagePricing(draft.languagePricing)
+    } catch (e) {
+      setTab('language-pricing')
+      return setError(fa ? 'برای هر نرخ زبان یک عدد صحیح از ۲۵ تا ۵۰۰ وارد کنید.' : e.message)
     }
     if (Object.entries(draft.currencies).some(([code, rate]) => !validRate(code, rate))) {
       setTab('currencies')
@@ -702,6 +727,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
           </div>
         )}
         {tab === 'languages' && <LanguageSettings {...{ fa, draft, update }} />}
+        {tab === 'language-pricing' && <LanguagePricing {...{ fa, draft, update }} />}
         {tab === 'currencies' && (
           <CurrencySettings
             fa={fa}
@@ -892,7 +918,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
           close={() => setConfirming(false)}
           publish={publish}
           topics={changedTitles}
-          before={base.currencies ?? { USD: '1' }}
+          before={base.currencies ?? { EUR: '1' }}
           after={patch.currencies}
           version={ruleChange ? base.rulesVersion + 1 : null}
         />

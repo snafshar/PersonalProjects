@@ -59,7 +59,7 @@ Check the language direction, file, plan and total before submitting. Include sp
 
 ## 6. Prices and payment links
 
-Base prices are in US dollars. Submission does not itself charge your account. Use the payment link for your order and confirm the amount, currency and payee before authorizing payment. If the link is missing, the details differ or a payment appears to have failed, contact support before trying again. Do not send passwords, card details or one-time codes in messages.
+New estimates and budgets are in euros (EUR). Submission does not itself charge your account. Use the payment link for your order and confirm the amount, currency and payee before authorizing payment. If the link is missing, the details differ or a payment appears to have failed, contact support before trying again. Do not send passwords, card details or one-time codes in messages.
 
 An external payment provider may process the payment under its own terms and privacy policy. Your bank or provider may apply conversion charges or other fees. Keep the receipt and allow time for payment confirmation. A link or redirect alone is not proof of settlement.
 
@@ -117,7 +117,7 @@ const baseRulesFa = `این مقررات مربوط به حساب کاربری،
 
 ## ۶. قیمت و پیوند پرداخت
 
-قیمت‌های پایه به دلار آمریکا هستند. هنگام ثبت سفارش وجهی برداشت نمی‌شود. از پیوند پرداخت همان سفارش استفاده کنید و پیش از تأیید، مبلغ، واحد پول و دریافت‌کننده را بررسی کنید. اگر پیوند در دسترس نیست، مشخصات تفاوت دارد یا به نظر می‌رسد پرداخت ناموفق بوده، پیش از تلاش دوباره با پشتیبانی تماس بگیرید. هرگز رمز عبور، اطلاعات کارت یا کد یک‌بارمصرف را در پیام‌ها نفرستید.
+برآوردها و بودجه سفارش‌های جدید به یورو (EUR) هستند. هنگام ثبت سفارش وجهی برداشت نمی‌شود. از پیوند پرداخت همان سفارش استفاده کنید و پیش از تأیید، مبلغ، واحد پول و دریافت‌کننده را بررسی کنید. اگر پیوند در دسترس نیست، مشخصات تفاوت دارد یا به نظر می‌رسد پرداخت ناموفق بوده، پیش از تلاش دوباره با پشتیبانی تماس بگیرید. هرگز رمز عبور، اطلاعات کارت یا کد یک‌بارمصرف را در پیام‌ها نفرستید.
 
 ممکن است ارائه‌دهنده مستقلی پرداخت را طبق شرایط و سیاست حریم خصوصی خود پردازش کند. بانک یا ارائه‌دهنده پرداخت ممکن است بابت تبدیل ارز یا خدمات دیگر کارمزد بگیرد. رسید را نگه دارید و برای تأیید پرداخت فرصت دهید. مشاهده پیوند یا بازگشت از درگاه به‌تنهایی نشانه تسویه نیست.
 
@@ -157,7 +157,7 @@ With Standard, Professional, Express and Premium, we multiply the readable sourc
 
 ## Custom proposals and acceptance
 
-For urgent or organizational work, provide the scope, language direction, local deadline and time zone. Only submit material you are authorized to share. You may include an organization, a file, a proposed budget and certificate requirements. A requested deadline, budget or Standard estimate does not commit either party to that price or schedule. Staff can decline the request or quote a total in US dollars, expected turnaround and scope. A revised proposal replaces any earlier unaccepted quote.
+For urgent or organizational work, provide the scope, language direction, local deadline and time zone. Only submit material you are authorized to share. You may include an organization, a file, a proposed budget and certificate requirements. A requested deadline, budget or Standard estimate does not commit either party to that price or schedule. Staff can decline the request or quote a total in euros, expected turnaround and scope. A revised proposal replaces any earlier unaccepted quote.
 
 Review the latest quote, including any certificate and instructions, before accepting. We record the current rules version and your acceptance at submission and again when you accept a quote. Acceptance creates an order. Use only the payment link assigned by staff to that order. Contact support if your deadline or requirements change. The same cancellation, correction, payment and privacy terms apply. We store proposals, attached files, review details and accepted quotes to assess and fulfill the request, even if an inquiry does not become an order. Authorized staff may review them. Contact form details and messages are stored to handle your inquiry.
 
@@ -173,7 +173,7 @@ export const planRulesFa = `## برآورد هزینه و زمان تحویل
 
 ## درخواست سفارشی و پذیرش پیشنهاد
 
-برای کار فوری یا سازمانی، محدوده کار، جهت ترجمه، مهلت محلی و منطقه زمانی را مشخص کنید. فقط مطالبی را ارسال کنید که اجازه اشتراک‌گذاری آن‌ها را دارید. می‌توانید نام سازمان، فایل، بودجه پیشنهادی و نیاز به گواهی را هم وارد کنید. مهلت درخواستی، بودجه یا برآورد طرح استاندارد برای هیچ‌یک از طرفین تعهدی به قیمت یا زمان مشخص ایجاد نمی‌کند. نوا می‌تواند درخواست را رد کند یا هزینه کل به دلار آمریکا، زمان تقریبی و محدوده کار را پیشنهاد دهد. پیشنهاد اصلاح‌شده جایگزین پیشنهاد قبلیِ پذیرفته‌نشده می‌شود.
+برای کار فوری یا سازمانی، محدوده کار، جهت ترجمه، مهلت محلی و منطقه زمانی را مشخص کنید. فقط مطالبی را ارسال کنید که اجازه اشتراک‌گذاری آن‌ها را دارید. می‌توانید نام سازمان، فایل، بودجه پیشنهادی و نیاز به گواهی را هم وارد کنید. مهلت درخواستی، بودجه یا برآورد طرح استاندارد برای هیچ‌یک از طرفین تعهدی به قیمت یا زمان مشخص ایجاد نمی‌کند. نوا می‌تواند درخواست را رد کند یا هزینه کل به یورو، زمان تقریبی و محدوده کار را پیشنهاد دهد. پیشنهاد اصلاح‌شده جایگزین پیشنهاد قبلیِ پذیرفته‌نشده می‌شود.
 
 پیش از پذیرش، آخرین پیشنهاد، وضعیت گواهی و توضیحات را بررسی کنید. نسخه جاری مقررات و زمان موافقت شما هنگام ارسال درخواست و هنگام پذیرش پیشنهاد ثبت می‌شود. با پذیرش پیشنهاد، سفارش ایجاد می‌شود. فقط از پیوند پرداختی که مسئول نوا به همان سفارش اختصاص می‌دهد استفاده کنید. در صورت تغییر مهلت یا شرایط با پشتیبانی تماس بگیرید. همان شرایط لغو، اصلاح، پرداخت و حریم خصوصی اعمال می‌شود. برای ارزیابی و انجام کار، درخواست‌ها، فایل‌های پیوست، جزئیات بررسی و پیشنهادهای پذیرفته‌شده را نگه می‌داریم. حتی اگر سفارشی ثبت نشود درخواست و پیوست‌ها برای کارکنان مجاز قابل بررسی است. اطلاعات تماس و متن پیام‌ها نیز برای پاسخ‌گویی ذخیره می‌شود.
 
@@ -183,28 +183,28 @@ export const planRulesFa = `## برآورد هزینه و زمان تحویل
 
 گواهی نوا سابقه ارائه خدمات ترجمه است. اعتبار ترجمه رسمی یا سوگندخورده، تأیید دولتی یا محضری ندارد، اصالت سند مبدأ را تأیید نمی‌کند و پذیرش آن تضمین نمی‌شود. به‌ویژه برای مهاجرت، امور قضایی، پذیرش دانشگاهی و کاربردهای تابع مقررات، شرایط مرجع دریافت‌کننده را پیش از سفارش بررسی کنید.`
 
-export const paymentRulesEn = `## Payment currency and local quotes
+export const paymentRulesEn = `## Language pricing and euro payments
 
-USD is the base for plan prices, budgets and Custom quotes. Choose a payment currency regardless of your language. Availability depends on the payment provider and applicable requirements. A currency request does not guarantee a payment option. Converted estimates use the displayed rate per US dollar and round once to the nearest payment unit, with half units rounded up. Without a rate you can request a separate local total. Neither the estimate nor the request authorizes a payment.
+For each fixed plan we apply the source and target language percentages to the base rate. A rate for a specific direction replaces both percentages. The price uses the readable source word count, with the total rounded once to the nearest euro cent, half up, and a one-cent minimum. Review the displayed rate and total when changing languages. Outside Iran, payment is in euros (EUR) through the link assigned to your order. This can be a PayPal invoice where available. Your bank may convert your funds. Select where you are ordering from before submission. For a correction, contact support before paying. Existing agreed prices and completed payments retain their original currency.
 
 Check Payment details for the method, currency, exact total and rate or individual quote assigned to this order. This total stays fixed while the link is active. A replacement quote requires a fresh link. Pay only once, through the current link in your account. Stop if the payee, method, currency or total differs. If you may have paid, report the provider reference and wait for staff verification before trying again. Your bank or provider may charge additional fees or convert funds independently. Any full refund is verified against the original amount and payment currency. Bank fees, timing and exchange differences are outside Nava’s control.
 
 ## Domestic payments in Iran
 
-Where available, select domestic payment in Iranian rials (IRR) to request a local provider that accepts Iranian bank cards without Visa or Mastercard. One toman equals ten rials. The exact rial amount is binding. Check the unit on the provider page and the matching toman equivalent before authorizing. If the amounts cannot be matched exactly, contact support. Domestic checkout requires a compatible provider and compliance with applicable requirements.
+For orders from Iran, select Iran when ordering. Payment is in Iranian rials (IRR) through a compatible domestic provider, subject to availability and applicable requirements. No Visa or Mastercard is needed for this route. The estimate uses the displayed rials per euro and rounds once to whole rials, half up. If no rate is shown, request an individual rial quote. The assigned rial total is binding. One toman equals ten rials. Check the unit and total on the provider page before paying.
 
 ## Account notifications
 
 When enabled, Nava sends service updates about orders, quotes, payment checks, delivery and support to the account email and authorized staff. The mail provider processes the recipient address and message for delivery. We retain a delivery log to follow up on failed messages. Manage language and email alerts in Personal information. Delivery can be delayed or fail. Check your private account for the latest terms, payment link and documents. Never send payment credentials by email.`
-export const paymentRulesFa = `## ارز پرداخت و پیشنهاد مبلغ محلی
+export const paymentRulesFa = `## نرخ زبان‌ها و پرداخت به یورو
 
-مبنای قیمت طرح‌ها، بودجه و پیشنهادهای سفارشی دلار آمریکا است. ارز پرداخت را مستقل از زبان سایت انتخاب کنید. امکان پرداخت به خدمات درگاه و الزامات مربوط بستگی دارد و درخواست یک ارز به معنای پذیرش آن نیست. برای برآورد، نرخ نمایش‌داده‌شده به ازای هر دلار را به کار می‌بریم و مبلغ کل را یک بار به نزدیک‌ترین واحد قابل پرداخت گرد می‌کنیم. نیم واحد به بالا گرد می‌شود. اگر نرخی ثبت نشده باشد، می‌توانید مبلغ جداگانه‌ای به ارز محلی درخواست کنید. برآورد یا درخواست به معنای اجازه برداشت وجه نیست.
+برای هر طرح با نرخ ثابت، ضریب زبان مبدأ و ضریب زبان مقصد در نرخ پایه ضرب می‌شوند. اگر برای جهت ترجمه نرخ اختصاصی تعیین شده باشد، همان نرخ جایگزین هر دو ضریب می‌شود. مبلغ کل بر پایه تعداد واژه‌های خوانای متن مبدأ محاسبه و یک‌بار به نزدیک‌ترین سنت یورو گرد می‌شود. نیم سنت به بالا گرد می‌شود و حداقل مبلغ یک سنت است. پس از تغییر زبان‌ها نرخ و مبلغ کل را بررسی کنید. خارج از ایران، پرداخت به یورو (EUR) با لینک اختصاصی سفارش انجام می‌شود. در صورت دسترسی ممکن است این لینک مربوط به صورت‌حساب پی‌پال باشد. بانک شما ممکن است وجه را تبدیل کند. محل ثبت سفارش را پیش از ارسال انتخاب کنید و برای اصلاح آن پیش از پرداخت با پشتیبانی تماس بگیرید. قیمت‌های توافق‌شده و پرداخت‌های قبلی با واحد پول اصلی خود ثبت می‌مانند.
 
 روش، ارز، مبلغ دقیق و نرخ یا پیشنهاد اختصاصی سفارش را در جزئیات پرداخت ببینید. مبلغ تا زمان اعتبار لینک ثابت می‌ماند. پیشنهاد جدید به لینک تازه نیاز دارد. فقط یک بار و از طریق لینک جاری در حساب خود پرداخت کنید. در صورت تفاوت دریافت‌کننده، روش، واحد پول یا مبلغ، پرداخت نکنید. اگر احتمال می‌دهید وجه کسر شده است، شناسه تراکنش را ثبت کنید و پیش از تلاش دوباره منتظر بررسی تیم نوا بمانید. بانک یا درگاه ممکن است کارمزد جداگانه دریافت کند یا وجه را تبدیل کند. بازپرداخت کامل با مبلغ و ارز پرداخت اولیه تطبیق داده می‌شود. کارمزد، زمان واریز بانکی و اختلاف نرخ تبدیل در اختیار نوا نیست.
 
 ## پرداخت داخلی ایران
 
-در صورت دسترسی، گزینه پرداخت داخلی به ریال ایران (IRR) را انتخاب کنید تا درگاه محلی سازگار با کارت بانکی ایران و بدون نیاز به ویزا یا مسترکارت درخواست شود. هر تومان ده ریال است. ملاک تسویه مبلغ دقیق ریالی است. پیش از تأیید، واحد پول درگاه و معادل تومانی را بررسی کنید. اگر مبالغ دقیقاً برابر نیستند با پشتیبانی تماس بگیرید. پرداخت داخلی به درگاه سازگار و رعایت الزامات مربوط بستگی دارد.
+برای سفارش از ایران، هنگام ثبت سفارش گزینه ایران را انتخاب کنید. پرداخت به ریال ایران (IRR) از طریق درگاه داخلی سازگار و با رعایت الزامات مربوط و در صورت دسترسی انجام می‌شود. این روش نیازی به ویزا یا مسترکارت ندارد. برآورد با نرخ نمایش‌داده‌شده ریال به ازای یک یورو محاسبه و یک بار به نزدیک‌ترین ریال گرد می‌شود. نیم ریال به بالا گرد می‌شود. اگر نرخی نمایش داده نشد، مبلغ ریالی جداگانه درخواست کنید. ملاک پرداخت مبلغ نهایی به ریال است. هر تومان ده ریال است. پیش از پرداخت مبلغ و واحد پول درگاه را بررسی کنید.
 
 ## اعلان‌های حساب
 
@@ -227,7 +227,7 @@ AI tools can omit text, introduce errors or change meaning. Check the translatio
 
 You may request translation from any source language to another language. Identify the source and target languages accurately. For a language missing from the list, use the unlisted option where available or contact us. Specify the dialect, region, writing system and any text to leave unchanged. For several source or target languages, describe the full scope in a Custom proposal.
 
-A language selection or estimate does not guarantee availability. Text extraction and word boundaries vary by script, especially where words are written without spaces. The count, price and delivery time may need review. Confirm the scope, final price and any firm deadline before paying. Your website language and preferred payment currency are separate choices.`
+A language selection or estimate does not guarantee availability. Text extraction and word boundaries vary by script, especially where words are written without spaces. The count, price and delivery time may need review. Confirm the scope, final price and any firm deadline before paying. The language of the website does not determine your billing location.`
 
 export const globalRulesFa = `## استفاده از هوش مصنوعی و دستورهای شما
 
@@ -241,7 +241,7 @@ ${aiDisclaimerFa}
 
 می‌توانید ترجمه از هر زبان به زبان دیگری را درخواست کنید. زبان‌های مبدأ و مقصد را دقیق انتخاب کنید. اگر زبانی در فهرست نیست، در صورت امکان از گزینه زبان دیگر استفاده کنید یا با ما تماس بگیرید. گویش، منطقه، خط و بخش‌هایی را که باید بدون تغییر بمانند مشخص کنید. اگر سند چند زبان مبدأ یا مقصد دارد، محدوده کار را در درخواست سفارشی توضیح دهید.
 
-انتخاب زبان یا دریافت برآورد به معنی تضمین انجام سفارش نیست. استخراج متن و تشخیص مرز واژه‌ها در خط‌های مختلف، به‌ویژه در زبان‌هایی که میان واژه‌ها فاصله نمی‌گذارند، متفاوت است. ممکن است تعداد واژه‌ها، قیمت و زمان تحویل به بررسی نیاز داشته باشد. پیش از پرداخت، محدوده کار، مبلغ نهایی و هر مهلت قطعی را تأیید کنید. زبان وب‌سایت و ارز پرداخت را جداگانه انتخاب می‌کنید.`
+انتخاب زبان یا دریافت برآورد به معنی تضمین انجام سفارش نیست. استخراج متن و تشخیص مرز واژه‌ها در خط‌های مختلف، به‌ویژه در زبان‌هایی که میان واژه‌ها فاصله نمی‌گذارند، متفاوت است. ممکن است تعداد واژه‌ها، قیمت و زمان تحویل به بررسی نیاز داشته باشد. پیش از پرداخت، محدوده کار، مبلغ نهایی و هر مهلت قطعی را تأیید کنید. زبان وب‌سایت تعیین‌کننده محل ثبت سفارش نیست.`
 
 export const rulesEn = [globalRulesEn, baseRulesEn, planRulesEn, paymentRulesEn].join('\n\n')
 export const rulesFa = [globalRulesFa, baseRulesFa, planRulesFa, paymentRulesFa].join('\n\n')

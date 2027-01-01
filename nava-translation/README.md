@@ -1,4 +1,4 @@
-# Nava 2.0
+# Nava 2.1
 
 Nava accepts document translation requests between any two languages. Its English and Persian interfaces support both reading directions. Customers can estimate price and turnaround before registration, order a fixed plan or request a Custom quote, download their files and exchange support messages. The language switch changes the interface and reading direction independently of the selected translation direction.
 
@@ -6,20 +6,35 @@ Nava accepts document translation requests between any two languages. Its Englis
 
 Staff manage translations through the bilingual control panel. Customers pay through a link assigned by staff to their specific order. Staff verify the transaction with the payment provider and update its status manually. Nava can send transactional email through your SMTP provider. It does not collect card data, transfer funds, issue refunds or generate translations.
 
+## Language-based pricing
+
+Every new plan, proposal budget and quote is denominated in **euros**. The Standard, Professional, Express and Premium base prices start at €0.05, €0.08, €0.12 and €0.16 per readable source word. These are new euro prices. The update carries forward the numerical plan settings without assuming a market exchange rate.
+
+In **Control panel → Site settings → Language pricing**, select the source and destination and adjust either percentage or set a special rate for just that direction. Use whole percentages from 25 to 500. A direction-specific override replaces both percentages, so 100% can be used to return one direction to the plan’s base rate. Editing the opposite direction is independent. A Custom project with a file shows the Standard reference for that pair while its actual quote is agreed separately.
+
+| Default language group | Percentage when selected as source or target |
+| --- | ---: |
+| Chinese (including configured Chinese varieties), Japanese, Korean | 120% |
+| Arabic (including configured Arabic varieties), Hebrew, Thai, Vietnamese | 110% |
+| Unlisted languages and dialects | 125% |
+| Other catalogue entries | 100% |
+
+These are editable starting prices. For 1,000 Standard words, English to Persian costs €50, French to Japanese costs €60 and Japanese to Arabic costs €66. A 150% override for Japanese to Arabic sets that example to €75. The server counts the source again, applies the percentages to the entire order in integer arithmetic and rounds once to cents, half up, with a one-cent minimum for a nonempty order. Each submitted fixed-plan order stores the original calculation. Rate changes leave past orders intact. A stale price must be reviewed before submission.
+
 ## Version 2
 
 - Choose a source and target by English, Persian or local name, or by language code. The [catalogue](shared/languages.js) includes 346 languages and variants. Customers can type an unlisted language or dialect on either side. **Site settings → Languages** controls the catalogue and unlisted requests. Check actual availability before committing to a job. Existing orders keep their languages if the selection later changes.
 - The cream homepage pairs the two languages with illustrated postage stamps. There are 32 landmark illustrations, some shared by regional variants. Other languages get a globe stamp with their name and initial. Blog articles stay in the standalone journal.
 - Document counts use Unicode word segmentation. Changing the source after upload refreshes the count, price and time. The server independently checks the file and terms when the customer submits.
 - The bilingual rules explain that AI may be used for up to 100% of translation unless the customer limits or prohibits it in the notes. Read those instructions before accepting work or assigning a payment link. The ordering application does not send documents to an AI service. The translation team is responsible for respecting the agreed limits.
-- If the scope, AI limits or language pair change the estimate, use **Orders → Propose a different price or delivery time**. Enter the full revised USD price, hours and reason. Customers review the latest offer in **Payment details**. An open or declined revision pauses checkout. Acceptance records the current rules version and updates the total. Only then can staff assign a payment link. For Custom, agree on the scope and price in **Custom proposals**.
+- If the scope, AI limits or language pair change the estimate, use **Orders → Propose a different price or delivery time**. Enter the full revised price in the displayed base currency, hours and reason. Customers review the latest offer in **Payment details**. An open or declined revision pauses checkout. Acceptance records the current rules version and updates the total. Only then can staff assign a payment link. For Custom, agree on the scope and price in **Custom proposals**.
 - **Control panel → Database** supports record search, record creation, protected editing and deletion, scoped CSV downloads and encrypted recovery copies. See [data management and recovery](docs/database.md).
 
-### Upgrading from version 1
+### Upgrading from a previous version
 
-The `nava-v1` tag preserves the earlier source. Before upgrading, stop writes and take a verified SQLite snapshot with the SQLite backup API or the CLI's `.backup` command. Keep it outside the repository and web root. Try the upgrade on a private copy first. Install dependencies, run the build, then start with the correct `DATA_DIR`. The migration checks foreign keys before committing, expands language storage, preserves user roles, existing orders and historical consent, and adds a new bilingual rules version. Review any customized copy and confirm site settings, administrator access, order history and file downloads before opening to traffic.
+The `nava-v1` and `nava-v2` tags preserve earlier releases. Before upgrading, stop writes and take a verified SQLite snapshot with the SQLite backup API or the CLI's `.backup` command. Keep it outside the repository and web root. Try the upgrade on a private copy first. Install dependencies, run the build, then start with the correct `DATA_DIR`. The migration checks foreign keys before committing, expands language storage, preserves user roles, existing orders and historical consent, and adds a new bilingual rules version. Review any customized copy and confirm site settings, administrator access, order history and file downloads before opening to traffic.
 
-To roll back, stop the service, preserve the current database separately, then use the previous release with a copy of the pre-upgrade snapshot in a clean data directory. Reconcile any activity after the snapshot, including provider transactions and payment links. Running version 1 directly against a migrated database is unsupported.
+To roll back, stop the service, preserve the current database separately, then use the previous release with a copy of the pre-upgrade snapshot in a clean data directory. Reconcile any activity after the snapshot, including provider transactions and payment links. Use a matching snapshot for the older version.
 
 ## Run locally
 
@@ -59,7 +74,7 @@ The named volume persists the database. For console commands in a running contai
 
 - **Overview** shows active orders, paid totals by currency, account and ticket counts, missing payment links and recent activity.
 - **Orders** lets staff inspect order details and consent, download originals, change order status and upload or replace translations. Uploading a translation marks the order completed and makes it available to the customer.
-- **Custom proposals** lets staff review private requests, download an attached document, decline a request or send and revise a quote. Enter the total in USD and the expected turnaround in hours. Confirm the scope and whether a certificate is included. Customers can review the latest quote under **My account → Custom proposals**. Acceptance creates one order and opens its payment page. A request without an attachment can be quoted on scope alone. Arrange a secure transfer of the required documents before starting work.
+- **Custom proposals** lets staff review private requests, download an attached document, decline a request or send and revise a quote. Enter the total in the proposal’s base currency (EUR for new proposals) and the expected turnaround in hours. Confirm the scope and whether a certificate is included. Customers can review the latest quote under **My account → Custom proposals**. Acceptance creates one order and opens its payment page. A request without an attachment can be quoted on scope alone. Arrange a secure transfer of the required documents before starting work.
 - **Payments** lists orders awaiting a link or verification and records full payments and refunds. Follow the [payment workflow](#payments-and-reconciliation) below.
 - **Customers** manages profile data, roles, suspensions and session revocation. Administrator access includes all customer documents, links and tickets.
 - **Tickets** shows the shared staff inbox, priority, unread counts, related orders and conversations. Staff can answer, close or reopen a thread. Customers can close a resolved issue or reopen it with a new reply. Ticket content stays inside the account. A notification can direct recipients to the private thread.
@@ -68,18 +83,20 @@ The named volume persists the database. For console commands in a running contai
 - **Contact inbox** receives messages from the public [Contact us page](http://localhost:3000/contact). Guests complete a one-use CAPTCHA. Mark messages new, read or resolved. **Reply by email** opens the staff member's mail app. Send the reply there. A visitor's email address is self-reported, so use an authenticated ticket to discuss order details.
 - **Site settings** manages branding, accent color, announcements, homepage copy, pricing, registration, ordering, contact details, search settings, About us and website rules. Edit both languages as needed and select **Review changes → Publish**. Desktop and mobile previews illustrate the homepage.
 
-### Currencies and domestic checkout
+### Euro and Iran domestic checkout
 
-Each order keeps a USD base price. The five service plans and their turnaround settings are independent of payment method. The customer chooses a payment preference in the estimator, pricing, a Custom proposal or **Payment details**. No language setting selects a currency or establishes eligibility. Custom proposals keep their proposed budget and accepted scope in USD and carry the requested payment currency into the order.
+Customers declare whether they are ordering from Iran before submitting. Translation direction, website language and IP address do not choose a payment method. The choice is locked to the order. For an incorrect selection, contact support before payment, cancel the unpaid order and resubmit it with the correct location.
 
-1. In **Site settings → Currencies**, enable only methods and currencies supported by your provider and permitted for the transaction. USD starts at 1. Other entries in the [154-currency catalogue](shared/currency.js) are request-only until enabled. Nava supplies no exchange feed or provider account.
-2. Enter a current rate in local units per USD, with up to 12 decimal places, or leave it blank for individual quotes. For example, to collect a fixed local amount without any exchange feed, enable EUR with an empty rate. In **Payments**, open the customer's EUR order, enter the exact local total shown by the provider, paste that order’s link and confirm the terms. A request alone cannot enable checkout. Customers can change their choice while waiting for a link. A request creates or updates one private ticket.
-3. **Iran domestic payment** is a separate checkout option. Enable it only after confirming applicable requirements and arranging a compatible domestic provider that takes Iranian bank cards without Visa or Mastercard. Use whole Iranian rials (IRR) for rates as applicable, payment totals, verification and refunds. Check which unit your provider expects. One toman equals ten rials. If a provider requires whole tomans, the rial amount must divide by ten exactly. Otherwise obtain a compatible quote before issuing the link.
-4. Estimates use the current staff rate. Nava uses integer arithmetic, rounds the total once half up and locks the exact minor units, currency, method and rate or individual quote at link assignment. Rate updates leave those terms intact. Replacing a link preserves its terms. To requote, first revoke the old link with the provider, clear and save it in Nava, then issue a fresh link. Disabling a currency blocks checkout and assignment while keeping reporting and reconciliation available.
+1. **Outside Iran** the full total is payable in EUR. Where supported, create a PayPal invoice billed in EUR for the exact order amount. Use a single-use HTTPS payment link that only the intended payer should receive. Another compatible euro payment provider can also be used. Never paste an account home page, personal transfer page or open-amount link.
+2. **Orders from Iran** use a compatible domestic provider in whole Iranian rials. Confirm availability, applicable requirements and domestic bank-card support before assigning a link. PayPal is excluded from this route. Review the unit carefully. Ten rials equal one toman. If the provider accepts only whole tomans, the rial total must divide by ten exactly.
+3. In **Site settings → Currencies**, leave the rial rate empty for an individual quote or enter the current number of rials per euro. An empty rate never generates a conversion. Enter the exact rial total in Payments when assigning the link. A published rate converts the euro total to the nearest whole rial, half up. Disabling domestic checkout blocks new link assignment and redirects but allows inquiries, verification and refunds.
+4. Rate updates leave a linked amount intact. To requote, first revoke the old link with the provider and remove it from Nava, then use a fresh link. Prices and currency preferences alone cannot initiate payment.
+
+Earlier orders and proposals retain their USD base amounts. The upgrade keeps issued links and historical payments in their original currencies. An open order without a link or payment and a pending proposal outside Iran move to EUR settlement. The former preference is stored in `priorPaymentCurrency`. For any unlinked legacy order staff must quote an exact EUR or domestic IRR amount against the historical USD price. Review it with the customer before collecting payment. Historic rates never serve as rates per euro. The new rules create a new consent version without changing historical acceptance.
 
 ### Payments and reconciliation
 
-1. On a submitted order, use **Accept order** when the team can undertake the work. Check the order number, customer, USD base price and exact settlement amount, currency and method. Create a dedicated, single-use HTTPS payment link with your payment provider. In **Payments**, select that order, paste the link and choose **Save changes**. Verify the destination carefully. Nava cannot check the amount configured on an external checkout page.
+1. On a submitted order, use **Accept order** when the team can undertake the work. Check the order number, customer, base price and exact settlement amount, currency and method. Create a dedicated, single-use HTTPS payment link with your payment provider. In **Payments**, select that order, paste the link and choose **Save changes**. Verify the destination carefully. Nava cannot check the amount configured on an external checkout page.
 2. The customer uses **My orders → Payment details**. **Request payment link** opens one private support thread for that order. Assigning the link closes that request and leaves a notice in the conversation. Replies after closure reopen the conversation as an ordinary payment question. Keep links out of ticket messages.
 3. **Pay now** checks the signed-in order owner, current order version and payment state before redirecting. The provider handles payment. A customer who has paid can select **I already paid** and send a transaction reference. This pauses checkout while staff review it. Never request card details, passwords or one-time codes.
 4. Check the transaction directly with the provider. Match the customer, order, currency, amount and final settlement status. Choose **Confirm payment**, enter the exact amount and unique provider transaction ID, check the verification box and confirm. Opening checkout or reporting a transaction cannot mark the order paid. Work and file delivery require recorded payment.
@@ -88,7 +105,7 @@ Each order keeps a USD base price. The five service plans and their turnaround s
 
 This integration supports one full payment and one full refund in the assigned currency per order, without provider API keys, webhooks or automatic settlement. Partial payments, partial refunds and chargebacks need manual investigation and separate reconciliation. Store provider references securely. The built-in checks cannot independently establish whether funds moved. Keep backups private.
 
-**Reporting** groups paid totals by settlement currency and omits refunded orders from active receipts. Exported `price` is the USD base price. `paymentMinor` is the exact locked integer in the currency identified by `paymentCurrency`. For instance EUR has two fractional digits, KWD has three and JPY and IRR have none. A blank `paymentMinor` means no amount has been locked. The payment timeline retains prior terms after a link is removed. The database upgrade preserves older links, records historical USD balances in cents and adds a bilingual rules version without retroactive acceptance. Back up the database first and review custom terms for consistency.
+**Reporting** groups paid totals by settlement currency and omits refunded orders from active receipts. Exported `price` uses `baseCurrency`. A fixed order’s `pricingSnapshot` captures the original base cents, language factors, per-word price and euro total in cents. `paymentMinor` is the exact locked integer in the currency identified by `paymentCurrency`. EUR uses cents and IRR uses whole rials. Historical records retain the precision of their payment currency. A blank `paymentMinor` means no amount has been locked. The payment timeline retains prior terms after a link is removed. The database upgrade preserves older links, records historical USD balances in cents and adds a bilingual rules version without retroactive acceptance. Back up the database first and review custom terms for consistency.
 
 ### Email notifications
 
@@ -144,15 +161,15 @@ Guest uploads go to the server for counting. A document is stored when a signed-
 
 Files must be at most 10 MiB. The reader accepts UTF-8 TXT, the main text of DOCX documents and PDFs with extractable text. Scans require OCR beforehand. Text extraction can omit images, headers and some embedded content. The server recounts the submitted file and checks the selected terms before placing an order.
 
-| Plan | USD per source word | Minimum hours | Words per 24 hours | Service | Nava certificate |
+| Plan | Base EUR per source word | Minimum hours | Words per 24 hours | Service | Nava certificate |
 | --- | ---: | ---: | ---: | --- | --- |
-| Standard | $0.05 | 24 | 2,000 | Translation and proofreading | No |
-| Professional | $0.08 | 36 | 1,500 | Specialist translation and independent review | Yes |
-| Express | $0.12 | 8 | 3,000 | Specialist and reviewer with priority scheduling | Yes |
-| Premium | $0.16 | 48 | 1,200 | Specialist review and a project terminology glossary | Yes |
+| Standard | €0.05 | 24 | 2,000 | Translation and proofreading | No |
+| Professional | €0.08 | 36 | 1,500 | Specialist translation and independent review | Yes |
+| Express | €0.12 | 8 | 3,000 | Specialist and reviewer with priority scheduling | Yes |
+| Premium | €0.16 | 48 | 1,200 | Specialist review and a project terminology glossary | Yes |
 | Custom | Per quote | Per quote | Per quote | Urgent or organizational requests | Per quote |
 
-The estimator starts on Standard. Price equals the readable word count times the plan rate. Estimated hours are the greater of the minimum and the word count multiplied by 24 and divided by daily capacity, rounded up. Time starts when payment is confirmed and all files and instructions have arrived. Confirm fixed deadlines separately. With an attachment, Custom shows a Standard reference while staff assess the project. A customer’s budget and requested deadline are proposals.
+The estimator starts on Standard. The price uses the readable word count and the rate for that plan and language pair. Estimated hours are the greater of the minimum and the word count multiplied by 24 and divided by daily capacity, rounded up. Time starts when payment is confirmed and all files and instructions have arrived. Confirm fixed deadlines separately. With an attachment, Custom shows a Standard reference while staff assess the project. A customer’s budget and requested deadline are proposals.
 
 Use **Site settings → Service & pricing** to adjust rates, minimum hours, daily capacity and certificate availability. Defaults live in [shared/rates.js](shared/rates.js). Submitted orders retain their agreed terms. Back up the SQLite database before upgrading. The first start upgrades the three-plan schema in a transaction, retains existing rates and adds a version of both languages of the rules. Staff-edited rules receive the new clauses as an addendum. Review any earlier custom wording for consistency.
 
@@ -191,7 +208,7 @@ npm test
 CHROMIUM=/usr/bin/chromium npm run test:browser
 ```
 
-The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The browser suite uses Playwright Core with an installed Chromium executable. It covers all five plans, Persian uploads, price and time changes, proposal review and acceptance, private certificates, CAPTCHA, consent, account access, payment link assignment, private checkout redirects, USD, EUR, JPY, KWD and IRR test cases, payment verification, full refunds, simulated email delivery and retries, delivery, profile updates, ticket replies and reopening, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server. Additional scenarios cover bilingual language search, unlisted pairs, source changes, language availability, customer approval of revised charges, stale terms, database actions and protected downloads. Test mailers and example payment links keep the suite independent of external providers.
+The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The browser suite uses Playwright Core with an installed Chromium executable. It covers all five plans, Persian uploads, price and time changes, proposal review and acceptance, private certificates, CAPTCHA, consent, account access, payment link assignment, private checkout redirects, EUR, IRR and historical settlement test cases, payment verification, full refunds, simulated email delivery and retries, delivery, profile updates, ticket replies and reopening, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server. Additional scenarios cover bilingual language search, unlisted pairs, source changes, language availability, customer approval of revised charges, stale terms, database actions and protected downloads. Test mailers and example payment links keep the suite independent of external providers.
 
 ## Before accepting customer documents
 

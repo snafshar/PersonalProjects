@@ -366,3 +366,32 @@
     width: 100%;
   }
 }
+.plan-languages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 6px;
+}
+.plan-languages strong {
+  color: var(--ink);
+  font-size: 17px;
+  text-align: center;
+}
+.plan-languages span {
+  text-align: center;
+}
+.plan-languages button.link {
+  font-size: 14px;
+}
+.estimate-arithmetic {
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.estimate-arithmetic bdi {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,58 +1,28 @@
-import React, { useMemo } from 'react'
-import { Check, Globe2, Landmark } from 'lucide-react'
-import { convertUsd, currencyCodes, formatMinor, tomanEquivalent } from '../shared/currency'
+import React from 'react'
+import { convertBase, formatMinor, tomanEquivalent } from '../shared/currency'
 import './Currency.css'
 
-const usdOnly = { USD: '1' }
+const euroOnly = { EUR: '1' }
 
-function localizedNames(fa) {
-  const names = new Intl.DisplayNames(fa ? 'fa-IR' : 'en-US', { type: 'currency' })
-  return Object.fromEntries(currencyCodes.map((code) => [code, names.of(code)]))
-}
-
+// Customers declare where the order is placed. Neither the interface nor
+// the language of a document determines its settlement currency.
 export function CurrencySelect({
-  value = 'USD',
+  value = 'EUR',
   onChange,
   fa,
-  currencies = usdOnly,
   name = 'paymentCurrency',
   disabled = false,
-  enabledOnly = false,
 }) {
-  // ICU currency names vary by browser. Hydrate stable ISO codes first.
-  const [mounted, setMounted] = React.useState(false)
-  React.useEffect(() => setMounted(true), [])
-  const names = useMemo(() => (mounted ? localizedNames(fa) : {}), [fa, mounted])
-  const groups = useMemo(() => {
-    const codes = [...new Set(['USD', 'EUR', 'IRR', ...currencyCodes])]
-    const available = codes.filter((code) => Object.hasOwn(currencies, code))
-    const requests = codes.filter((code) => !Object.hasOwn(currencies, code))
-    const options = (list) =>
-      list.map((code) => (
-        <option key={code} value={code}>
-          {names[code] && names[code] !== code ? code + ' · ' + names[code] : code}
-        </option>
-      ))
-    return (
-      <>
-        <optgroup label={fa ? 'ارزهای فعال' : 'Enabled currencies'}>{options(available)}</optgroup>
-        {!enabledOnly && !!requests.length && (
-          <optgroup label={fa ? 'فقط درخواست بررسی' : 'Availability on request'}>
-            {options(requests)}
-          </optgroup>
-        )}
-      </>
-    )
-  }, [names, currencies, enabledOnly, fa])
   return (
     <select
       className="currency-select"
       name={name}
       disabled={disabled}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(event) => onChange(event.target.value)}
     >
-      {groups}
+      <option value="EUR">{fa ? 'خارج از ایران · یورو (EUR)' : 'Outside Iran · Euro (EUR)'}</option>
+      <option value="IRR">{fa ? 'ایران · ریال (IRR)' : 'Iran · Rial (IRR)'}</option>
     </select>
   )
 }
@@ -91,38 +61,44 @@ export function MethodName({ currency, fa }) {
       : 'International payment'
 }
 
-export function RateTerms({ currency, rate, fa }) {
-  if (currency === 'USD') return null
+export function RateTerms({ currency, rate, fa, baseCurrency = 'EUR' }) {
+  if (currency === baseCurrency) return null
   if (!rate) return fa ? 'مبلغ ثابت پیشنهادی نوا' : 'Fixed quote from Nava'
   return (
     <bdi dir="ltr">
-      1 USD = {rate} {currency}
+      1 {baseCurrency} = {rate} {currency}
     </bdi>
   )
 }
 
 // Only an estimate may use the latest settings. A payment or receipt always uses LocalAmount.
-function estimatedMinor(usdCents, currency, rate) {
-  if (!rate || !usdCents) return null
+function estimatedMinor(baseCents, currency, rate, baseCurrency) {
+  if (!rate || !baseCents) return null
   try {
-    return convertUsd(usdCents, currency, rate)
+    return convertBase(baseCents, currency, rate, baseCurrency)
   } catch {
     // An amount outside the supported range needs a staff quote.
     return null
   }
 }
 
-export function PlanEstimate({ usdCents, currency, rate, fa }) {
-  const minor = estimatedMinor(usdCents, currency, rate)
+export function PlanEstimate({ baseCents, currency, rate, fa, baseCurrency = 'EUR' }) {
+  const minor = estimatedMinor(baseCents, currency, rate, baseCurrency)
   if (!minor) return fa ? 'نیاز به اعلام قیمت' : 'Quote required'
   return <Amount {...{ currency, minor, fa }} />
 }
 
-export function CurrencyEstimate({ currency, currencies = usdOnly, usdCents, fa }) {
-  if (!currency || currency === 'USD') return null
+export function CurrencyEstimate({
+  currency,
+  currencies = euroOnly,
+  baseCents,
+  fa,
+  baseCurrency = 'EUR',
+}) {
+  if (!currency || currency === baseCurrency) return null
   const enabled = Object.hasOwn(currencies, currency)
   const rate = currencies[currency]
-  const minor = estimatedMinor(usdCents, currency, rate)
+  const minor = estimatedMinor(baseCents, currency, rate, baseCurrency)
   return (
     <div className="currency-estimate" aria-live="polite">
       {minor && (
@@ -131,9 +107,10 @@ export function CurrencyEstimate({ currency, currencies = usdOnly, usdCents, fa 
           <Amount currency={currency} minor={minor} fa={fa} />
         </div>
       )}
-      {rate && (!usdCents || minor) && (
+      {rate && (!baseCents || minor) && (
         <div>
-          {fa ? 'نرخ برآوردی' : 'Estimated rate'} · <RateTerms {...{ currency, fa, rate }} />
+          {fa ? 'نرخ برآوردی' : 'Estimated rate'} ·{' '}
+          <RateTerms {...{ currency, fa, rate, baseCurrency }} />
         </div>
       )}
       {!enabled ? (
@@ -158,52 +135,23 @@ export function CurrencyEstimate({ currency, currencies = usdOnly, usdCents, fa 
   )
 }
 
-export function CurrencyPreference({ value = 'USD', onChange, currencies, usdCents, fa, disabled }) {
-  const iran = value === 'IRR'
-  const domesticEnabled = Object.hasOwn(currencies || usdOnly, 'IRR')
+export function CurrencyPreference({ value = 'EUR', onChange, currencies, baseCents, fa, disabled }) {
   return (
     <div className="currency-preference">
       <label className="field">
-        {fa ? 'ارز دلخواه برای پرداخت' : 'Preferred payment currency'}
-        <CurrencySelect {...{ value, onChange, fa, currencies, disabled }} />
+        {fa ? 'محل ثبت سفارش' : 'Ordering from'}
+        <CurrencySelect {...{ value, onChange, fa, disabled }} />
       </label>
-      <button
-        type="button"
-        name="domesticIran"
-        className="domestic-payment"
-        aria-pressed={iran}
-        disabled={disabled}
-        onClick={() => onChange(iran ? 'USD' : 'IRR')}
-      >
-        <Landmark size={20} />
-        <span>
-          <b>{fa ? 'پرداخت داخلی ایران' : 'Iran domestic payment'} · IRR</b>
-          <span>
-            {domesticEnabled
-              ? fa
-                ? 'پرداخت ریالی بدون ویزا یا مسترکارت'
-                : 'Pay in rials without Visa or Mastercard'
-              : fa
-                ? 'فقط درخواست بررسی · بدون ویزا یا مسترکارت'
-                : 'On request · No Visa or Mastercard needed'}
-          </span>
-        </span>
-        {iran && <Check size={18} />}
-      </button>
-      {iran && (
-        <div className="currency-hint">
-          {fa
-            ? 'مبلغ پرداخت به ریال است. هر ۱۰ ریال برابر با ۱ تومان است.'
-            : 'Domestic checkout uses rials. 10 rials equal 1 toman.'}
-        </div>
-      )}
-      {value !== 'USD' && !iran && (
-        <div className="currency-hint">
-          <Globe2 size={16} />
-          <MethodName currency={value} fa={fa} />
-        </div>
-      )}
-      <CurrencyEstimate {...{ currency: value, currencies, usdCents, fa }} />
+      <div className="currency-hint" aria-live="polite">
+        {value === 'IRR'
+          ? fa
+            ? 'پرداخت داخلی با کارت بانکی ایران و به ریال، در صورت دسترسی به درگاه. هر ۱۰ ریال برابر با ۱ تومان است.'
+            : 'Domestic payment in rials with an Iranian bank card, subject to provider availability. 10 rials equal 1 toman.'
+          : fa
+            ? 'پرداخت سفارش‌های خارج از ایران به یورو است.'
+            : 'Orders from outside Iran are payable in euros.'}
+      </div>
+      <CurrencyEstimate {...{ currency: value, currencies, baseCents, fa }} />
     </div>
   )
 }

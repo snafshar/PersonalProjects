@@ -82,7 +82,7 @@ async function setup(t) {
     admin = user('admin')
   for (const id of [1, 2])
     db.prepare(
-      `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price) VALUES (?,'brief.txt',X'61','en-fa','standard','',101,29.29)`,
+      `INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,baseCurrency,paymentCurrency) VALUES (?,'brief.txt',X'61','en-fa','standard','',101,29.29,'EUR','EUR')`,
     ).run(id)
   const patch = (revision, input, status = 200, id = 1) =>
     admin('admin/orders/' + id, { revision, ...input }, status)
@@ -122,6 +122,9 @@ test('checkout is owner-only and requires the current assigned public HTTPS link
   assert.equal((await admin('admin/' + info)).order.paymentUrl, paymentUrl)
   const details = await customer(info)
   assert.equal(details.order.paymentUrl, null)
+  assert.equal(details.order.paymentCurrency, 'EUR')
+  assert.equal(details.order.paymentMinor, 2929)
+  assert.equal(details.order.paymentRate, '1')
   assert.equal(details.order.paymentHost, 'payments.example.org')
   assert.ok(!JSON.stringify(await customer('orders')).includes('order-one-secret'))
   assert.equal(await customer(redirect, undefined, 302), paymentUrl)
@@ -236,7 +239,7 @@ test('a report pauses checkout until staff resolve it and cannot alter the recor
   await customer(report, { revision: 6, reference: 'Report-126' }, 409)
 })
 
-test('manual reconciliation enforces exact USD cents, unique references and one-way transitions', async (t) => {
+test('manual reconciliation enforces exact EUR cents, unique references and one-way transitions', async (t) => {
   const { customer, patch } = await setup(t)
   const link = { paymentUrl }
   await patch(1, link)
@@ -246,6 +249,7 @@ test('manual reconciliation enforces exact USD cents, unique references and one-
     { verified: false },
     { verified: 1 },
     { verifiedCents: 2928 },
+    { verifiedCurrency: 'USD', verifiedMethod: 'international', verifiedMinor: 2929 },
     { verifiedCents: 2930 },
     { verifiedCents: '2929' },
     { paymentReference: '' },

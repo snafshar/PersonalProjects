@@ -28,16 +28,7 @@ function available(settings) {
   const disabled = new Set(settings.disabledLanguages)
   return languages.filter((item) => !disabled.has(item.code))
 }
-export function initialPair(settings, reverse = false) {
-  const enabled = available(settings).map((l) => l.code)
-  const codes = [
-    ...new Set([
-      ...(reverse ? ['fa', 'en'] : ['en', 'fa']).filter((k) => enabled.includes(k)),
-      ...enabled,
-    ]),
-  ]
-  return codes.slice(0, 2).join('-')
-}
+export { initialPair } from '../shared/languages'
 
 function LanguagePicker({ fa, source, draft, settings, setPair, close }) {
   const panel = useRef(null)
@@ -85,6 +76,8 @@ function LanguagePicker({ fa, source, draft, settings, setPair, close }) {
       close()
     } catch (err) {
       const message = {
+        'Choose this language from the list for its correct price.':
+          'برای دریافت قیمت درست، این زبان را از فهرست انتخاب کنید.',
         'This language is unavailable.': 'در حال حاضر امکان سفارش این زبان وجود ندارد.',
         'Choose an available language.': 'از میان زبان‌های موجود انتخاب کنید.',
         'Choose two different languages.': 'دو زبان متفاوت انتخاب کنید.',

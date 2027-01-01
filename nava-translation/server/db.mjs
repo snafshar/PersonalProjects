@@ -9,8 +9,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stepsFa, stepsEn, faqFa, faqEn } from '../shared/home.js'
 import { setupPlans } from './plan-schema.mjs'
+import { upgradeEuroContent, updatePricingArticle } from './euro-content.mjs'
 import { upgradeGlobalContent, upgradePaymentContent, upgradePlanContent } from './plan-content.mjs'
-import { cents, turnaround, certificates } from '../shared/rates.js'
+import { cents, turnaround, certificates, defaultLanguagePricing } from '../shared/rates.js'
 import { aboutEn, aboutFa, rulesEn, rulesFa } from '../shared/content.js'
 
 export const siteSettings = (db) =>
@@ -19,7 +20,7 @@ export const maxFileSize = 10 * 1024 * 1024
 export const userFields =
   'id, name, email, phone, admin, consentVersion, consentAt, mailLanguage, emailAlerts'
 export const orderFields =
-  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId, revision, paymentReportedAt, paymentReport, paymentReference, paidAt, refundReference, refundedAt, paymentNote, paymentCurrency, paymentMethod, paymentMinor, paymentRate, acceptedAt, pausedAt, sourceName, targetName, purgedAt'
+  'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId, revision, paymentReportedAt, paymentReport, paymentReference, paidAt, refundReference, refundedAt, paymentNote, paymentCurrency, paymentMethod, paymentMinor, paymentRate, acceptedAt, pausedAt, sourceName, targetName, purgedAt, baseCurrency, pricingSnapshot'
 
 export const orderListFields =
   orderFields +
@@ -95,6 +96,24 @@ function migrate(db) {
     ) STRICT;
   `)
   setupPlans(db)
+  // V2 stored prices and Custom quotes as USD. Keep their original unit even
+  // if an unassigned order now needs an individual euro settlement quote.
+  for (const table of ['orders', 'proposals']) {
+    const cols = new Set(
+      db
+        .prepare('PRAGMA table_info(' + table + ')')
+        .all()
+        .map((row) => row.name),
+    )
+    if (!cols.has('baseCurrency'))
+      db.exec(
+        `ALTER TABLE ${table} ADD COLUMN baseCurrency TEXT NOT NULL DEFAULT 'USD' CHECK(baseCurrency IN ('EUR','USD'))`,
+      )
+    if (!cols.has('priorPaymentCurrency'))
+      db.exec('ALTER TABLE ' + table + ' ADD COLUMN priorPaymentCurrency TEXT')
+    if (table === 'orders' && !cols.has('pricingSnapshot'))
+      db.exec('ALTER TABLE orders ADD COLUMN pricingSnapshot TEXT')
+  }
   setupTickets(db)
   setupPayments(db)
   setupMail(db)
@@ -104,7 +123,11 @@ function migrate(db) {
     globalVersion: 1,
     disabledLanguages: [],
     allowUnlisted: true,
-    currencies: { USD: '1' },
+    euroVersion: 1,
+    baseCurrency: 'EUR',
+    languagePricing: defaultLanguagePricing,
+    currencies: { EUR: '1', IRR: null },
+    legacyCurrencies: { USD: '1', EUR: null },
     currencyVersion: 1,
     plansVersion: 1,
     turnaround,
@@ -148,10 +171,28 @@ function migrate(db) {
   } else {
     const saved = JSON.parse(row.data)
     const settings = { ...defaults, ...saved, cents: { ...cents, ...saved.cents } }
-    if (!saved.plansVersion || !saved.currencyVersion || !saved.globalVersion) {
+    if (!saved.plansVersion || !saved.currencyVersion || !saved.globalVersion || !saved.euroVersion) {
       if (!saved.plansVersion) upgradePlanContent(settings, defaults)
       if (!saved.currencyVersion) upgradePaymentContent(settings)
       if (!saved.globalVersion) upgradeGlobalContent(settings, defaults)
+      if (!saved.euroVersion) {
+        settings.legacyCurrencies = { EUR: null, ...(saved.currencies || { USD: '1' }) }
+        settings.currencies = defaults.currencies
+        settings.baseCurrency = 'EUR'
+        settings.euroVersion = 1
+        upgradeEuroContent(settings, defaults)
+        updatePricingArticle(db)
+        // No arithmetic conversion, no reassignment of an existing payment
+        // link or charge. Only the checkout route on still unquoted bills changes.
+        db.exec(`
+          UPDATE orders SET priorPaymentCurrency=paymentCurrency,paymentCurrency='EUR',revision=revision+1
+          WHERE baseCurrency='USD' AND paymentCurrency NOT IN ('EUR','IRR')
+          AND status='submitted' AND paymentStatus='unpaid' AND paymentUrl IS NULL
+          AND paymentMinor IS NULL AND paymentReportedAt IS NULL AND purgedAt IS NULL;
+          UPDATE proposals SET priorPaymentCurrency=paymentCurrency,paymentCurrency='EUR',revision=revision+1
+          WHERE baseCurrency='USD' AND paymentCurrency NOT IN ('EUR','IRR') AND status IN ('pending','quoted');
+        `)
+      }
       settings.revision++
       settings.rulesVersion++
       db.prepare('INSERT INTO rulesHistory (version,rulesEn,rulesFa) VALUES (?,?,?)').run(
@@ -162,15 +203,21 @@ function migrate(db) {
       audit(
         db,
         null,
-        !saved.globalVersion
-          ? 'Multilingual service and AI policy upgrade'
-          : !saved.currencyVersion
-            ? 'Payment and notification policy upgrade'
-            : 'Plan and policy upgrade',
+        !saved.euroVersion
+          ? 'Euro checkout and language pricing upgrade'
+          : !saved.globalVersion
+            ? 'Multilingual service and AI policy upgrade'
+            : !saved.currencyVersion
+              ? 'Payment and notification policy upgrade'
+              : 'Plan and policy upgrade',
         'Rules v' + settings.rulesVersion,
       )
     }
-    if (!saved.plansVersion || Object.keys(defaults).some((key) => !Object.hasOwn(saved, key))) {
+    if (
+      !saved.plansVersion ||
+      !saved.euroVersion ||
+      Object.keys(defaults).some((key) => !Object.hasOwn(saved, key))
+    ) {
       db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(settings))
     }
   }

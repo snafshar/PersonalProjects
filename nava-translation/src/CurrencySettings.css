@@ -8,37 +8,6 @@
 .fx-settings .site-switch input {
   flex-shrink: 0;
 }
-.fx-row,
-.fx-add {
-  display: grid;
-  min-width: 0;
-  gap: 12px;
-  align-items: end;
-}
-.fx-add {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.fx-add select {
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-.fx-row {
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 1.1fr) auto;
-  align-items: center;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-.fx-row .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding-block: 10px;
-  color: var(--muted);
-  justify-self: start;
-}
-.fx-row .link:hover {
-  color: #a03136;
-}
 .fx-settings .fx-rate {
   max-width: 320px;
 }
@@ -51,11 +20,6 @@
   overflow-wrap: anywhere;
 }
 @container (max-width: 530px) {
-  .fx-row,
-  .fx-add {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
   .fx-settings .fx-rate {
     max-width: none;
   }

@@ -4,7 +4,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { pipeline } from 'node:stream/promises'
 import { authenticate, currentUser, register } from './auth.mjs'
 import { parsePair } from '../shared/languages.js'
-import { currencyCodes, parseMinor } from '../shared/currency.js'
+import { parseMinor } from '../shared/currency.js'
+import { requestedCurrency } from './payments.mjs'
 import { audit, write, siteSettings } from './db.mjs'
 import { HttpError, field, readJson } from './http.mjs'
 import { queueNotice } from './mail-queue.mjs'
@@ -41,12 +42,12 @@ export function setupData(db) {
 const tables = new Map(
   Object.entries({
     users: 'id,name,email,phone,admin,suspended,mailLanguage,emailAlerts,consentVersion,consentAt',
-    orders: `id,userId,fileName,direction,sourceName,targetName,plan,status,createdAt,words,price,estimatedHours,notes,
-   paymentCurrency,paymentMinor,paymentMethod,paymentRate,paymentStatus,paymentReference,paidAt,refundedAt,
+    orders: `id,userId,fileName,direction,sourceName,targetName,plan,status,createdAt,words,price,baseCurrency,pricingSnapshot,estimatedHours,notes,
+   paymentCurrency,priorPaymentCurrency,paymentMinor,paymentMethod,paymentRate,paymentStatus,paymentReference,paidAt,refundedAt,
    refundReference,paymentReportedAt,paymentNote,proposalId,consentAt,consentVersion,certificate,certificateId,
    certificateAt,hasSource,deliveryName,acceptedAt,pausedAt,purgedAt,revision`,
     proposals: `id,userId,staffOrigin,requestType,status,createdAt,organization,scope,direction,sourceName,targetName,
-   deadline,timeZone,budgetCents,paymentCurrency,certificate,notes,fileName,words,referencePrice,referenceHours,
+   deadline,timeZone,budgetCents,baseCurrency,paymentCurrency,priorPaymentCurrency,certificate,notes,fileName,words,referencePrice,referenceHours,
    consentVersion,consentAt,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewerId,reviewedAt,acceptedAt,revision`,
     tickets:
       'id,userId,subject,status,orderId,priority,category,language,createdAt,updatedAt,revision,customerUnread,adminUnread',
@@ -54,9 +55,11 @@ const tables = new Map(
     inquiries: 'id,subject,status,email,name,message,createdAt',
     blogPosts: 'id,slug,publishedAt,updatedAt,editedAt,revision,draft,live',
     sessions: "rowid AS id,userId,datetime(expiresAt/1000,'unixepoch') AS expiresUtc",
-    paymentEvents: 'id,orderId,kind,actorId,createdAt,currency,amountMinor,rate,method,amountCents',
+    paymentEvents:
+      'id,orderId,kind,actorId,createdAt,currency,amountMinor,rate,method,amountCents,baseCurrency',
     paymentLinks: 'rowid AS id,orderId',
-    priceOffers: 'id,orderId,createdAt,baseCents,cents,hours,reason,status,answeredAt,consentVersion',
+    priceOffers: `id,orderId,createdAt,baseCents,cents,(SELECT baseCurrency FROM orders WHERE orders.id=priceOffers.orderId) AS baseCurrency,
+      hours,reason,status,answeredAt,consentVersion`,
     ticketRequests: 'rowid AS id,ticketId,actorId',
     mailQueue:
       'id,kind,status,recipient,recipientId,role,ref,revision,language,certificate,createdAt,sentAt,attempts,error',
@@ -221,7 +224,8 @@ async function newCustomer(db, req, user, input) {
 function offer(db, actorId, input) {
   const config = siteSettings(db)
   if (!config.ordersOpen) conflict('New orders are paused.')
-  const { userId, quoteHours, quoteCertificate, paymentCurrency } = input
+  const { userId, quoteHours, quoteCertificate } = input
+  const paymentCurrency = requestedCurrency(input.paymentCurrency)
   if (
     !Number.isSafeInteger(userId) ||
     !db.prepare('SELECT 1 FROM users WHERE id=? AND suspended=0').get(userId)
@@ -243,7 +247,7 @@ function offer(db, actorId, input) {
     quoteHours < 1 ||
     quoteHours > 43800 ||
     typeof quoteCertificate !== 'boolean' ||
-    !currencyCodes.includes(paymentCurrency)
+    (input.baseCurrency !== undefined && input.baseCurrency !== 'EUR')
   )
     bad('Check the quote details.')
   if (quoteCertificate && !config.certificates.custom)
@@ -251,10 +255,10 @@ function offer(db, actorId, input) {
   let pair, quoteCents
   try {
     new Intl.DateTimeFormat('en', { timeZone })
-    quoteCents = parseMinor(input.quotePrice, 'USD')
+    quoteCents = parseMinor(input.quotePrice, 'EUR')
     if (quoteCents > 100000000) throw new RangeError()
   } catch {
-    bad('Check the time zone and price. Use USD 0.01 to 1,000,000.')
+    bad('Check the time zone and price. Use EUR 0.01 to 1,000,000.')
   }
   try {
     pair = parsePair(input, config)
@@ -268,8 +272,8 @@ function offer(db, actorId, input) {
     .prepare(
       `INSERT INTO proposals(userId,staffOrigin,createdAt,direction,sourceName,targetName,requestType,
   organization,scope,deadline,timeZone,certificate,notes,words,status,quoteCents,quoteHours,quoteCertificate,
-  quoteNotes,reviewedAt,reviewerId,paymentCurrency)
- VALUES(?,1,?,?,?,?,'other','',?,?,?,?,'',0,'quoted',?,?,?,'',?,?,?)
+  quoteNotes,reviewedAt,reviewerId,paymentCurrency,baseCurrency)
+ VALUES(?,1,?,?,?,?,'other','',?,?,?,?,'',0,'quoted',?,?,?,'',?,?,?,'EUR')
  RETURNING id,userId,revision`,
     )
     .get(

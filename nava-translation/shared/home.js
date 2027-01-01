@@ -33,7 +33,7 @@ export const faqEn = [
   ],
   [
     'How is the price calculated?',
-    'The estimate uses the readable source word count and the plan’s base rate in USD. Standard is selected first. Compare plans to see how price and timing change. Language requirements and limits on AI use can affect the final quote. Custom projects receive a separate quote.',
+    'We multiply the readable source word count by your plan’s rate for the selected languages. Each direction can have its own rate. The estimate starts with Standard in euros. Change the languages or plan to compare totals and turnaround. AI restrictions can affect the final quote. Custom projects are quoted individually.',
   ],
   [
     'Which languages can I choose?',
@@ -63,7 +63,7 @@ export const faqFa = [
   ],
   [
     'هزینه ترجمه چگونه محاسبه می‌شود؟',
-    'تعداد واژه‌های خوانای متن مبدأ را در نرخ پایه طرح به دلار آمریکا ضرب می‌کنیم. ابتدا برآورد طرح استاندارد را می‌بینید. برای مقایسه هزینه و زمان، طرح را تغییر دهید. شرایط زبان و محدودیت‌های استفاده از هوش مصنوعی می‌تواند بر قیمت نهایی اثر بگذارد. برای طرح سفارشی پیشنهاد جداگانه می‌گیرید.',
+    'تعداد واژه‌های خوانای متن مبدأ در نرخ طرح برای زبان‌های انتخابی ضرب می‌شود. هر جهت ترجمه می‌تواند نرخ جداگانه داشته باشد. برآورد اولیه به یورو و برای طرح استاندارد است. برای مقایسه مبلغ و زمان تحویل، زبان‌ها یا طرح را تغییر دهید. محدودیت‌های هوش مصنوعی می‌تواند قیمت نهایی را تغییر دهد. برای طرح سفارشی پیشنهاد جداگانه می‌گیرید.',
   ],
   [
     'کدام زبان‌ها را می‌توانم انتخاب کنم؟',
@@ -89,8 +89,8 @@ export const faqFa = [
 
 export const paymentFaqEn = [
   [
-    'Can I pay in euros or another currency?',
-    'Choose a currency in the estimator or Payment details. Prices start in USD. A displayed conversion is an estimate. If no rate is available, request a local quote. Staff will check availability. Before paying, match the currency, method and total in your account to the provider page.',
+    'How do I pay for my translation?',
+    'Orders from outside Iran are paid in euros (EUR). After submitting, open Payment details for your order’s payment link. This may be a PayPal invoice or another provider. Check the amount, currency and payee. If you are ordering from Iran, select Iran before submitting to pay in rials.',
   ],
   [
     'Can I use an Iranian bank card?',
@@ -103,8 +103,8 @@ export const paymentFaqEn = [
 ]
 export const paymentFaqFa = [
   [
-    'آیا می‌توانم به یورو یا ارز دیگری پرداخت کنم؟',
-    'در بخش برآورد یا جزئیات پرداخت، ارز را انتخاب کنید. مبنای قیمت دلار آمریکا و مبلغ تبدیل‌شده تقریبی است. اگر نرخی وجود ندارد، قیمت محلی درخواست کنید تا نوا امکان پرداخت را بررسی کند. پیش از پرداخت، ارز، روش و مبلغ حساب کاربری را با اطلاعات درگاه تطبیق دهید.',
+    'چگونه هزینه ترجمه را پرداخت کنم؟',
+    'هزینه سفارش‌های خارج از ایران به یورو (EUR) پرداخت می‌شود. پس از ثبت سفارش، لینک پرداخت را در جزئیات پرداخت ببینید. این لینک ممکن است صورت‌حساب پی‌پال یا مربوط به درگاهی دیگر باشد. مبلغ، واحد پول و دریافت‌کننده را بررسی کنید. اگر از ایران سفارش می‌دهید، پیش از ثبت سفارش گزینه ایران را برای پرداخت ریالی انتخاب کنید.',
   ],
   [
     'آیا می‌توانم از کارت بانکی ایرانی استفاده کنم؟',

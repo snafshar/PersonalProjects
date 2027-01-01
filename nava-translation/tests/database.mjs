@@ -138,6 +138,12 @@ try {
   await field('userId').selectOption('2')
   await field('source').selectOption('fr')
   await field('target').selectOption('ja')
+  const region = field('paymentCurrency')
+  assert.deepEqual(
+    await region.locator('option').evaluateAll((options) => options.map((o) => o.value)),
+    ['EUR', 'IRR'],
+  )
+  await region.selectOption('IRR')
   await field('scope').fill('French invoices')
   await field('quotePrice').fill('98.65')
   await field('quoteHours').fill('36')
@@ -150,7 +156,7 @@ try {
   assert.equal(db.prepare('SELECT COUNT(*) n FROM orders').get().n, 0)
   await buyer.goto(url + '/#account/proposals')
   await buyer.locator('.proposal-summary').click()
-  await buyer.locator('.proposal-quote').getByText('$98.65').waitFor()
+  await buyer.locator('.proposal-quote').getByText('€98.65').waitFor()
   const accept = button(buyer, 'Accept quote')
   assert.equal(await accept.isDisabled(), true)
   await buyer.locator('.nava-consent input').check()
@@ -158,6 +164,9 @@ try {
   await buyer.waitForURL('**/#account/payment/1')
   const order = db.prepare('SELECT * FROM orders').get()
   assert.equal(order.price, 98.65)
+  assert.equal(order.baseCurrency, 'EUR')
+  assert.equal(order.paymentCurrency, 'IRR')
+  assert.equal(order.paymentMethod, 'iran')
   assert.equal(order.direction, 'fr-ja')
   assert.equal(order.certificate, 1)
   assert.equal(order.paymentUrl, null)

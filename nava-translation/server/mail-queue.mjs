@@ -1,3 +1,4 @@
+import { ratesForOrder } from '../shared/currency.js'
 import { randomUUID, createHash } from 'node:crypto'
 import { audit, write, siteSettings } from './db.mjs'
 import { currentUser } from './auth.mjs'
@@ -102,10 +103,11 @@ function stillRelevant(db, row) {
   if (row.kind === 'payment.assigned' || row.kind === 'payment.replaced') {
     const current = db
       .prepare(
-        "SELECT paymentCurrency FROM orders WHERE id=? AND paymentStatus='unpaid' AND paymentUrl IS NOT NULL AND status!='cancelled' AND paymentReportedAt IS NULL",
+        "SELECT paymentCurrency,baseCurrency FROM orders WHERE id=? AND paymentStatus='unpaid' AND paymentUrl IS NOT NULL AND status!='cancelled' AND paymentReportedAt IS NULL",
       )
       .get(row.ref)
-    if (!current || !Object.hasOwn(siteSettings(db).currencies, current.paymentCurrency)) return false
+    if (!current || !Object.hasOwn(ratesForOrder(siteSettings(db), current), current.paymentCurrency))
+      return false
     if (
       db
         .prepare(

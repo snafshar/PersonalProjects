@@ -83,22 +83,43 @@ export function tomanEquivalent(rials) {
   return digits.slice(0, -1) + (digits.endsWith('0') ? '' : '.' + digits.at(-1))
 }
 
-// One USD buys rateText units of the destination currency. All intermediate
-// arithmetic is exact. Round the order total once, half up, in the local unit.
-export function convertUsd(usdCents, code, rateText) {
+// EUR is the only base for new work. USD remains available to reproduce
+// amounts on pre-upgrade orders. Rate units always refer to the order base.
+export function ratesForOrder(settings, order) {
+  if (order.baseCurrency !== 'USD') return settings.currencies
+  // Existing links use their own locked amount and rate. Unlinked legacy
+  // orders need a new manual quote, even if an old conversion was configured.
+  const rates = { USD: '1', ...settings.legacyCurrencies, EUR: null }
+  // The domestic checkout switch covers both generations. Never apply
+  // a rial-per-euro rate to an older price expressed in dollars.
+  if (!Object.hasOwn(settings.currencies, 'IRR')) delete rates.IRR
+  else rates.IRR = null
+  return rates
+}
+
+export function convertBase(cents, code, rateText, base = 'EUR') {
+  if (base !== 'EUR' && base !== 'USD') throw new RangeError('Unsupported base currency.')
   const places = minorDigits(code)
   const { units, digits } = decimal(rateText, 12)
   const denominator = 100n * scale(digits)
-  if (code === 'USD' && units !== scale(digits)) throw new RangeError('USD must be at par.')
-  const numerator = BigInt(positive(usdCents)) * units * scale(places)
+  if (code === base && units !== scale(digits)) throw new RangeError('The base rate must be 1.')
+  const numerator = BigInt(positive(cents)) * units * scale(places)
   return positive(Number((numerator + denominator / 2n) / denominator))
 }
 
-// Original order records store dollar totals in a SQLite REAL. Require
-// round-tripping to the exact saved price, rejecting fractional cents.
-export function orderUsdCents(price) {
-  if (typeof price !== 'number') throw new TypeError('Invalid USD order total.')
-  const cents = parseMinor(String(price), 'USD')
-  if (cents / 100 !== price) throw new RangeError('Invalid USD order total.')
+// Stored prices must round-trip exactly to integer cents.
+export function orderBaseCents(price, base = 'EUR') {
+  if (base !== 'EUR' && base !== 'USD') throw new RangeError('Unsupported base currency.')
+  if (typeof price !== 'number') throw new TypeError('Invalid order total.')
+  const cents = parseMinor(String(price), base)
+  if (cents / 100 !== price) throw new RangeError('Invalid order total.')
   return cents
+}
+
+export function convertUsd(cents, code, rateText) {
+  return convertBase(cents, code, rateText, 'USD')
+}
+
+export function orderUsdCents(price) {
+  return orderBaseCents(price, 'USD')
 }

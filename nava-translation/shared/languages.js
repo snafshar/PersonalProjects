@@ -354,6 +354,19 @@ export const languages = Object.freeze(
     return Object.freeze({ code, en, fa, native })
   }),
 )
+export function initialPair(settings, reverse = false) {
+  const enabled = languages
+    .map((l) => l.code)
+    .filter((code) => !settings.disabledLanguages?.includes(code))
+  const codes = [
+    ...new Set([
+      ...(reverse ? ['fa', 'en'] : ['en', 'fa']).filter((k) => enabled.includes(k)),
+      ...enabled,
+    ]),
+  ]
+  return codes.slice(0, 2).join('-')
+}
+
 const byCode = new Map(languages.map((item) => [item.code, item]))
 export const nameLimit = 40
 export function languageName(code, fa = false, customName = '') {
@@ -417,6 +430,10 @@ export function parsePair(input, settings = {}) {
       const aliases = labels.get(key(name))
       if (aliases && [...aliases].some((alias) => disabled.has(alias)))
         throw new RangeError('This language is unavailable.')
+      // A named catalogue entry must use its own rate, even if a customer
+      // types its script, region code or translated name into the other field.
+      if (settings.euroVersion && aliases && input.baseCurrency !== 'USD')
+        throw new RangeError('Choose this language from the list for its correct price.')
       return name
     }
     if (!byCode.has(code) || disabled.has(code)) throw new RangeError('Choose an available language.')

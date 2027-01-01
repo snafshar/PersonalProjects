@@ -19,7 +19,7 @@ import { estimateFor } from '../shared/rates.js'
 // Explicit projection for customer reads. Never include a BLOB or staff identity.
 const columns = `id,userId,staffOrigin,createdAt,direction,sourceName,targetName,requestType,organization,scope,deadline,timeZone,
  budgetCents,certificate,notes,fileName,words,referencePrice,referenceHours,consentVersion,consentAt,
- status,revision,paymentCurrency,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewedAt,acceptedAt,
+ status,revision,baseCurrency,paymentCurrency,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewedAt,acceptedAt,
  (SELECT id FROM orders WHERE proposalId=proposals.id) AS orderId`
 const cost = (value) => Number.isInteger(value) && value >= 1 && value <= 100000000
 const readOne = (db, id) => db.prepare('SELECT ' + columns + ' FROM proposals WHERE id=?').get(id)
@@ -80,6 +80,9 @@ async function create(db, req, res, user) {
   const input = await readJson(req, uploadLimit)
   const current = getSettings(db)
   requireConsent(input, current)
+  if (input.baseCurrency !== undefined && input.baseCurrency !== 'EUR')
+    throw new HttpError(400, 'New proposals use EUR for budgets and quotes.')
+  const paymentCurrency = requestedCurrency(input.paymentCurrency)
   checkedPair(input, current)
   const values = details(input)
   const doc = input.fileName != null || input.base64 != null ? await analyzeUpload(input) : null
@@ -91,14 +94,14 @@ async function create(db, req, res, user) {
     if (!settings.ordersOpen) throw new HttpError(403, 'New orders are paused.')
     if (input.certificate && !settings.certificates.custom)
       throw new HttpError(409, 'Certificate availability has changed. Please review your request.')
-    const reference = doc && estimateFor(settings, 'standard', doc.words)
+    const reference = doc && estimateFor(settings, 'standard', doc.words, pair.direction)
     const now = new Date().toISOString()
     const result = db
       .prepare(
         `INSERT INTO proposals
     (userId,createdAt,direction,sourceName,targetName,requestType,organization,scope,deadline,timeZone,budgetCents,
-    certificate,notes,fileName,source,words,referencePrice,referenceHours,consentVersion,consentAt,paymentCurrency)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    certificate,notes,fileName,source,words,referencePrice,referenceHours,consentVersion,consentAt,paymentCurrency,baseCurrency)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'EUR')`,
       )
       .run(
         user.id,
@@ -114,7 +117,7 @@ async function create(db, req, res, user) {
         reference?.hours ?? null,
         settings.rulesVersion,
         now,
-        requestedCurrency(input.paymentCurrency),
+        paymentCurrency,
       )
     audit(db, user.id, 'Custom proposal received', 'Proposal #' + result.lastInsertRowid)
     res.statusCode = 201
@@ -135,7 +138,7 @@ function review(db, user, p, input) {
       input.quoteHours < 1 ||
       input.quoteHours > 43800
     )
-      throw new HttpError(400, 'Enter a positive USD price and estimated hours.')
+      throw new HttpError(400, 'Enter a positive price in ' + p.baseCurrency + ' and estimated hours.')
     if (typeof input.quoteCertificate !== 'boolean')
       throw new HttpError(400, 'Specify whether the quote includes a certificate.')
     if (
@@ -182,9 +185,9 @@ function accept(db, user, p, input) {
   const order = db
     .prepare(
       `INSERT INTO orders
-    (userId,fileName,source,direction,sourceName,targetName,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,proposalId,paymentCurrency,paymentMethod)
+    (userId,fileName,source,direction,sourceName,targetName,plan,notes,words,price,consentVersion,consentAt,estimatedHours,certificate,proposalId,paymentCurrency,paymentMethod,baseCurrency)
     SELECT userId,COALESCE(fileName, 'Custom #' || id),source,direction,sourceName,targetName,'custom',?,words,
-      quoteCents/100.0,?,?,quoteHours,quoteCertificate,id,paymentCurrency,?
+      quoteCents/100.0,?,?,quoteHours,quoteCertificate,id,paymentCurrency,?,baseCurrency
     FROM proposals WHERE id=? RETURNING ${orderFields}`,
     )
     .get(
@@ -240,6 +243,11 @@ export async function proposalApi(db, req, res, path, user, admin = false) {
     if (!p || (!admin && p.userId !== user.id)) throw new HttpError(404, 'Proposal not found.')
     if (p.revision !== input.revision || !['pending', 'quoted'].includes(p.status))
       throw new HttpError(409, 'This proposal has changed. Refresh and review it again.')
+    if (
+      (input.baseCurrency !== undefined && input.baseCurrency !== p.baseCurrency) ||
+      (input.paymentCurrency !== undefined && input.paymentCurrency !== p.paymentCurrency)
+    )
+      throw new HttpError(409, 'Review the current quote and payment currencies.')
     return admin ? review(db, user, p, input) : accept(db, user, p, input)
   })
 }

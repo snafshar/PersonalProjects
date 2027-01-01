@@ -68,11 +68,17 @@ export function upgradePlanContent(settings, defaults) {
 
 export function upgradePaymentContent(settings) {
   for (const [lang, oldText, newText, supplement, faqs] of [
-    ['En', 'Prices are in US dollars.', 'Base prices are in US dollars.', paymentRulesEn, paymentFaqEn],
+    [
+      'En',
+      'Prices are in US dollars.',
+      'New estimates and budgets are in euros (EUR).',
+      paymentRulesEn,
+      paymentFaqEn,
+    ],
     [
       'Fa',
       'قیمت‌ها به دلار آمریکا هستند.',
-      'قیمت‌های پایه به دلار آمریکا هستند.',
+      'برآوردها و بودجه سفارش‌های جدید به یورو (EUR) هستند.',
       paymentRulesFa,
       paymentFaqFa,
     ],

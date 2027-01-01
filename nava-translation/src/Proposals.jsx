@@ -1,5 +1,5 @@
 import { pairLabel } from '../shared/languages'
-import { parseMinor, decimalMinor, orderUsdCents } from '../shared/currency.js'
+import { parseMinor, decimalMinor, orderBaseCents, ratesForOrder } from '../shared/currency.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, ClipboardList, Download, Plus, RefreshCw } from 'lucide-react'
 import { api } from './api'
@@ -10,8 +10,8 @@ import { timingNote } from './OrderTerms'
 import './Proposals.css'
 
 const translate = (fa) => (en, ir) => (fa ? ir : en)
-const usd = (cents) => (
-  <bdi dir="ltr">{(cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</bdi>
+const money = (cents, currency) => (
+  <bdi dir="ltr">{(cents / 100).toLocaleString('en-US', { style: 'currency', currency })}</bdi>
 )
 const when = (value, fa, timeZone) => (
   <time dateTime={value}>
@@ -51,14 +51,14 @@ function Review({ proposal: p, fa, save, settings, busy }) {
     }
     let quoteCents
     try {
-      quoteCents = parseMinor(form.get('quotePrice'), 'USD')
+      quoteCents = parseMinor(form.get('quotePrice'), p.baseCurrency)
       if (quoteCents > 100000000) throw new RangeError()
     } catch {
       const price = event.currentTarget.elements.namedItem('quotePrice')
       price.setCustomValidity(
         t(
-          'Enter $0.01 to $1,000,000 with up to two decimal places.',
-          'مبلغی بین ۰٫۰۱ و ۱٬۰۰۰٬۰۰۰ دلار با حداکثر دو رقم اعشار وارد کنید.',
+          'Enter 0.01 to 1,000,000 ' + p.baseCurrency + ' with up to two decimal places.',
+          'مبلغی بین ۰٫۰۱ و ۱٬۰۰۰٬۰۰۰ ' + p.baseCurrency + ' با حداکثر دو رقم اعشار وارد کنید.',
         ),
       )
       price.reportValidity()
@@ -66,6 +66,8 @@ function Review({ proposal: p, fa, save, settings, busy }) {
     }
     save({
       action: 'quote',
+      baseCurrency: p.baseCurrency,
+      paymentCurrency: p.paymentCurrency,
       quoteCents,
       quoteHours: Number(form.get('quoteHours')),
       quoteCertificate: form.has('quoteCertificate'),
@@ -78,7 +80,7 @@ function Review({ proposal: p, fa, save, settings, busy }) {
         <h3>{t('Quote for the customer', 'پیشنهاد به مشتری')}</h3>
         <div className="proposal-numbers">
           <label className="field">
-            {t('Total price (USD)', 'مبلغ کل (دلار آمریکا)')}
+            {t('Total price', 'مبلغ کل')} (<bdi>{p.baseCurrency}</bdi>)
             <input
               name="quotePrice"
               type="text"
@@ -87,7 +89,7 @@ function Review({ proposal: p, fa, save, settings, busy }) {
               maxLength={24}
               onInput={(e) => e.currentTarget.setCustomValidity('')}
               required
-              defaultValue={quoted ? decimalMinor(p.quoteCents, 'USD') : ''}
+              defaultValue={quoted ? decimalMinor(p.quoteCents, p.baseCurrency) : ''}
             />
           </label>
           <label className="field">
@@ -151,8 +153,10 @@ function Quote({ proposal: p, fa, admin, settings, busy, save, openOrder }) {
       <h3>{t('Custom quote', 'پیشنهاد سفارشی')}</h3>
       <dl>
         <div>
-          <dt>{t('Total (USD)', 'مبلغ کل (دلار آمریکا)')}</dt>
-          <dd>{usd(p.quoteCents)}</dd>
+          <dt>
+            {t('Total', 'مبلغ کل')} (<bdi>{p.baseCurrency}</bdi>)
+          </dt>
+          <dd>{money(p.quoteCents, p.baseCurrency)}</dd>
         </div>
         <div>
           <dt>{t('Estimated turnaround', 'زمان تقریبی تحویل')}</dt>
@@ -166,8 +170,9 @@ function Quote({ proposal: p, fa, admin, settings, busy, save, openOrder }) {
       {p.status === 'quoted' && (
         <CurrencyEstimate
           currency={p.paymentCurrency}
-          currencies={settings.currencies}
-          usdCents={p.quoteCents}
+          currencies={ratesForOrder(settings, p)}
+          baseCurrency={p.baseCurrency}
+          baseCents={p.quoteCents}
           fa={fa}
         />
       )}
@@ -203,7 +208,13 @@ function Quote({ proposal: p, fa, admin, settings, busy, save, openOrder }) {
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              if (accepted) save({ acceptedRules: true, consentVersion: settings.rulesVersion })
+              if (accepted)
+                save({
+                  acceptedRules: true,
+                  consentVersion: settings.rulesVersion,
+                  baseCurrency: p.baseCurrency,
+                  paymentCurrency: p.paymentCurrency,
+                })
             }}
           >
             <small>
@@ -272,13 +283,15 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
           </dd>
         </div>
         <div>
-          <dt>{t('Proposed budget (USD)', 'بودجه پیشنهادی (دلار آمریکا)')}</dt>
-          <dd>{p.budgetCents ? usd(p.budgetCents) : t('Unspecified', 'مشخص نشده')}</dd>
+          <dt>
+            {t('Proposed budget', 'بودجه پیشنهادی')} (<bdi>{p.baseCurrency}</bdi>)
+          </dt>
+          <dd>{p.budgetCents ? money(p.budgetCents, p.baseCurrency) : t('Unspecified', 'مشخص نشده')}</dd>
         </div>
         <div>
-          <dt>{t('Requested payment currency', 'ارز درخواستی برای پرداخت')}</dt>
+          <dt>{t('Payment currency', 'ارز پرداخت')}</dt>
           <dd>
-            <bdi>{p.paymentCurrency || 'USD'}</bdi> · <MethodName currency={p.paymentCurrency} fa={fa} />
+            <bdi>{p.paymentCurrency}</bdi> · <MethodName currency={p.paymentCurrency} fa={fa} />
           </dd>
         </div>
         <div>
@@ -289,7 +302,8 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
           <div>
             <dt>{t('Standard estimate at submission', 'برآورد استاندارد هنگام ثبت')}</dt>
             <dd>
-              {usd(orderUsdCents(p.referencePrice))} · {duration(p.referenceHours, fa)}
+              {money(orderBaseCents(p.referencePrice, p.baseCurrency), p.baseCurrency)} ·{' '}
+              {duration(p.referenceHours, fa)}
             </dd>
           </div>
         )}

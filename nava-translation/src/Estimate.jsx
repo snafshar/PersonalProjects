@@ -1,5 +1,5 @@
 import { LanguagePair, initialPair } from './Languages'
-import { parsePair } from '../shared/languages'
+import { pairLabel, parsePair } from '../shared/languages'
 import { aiDisclaimerEn, aiDisclaimerFa } from '../shared/content'
 import React, { useRef, useState } from 'react'
 import {
@@ -28,8 +28,7 @@ import {
   PlanEstimate,
   RateTerms,
 } from './Currency'
-import { orderUsdCents } from '../shared/currency'
-import { fixedPlans, allPlans, planName, estimateFor, duration } from '../shared/rates.js'
+import { fixedPlans, allPlans, planName, estimateFor, priceDetails, duration } from '../shared/rates.js'
 import CustomFields, { proposalInput } from './CustomFields'
 import './Estimate.css'
 
@@ -66,21 +65,73 @@ function details(fa) {
   }
 }
 
-function money(dollars) {
-  return '$' + dollars.toFixed(2)
+function money(euros) {
+  return '€' + euros.toFixed(2)
+}
+
+function unitPrice(settings, plan, direction) {
+  const { unit } = priceDetails(settings, plan, direction)
+  return '€' + unit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+}
+
+function LanguageTerms({ fa, settings, draft }) {
+  const { sourcePercent, targetPercent, pairPercent } = priceDetails(
+    settings,
+    'standard',
+    draft.direction,
+  )
+  const factor = pairPercent ?? (sourcePercent * targetPercent) / 100
+  const percent = (n) => n.toLocaleString(fa ? 'fa-IR' : 'en-US') + (fa ? '٪' : '%')
+  return (
+    <div className="plan-languages" aria-live="polite">
+      <strong dir="auto">{pairLabel(draft, fa)}</strong>
+      <span>
+        {pairPercent !== null
+          ? fa
+            ? 'نرخ اختصاصی این جفت زبان'
+            : 'Pair-specific rate'
+          : factor === 100 && sourcePercent === 100
+            ? fa
+              ? 'نرخ پایه طرح‌ها'
+              : 'Base plan rates'
+            : fa
+              ? 'نرخ بر اساس زبان مبدأ و مقصد'
+              : 'Source and target rate'}
+        {(pairPercent !== null || factor !== 100 || sourcePercent !== 100) && (
+          <> · {fa ? percent(factor) + ' نرخ پایه' : percent(factor) + ' of base'}</>
+        )}
+      </span>
+      <button
+        className="link"
+        type="button"
+        onClick={() => {
+          const form = document.getElementById('estimate')
+          if (form) {
+            form.scrollIntoView({ block: 'start' })
+            form.querySelector('[name=sourceLanguage]')?.focus({ preventScroll: true })
+          } else location.hash = 'account/new'
+        }}
+      >
+        {fa ? 'تغییر زبان‌ها' : 'Change languages'}
+      </button>
+    </div>
+  )
 }
 
 export function Pricing({ fa, choose, settings, estimator }) {
   const copy = details(fa)
-  const currency = estimator?.draft.paymentCurrency || 'USD'
-  const rate = currency !== 'USD' && settings.currencies?.[currency]
+  const draft = estimator?.draft ?? { direction: initialPair(settings) }
+  const { direction } = draft
+  const currency = draft.paymentCurrency || 'EUR'
+  const rate = currency !== 'EUR' && settings.currencies?.[currency]
   const certificateName = fa ? 'گواهی ترجمه نوا' : 'Nava Certificate of Translation'
   return (
     <div className="plan-comparison">
       {estimator && (
         <div className="plan-currency">
+          <LanguageTerms {...{ fa, settings, draft }} />
           <label className="field">
-            {fa ? 'ارز دلخواه برای پرداخت' : 'Preferred payment currency'}
+            {fa ? 'محل ثبت سفارش' : 'Ordering from'}
             <CurrencySelect
               value={currency}
               onChange={(paymentCurrency) => estimator.setDraft((old) => ({ ...old, paymentCurrency }))}
@@ -103,7 +154,7 @@ export function Pricing({ fa, choose, settings, estimator }) {
         {fixedPlans.map((id) => {
           const { icon: Icon, description, features } = copy[id]
           const name = planName(id, fa)
-          const { hours, certificate } = estimateFor(settings, id, 1000)
+          const { hours, certificate } = estimateFor(settings, id, 1000, direction)
           return (
             <article key={id} className={'plan ' + id}>
               <div className="plan-icon">
@@ -112,12 +163,15 @@ export function Pricing({ fa, choose, settings, estimator }) {
               <h3>{name}</h3>
               <p>{description}</p>
               <div className="rate">
-                <strong dir="ltr">{money(settings.cents[id] / 100)}</strong>{' '}
-                {fa ? 'دلار برای هر کلمه' : 'USD per word'}
+                <strong dir="ltr">{unitPrice(settings, id, direction)}</strong>{' '}
+                {fa ? 'یورو برای هر کلمه' : 'EUR per word'}
               </div>
               {rate && (
                 <div className="plan-local">
-                  <PlanEstimate usdCents={settings.cents[id] * 1000} {...{ currency, rate, fa }} />
+                  <PlanEstimate
+                    baseCents={priceDetails(settings, id, direction, 1000).cents}
+                    {...{ currency, rate, fa }}
+                  />
                   <span>{fa ? 'برآورد برای ۱٬۰۰۰ کلمه' : 'Estimate for 1,000 words'}</span>
                 </div>
               )}
@@ -169,8 +223,8 @@ export function Pricing({ fa, choose, settings, estimator }) {
       </div>
       <p className="plan-disclaimer">
         {fa
-          ? 'مبلغ نهایی ارز انتخابی پیش از پرداخت اعلام می‌شود. امکان پرداخت داخلی ایران به ریال به درگاه موجود بستگی دارد.'
-          : 'Review the final amount before paying. Domestic payment in Iranian rials depends on provider availability.'}
+          ? 'نرخ هر کلمه بر اساس زبان‌ها و طرح محاسبه می‌شود. سفارش‌های خارج از ایران به یورو و سفارش‌های داخل ایران به ریال پرداخت می‌شوند.'
+          : 'Rates depend on the language pair and plan. Pay in euros outside Iran and in rials when ordering from Iran.'}
       </p>
       <p className="plan-disclaimer">
         {fa
@@ -204,10 +258,10 @@ export const emptyDraft = {
   plan: 'standard',
   notes: '',
   doc: null,
-  paymentCurrency: 'USD',
+  paymentCurrency: 'EUR',
 }
 
-function EstimateSummary({ fa, custom, estimate }) {
+function EstimateSummary({ fa, custom, estimate, words, unit }) {
   const { price, hours, certificate } = estimate
   return (
     <div className="estimate-summary" aria-live="polite" aria-atomic="true">
@@ -218,13 +272,19 @@ function EstimateSummary({ fa, custom, estimate }) {
       )}
       <div className="estimate-numbers">
         <div>
-          <span>{fa ? 'برآورد به دلار آمریکا' : 'Estimated price (USD)'}</span>
+          <span>{fa ? 'برآورد به یورو' : 'Estimated price (EUR)'}</span>
           <strong dir="ltr">{money(price)}</strong>
         </div>
         <div>
           <span>{fa ? 'زمان تقریبی تحویل' : 'Estimated turnaround'}</span>
           <strong>{duration(hours, fa)}</strong>
         </div>
+      </div>
+      <div className="estimate-arithmetic">
+        <bdi dir="ltr">
+          {unit} × {words.toLocaleString(fa ? 'fa-IR' : 'en-US')}
+        </bdi>{' '}
+        {fa ? 'کلمه مبدأ' : 'source ' + (words === 1 ? 'word' : 'words')}
       </div>
       <p>
         {custom
@@ -299,7 +359,7 @@ export function Estimator({
   settings,
   refresh,
 }) {
-  const { direction, plan, notes, doc, chosen, paymentCurrency = 'USD' } = draft
+  const { direction, plan, notes, doc, chosen, paymentCurrency = 'EUR' } = draft
   const custom = plan === 'custom'
   let pairAvailable = true
   try {
@@ -307,7 +367,7 @@ export function Estimator({
   } catch {
     pairAvailable = false
   }
-  const estimate = doc && estimateFor(settings, plan, doc.words)
+  const estimate = doc && estimateFor(settings, plan, doc.words, direction)
   const input = useRef(null)
   const selector = useRef(null)
   const [busy, setBusy] = useState('')
@@ -374,13 +434,16 @@ export function Estimator({
       const data = existing
         ? { fileName: existing.fileName, base64: existing.base64 }
         : { fileName: file.name, base64: await readFile(file) }
-      const { words, price, hours, certificate } = await api('/estimate', {
+      const { words, settingsRevision, price, hours, certificate } = await api('/estimate', {
         ...data,
         ...languages,
+        baseCurrency: 'EUR',
+        paymentCurrency,
         plan,
       })
-      const local = estimateFor(settings, plan, words)
+      const local = estimateFor(settings, plan, words, languages.direction)
       if (
+        settingsRevision !== settings.revision ||
         (price != null && local.price !== price) ||
         (hours != null && local.hours !== hours) ||
         (certificate != null && local.certificate !== certificate)
@@ -448,6 +511,7 @@ export function Estimator({
       ...languages,
       notes,
       paymentCurrency,
+      baseCurrency: 'EUR',
       acceptedRules: accepted,
       consentVersion: settings.rulesVersion,
     }
@@ -458,7 +522,7 @@ export function Estimator({
       } else {
         const result = await api('/orders', {
           ...data,
-          quoteCents: doc.words * settings.cents[plan],
+          quoteCents: priceDetails(settings, plan, direction, doc.words).cents,
           quoteHours: estimate.hours,
           certificate: estimate.certificate,
         })
@@ -528,7 +592,7 @@ export function Estimator({
             {drop}
             {chosen && (
               <p className="selected-plan" role="status">
-                {planName(plan, fa)} · <bdi dir="ltr">{money(settings.cents[plan] / 100)}</bdi>{' '}
+                {planName(plan, fa)} · <bdi dir="ltr">{unitPrice(settings, plan, direction)}</bdi>{' '}
                 {fa ? 'برای هر کلمه' : 'per word'} · {fa ? 'حداقل زمان تقریبی' : 'Estimated minimum'}{' '}
                 {duration(settings.turnaround[plan].minimumHours, fa)}
               </p>
@@ -577,7 +641,7 @@ export function Estimator({
                       ? fa
                         ? 'با پیشنهاد شما'
                         : 'Request a quote'
-                      : money(settings.cents[id] / 100) + ' ' + (fa ? 'برای هر کلمه' : 'per word')}
+                      : unitPrice(settings, id, direction) + ' ' + (fa ? 'برای هر کلمه' : 'per word')}
                   </option>
                 ))}
               </select>
@@ -590,12 +654,18 @@ export function Estimator({
               </p>
             )}
             {custom && !doc && drop}
-            {doc && <EstimateSummary {...{ fa, custom, estimate }} />}
+            {doc && (
+              <EstimateSummary
+                {...{ fa, custom, estimate }}
+                words={doc.words}
+                unit={unitPrice(settings, plan, direction)}
+              />
+            )}
             <CurrencyPreference
               value={paymentCurrency}
               onChange={(currency) => change({ paymentCurrency: currency })}
               currencies={settings.currencies}
-              usdCents={estimate && orderUsdCents(estimate.price)}
+              baseCents={doc && priceDetails(settings, plan, direction, doc.words).cents}
               fa={fa}
             />
             {custom ? (

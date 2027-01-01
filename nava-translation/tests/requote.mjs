@@ -56,7 +56,7 @@ try {
     mimeType: 'text/plain',
     buffer: Buffer.from('word '.repeat(201)),
   })
-  await text(buyer, '$10.05')
+  await text(buyer, '€10.05')
   await buyer.fill('[name=notes]', note)
   await agree.check()
   await click(buyer, 'Submit order')
@@ -64,6 +64,8 @@ try {
   await text(buyer, 'Awaiting link')
   assert.equal(order().price, 10.05)
   assert.equal(order().notes, note)
+  assert.equal(order().baseCurrency, 'EUR')
+  assert.equal(order().paymentCurrency, 'EUR')
   assert.equal(await pay.count(), 0)
 
   await staff.goto(url + '/#account/admin')
@@ -91,7 +93,7 @@ try {
   await send('21.50', '۴۸', first)
   await click(buyer, 'Refresh')
   await text(customerOffer, first)
-  await text(customerOffer, '21.50 USD')
+  await text(customerOffer, '21.50 EUR')
   assert.equal(offers()[0].hours, 48)
   assert.equal(await approve.isDisabled(), true)
   assert.equal(await pay.count(), 0)
@@ -121,21 +123,21 @@ try {
   // An old checked box must not authorize a replacement quote.
   await send('17.75', '72', 'Longer timeline, no AI.')
   await click(buyer, 'Refresh')
-  await text(customerOffer, '17.75 USD')
+  await text(customerOffer, '17.75 EUR')
   await agree.check()
   assert.equal(await approve.isEnabled(), true)
   await send('16.35', '96', 'Four days, no AI.')
   const conflict = buyer.waitForResponse((r) => r.url().endsWith('/orders/1/offer'))
   await approve.click()
   assert.equal((await conflict).status(), 409)
-  await text(customerOffer, '16.35 USD')
+  await text(customerOffer, '16.35 EUR')
   assert.equal(await approve.isDisabled(), true)
   assert.equal(await agree.isChecked(), false)
   assert.equal(order().price, 10.05)
 
   await agree.check()
   await approve.click()
-  await text(buyer.locator('.pay-summary'), '$16.35')
+  await text(buyer.locator('.pay-summary'), '€16.35')
   assert.deepEqual(
     offers().map((o) => o.status),
     ['declined', 'superseded', 'accepted'],

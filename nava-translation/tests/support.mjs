@@ -47,8 +47,8 @@ async function shot(p, name) {
 try {
   const buyer = await session(false)
   const staff = await session(true)
-  db.exec(`INSERT INTO orders(userId,fileName,source,direction,plan,notes,words,price,estimatedHours)
-  VALUES(1,'report.txt',X'41','en-fa','standard','',1500,75,24)`)
+  db.exec(`INSERT INTO orders(userId,fileName,source,direction,plan,notes,words,price,estimatedHours,baseCurrency,paymentCurrency)
+  VALUES(1,'report.txt',X'41','en-fa','standard','',1500,75,24,'EUR','EUR')`)
   await buyer.goto(url + '/#account/payment/1')
   await buyer.getByRole('link', { name: 'Contact support about this order' }).click()
   await buyer.waitForURL('**/#account/tickets/new/1')

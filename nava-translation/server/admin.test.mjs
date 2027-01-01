@@ -150,7 +150,7 @@ test('admin site changes validate URLs and pricing, detect stale edits and retai
 test('operator order control, custom payment links, private delivery, tickets and audit trail', async (t) => {
   const { db, request, client } = await setup(t)
   db.prepare(
-    "INSERT INTO orders (userId,fileName,source,direction,plan,words,price,notes) VALUES (2,'sample.txt',?,'en-fa','standard',1,0.05,'')",
+    "INSERT INTO orders (userId,fileName,source,direction,plan,words,price,notes,baseCurrency,paymentCurrency) VALUES (2,'sample.txt',?,'en-fa','standard',1,0.05,'','EUR','EUR')",
   ).run(Buffer.from('Hello'))
   postMessage(db, { userId: 2, subject: 'Question', role: 'customer', body: 'Hello' })
   const path = 'admin/orders/1'

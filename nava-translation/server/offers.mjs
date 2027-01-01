@@ -1,4 +1,4 @@
-import { orderUsdCents } from '../shared/currency.js'
+import { orderBaseCents } from '../shared/currency.js'
 import { orderFields, siteSettings, audit } from './db.mjs'
 import { HttpError, field } from './http.mjs'
 import { queueNotice } from './mail-queue.mjs'
@@ -36,7 +36,9 @@ export function hasOpenOffer(db, id) {
 
 export function sendOffer(db, actor, order, input) {
   available(order)
-  const { cents, hours, reason } = input.offer || {}
+  const { cents, hours, reason, baseCurrency } = input.offer || {}
+  if (baseCurrency !== undefined && baseCurrency !== order.baseCurrency)
+    throw new HttpError(409, 'Review the order currency.')
   if (
     !actor ||
     !Number.isSafeInteger(cents) ||
@@ -48,7 +50,9 @@ export function sendOffer(db, actor, order, input) {
   )
     throw new HttpError(
       400,
-      'Enter a positive price up to USD 1,000,000 and turnaround up to 43,800 hours.',
+      'Enter a positive price up to ' +
+        order.baseCurrency +
+        ' 1,000,000 and turnaround up to 43,800 hours.',
     )
   const now = new Date().toISOString()
   db.prepare("UPDATE priceOffers SET status='superseded' WHERE orderId=? AND status='pending'").run(
@@ -56,7 +60,14 @@ export function sendOffer(db, actor, order, input) {
   )
   db.prepare(
     `INSERT INTO priceOffers(orderId,createdAt,baseCents,cents,hours,reason,status) VALUES (?,?,?,?,?,?,'pending')`,
-  ).run(order.id, now, orderUsdCents(order.price), cents, hours, field(reason, 'an explanation', 1200))
+  ).run(
+    order.id,
+    now,
+    orderBaseCents(order.price, order.baseCurrency),
+    cents,
+    hours,
+    field(reason, 'an explanation', 1200),
+  )
   const next = db
     .prepare('UPDATE orders SET revision=revision+1 WHERE id=? RETURNING ' + orderFields)
     .get(order.id)
@@ -66,6 +77,11 @@ export function sendOffer(db, actor, order, input) {
 }
 export function answerOffer(db, userId, order, input) {
   available(order)
+  if (
+    (input.baseCurrency !== undefined && input.baseCurrency !== order.baseCurrency) ||
+    (input.paymentCurrency !== undefined && input.paymentCurrency !== order.paymentCurrency)
+  )
+    throw new HttpError(409, 'Review the current order and payment currencies.')
   const offer = latestOffer(db, order.id)
   if (!offer || offer.status !== 'pending' || offer.id !== input.offerId || order.userId !== userId)
     throw new HttpError(409, 'Review the latest quote.')

@@ -1,9 +1,9 @@
 import { StaffOffer, awaitingQuote } from './Requote'
 import {
-  convertUsd,
+  convertBase,
   formatMinor,
   minorDigits,
-  orderUsdCents,
+  orderBaseCents,
   parseMinor,
   paymentRoute,
 } from '../shared/currency.js'
@@ -17,7 +17,13 @@ import { PaymentHistory, PaymentStatus } from './Payment'
 // Replacements keep the original amount, including a previously agreed manual quote.
 function quoteMinor(item, rate, total) {
   if (item.paymentMinor != null) return item.paymentMinor
-  if (rate) return convertUsd(orderUsdCents(item.price), item.paymentCurrency, rate)
+  if (rate)
+    return convertBase(
+      orderBaseCents(item.price, item.baseCurrency),
+      item.paymentCurrency,
+      rate,
+      item.baseCurrency,
+    )
   return parseMinor(total, item.paymentCurrency)
 }
 
@@ -32,7 +38,7 @@ function amountHelp(code, fa) {
 export function paymentChange(item, body, fa) {
   const change = { revision: item.revision }
   const code = item.paymentCurrency || 'USD'
-  const local = code !== 'USD'
+  const local = code !== item.baseCurrency
   const method = item.paymentMethod || paymentRoute(code)
   const { status, paymentStatus, paymentUrl, reference, verified, total, paymentNote } = body
   if (status && status !== item.status) change.status = status
@@ -42,7 +48,7 @@ export function paymentChange(item, body, fa) {
     let minor
     try {
       minor = parseMinor(total, code)
-      const locked = local ? item.paymentMinor : orderUsdCents(item.price)
+      const locked = item.paymentMinor
       if (!verified || minor !== locked) throw new Error()
     } catch {
       throw Error(
@@ -61,22 +67,22 @@ export function paymentChange(item, body, fa) {
     const note = fa
       ? 'این تغییر برگشت‌پذیر نیست و وجهی منتقل نمی‌کند.'
       : 'This permanent entry records a transaction you already verified. It cannot move funds.'
-    const amount = local ? formatMinor(minor, code, fa) : '$' + item.price.toFixed(2) + ' USD'
+    const amount = formatMinor(minor, code, fa)
     if (!confirm(title + ' · #' + item.id + ' · ' + amount + '?\n' + note)) return null
     return {
       ...change,
       paymentStatus,
       verified: true,
-      ...(local
-        ? { verifiedCurrency: code, verifiedMinor: minor, verifiedMethod: method }
-        : { verifiedCents: minor }),
+      verifiedCurrency: code,
+      verifiedMinor: minor,
+      verifiedMethod: method,
       [refund ? 'refundReference' : 'paymentReference']: reference,
     }
   }
   if (paymentUrl !== undefined && paymentUrl.trim() !== (item.paymentUrl || ''))
     change.paymentUrl = paymentUrl.trim()
-  if (local && change.paymentUrl) {
-    if (!body.providerConfirmed)
+  if (change.paymentUrl) {
+    if (local && !body.providerConfirmed)
       throw Error(fa ? 'لینک و مشخصات درگاه را تأیید کنید.' : 'Confirm the link and provider details.')
     const rate = item.paymentMinor != null ? item.paymentRate : body.paymentRate || null
     let minor
@@ -97,7 +103,7 @@ export function paymentChange(item, body, fa) {
       paymentMethod: method,
       paymentMinor: minor,
       paymentRate: rate,
-      providerConfirmed: true,
+      ...(local ? { providerConfirmed: true } : {}),
     }
   }
   return change
@@ -167,8 +173,12 @@ function LocalTerms({ item, fa, rate, total, setTotal, enabled, canEdit, assigni
           </strong>
           <small>
             {locked ? t('Locked amount', 'مبلغ ثابت') : t('Link amount', 'مبلغ لینک پرداخت')}
-            {' · '}
-            <RateTerms currency={code} rate={rate} fa={fa} />
+            {code !== item.baseCurrency && (
+              <>
+                {' '}
+                · <RateTerms currency={code} rate={rate} fa={fa} baseCurrency={item.baseCurrency} />
+              </>
+            )}
           </small>
         </div>
       )}
@@ -195,9 +205,10 @@ export default function PaymentEditor({ item, fa, groups, label, currencies, sav
   const [currentCurrencies, setCurrentCurrencies] = useState(null)
   const [total, setTotal] = useState('')
   const code = item.paymentCurrency || 'USD'
-  const local = code !== 'USD'
-  const settings = currentCurrencies ?? currencies ?? { USD: '1' }
-  const enabled = code in settings
+  const local = code !== item.baseCurrency
+  const settings = currentCurrencies ?? (item.baseCurrency === 'USD' ? {} : currencies) ?? {}
+  const legacyOnly = code !== 'EUR' && code !== 'IRR'
+  const enabled = !legacyOnly && code in settings
   const rate = item.paymentMinor != null ? item.paymentRate : settings[code]
   const assigning = changedLink && !!link.trim()
   const [error, setError] = useState(false)
@@ -234,7 +245,25 @@ export default function PaymentEditor({ item, fa, groups, label, currencies, sav
   return (
     <div className="admin-payment">
       <StaffOffer {...{ item, fa, offer, busy, save }} />
-      {local && <LocalTerms {...{ item, fa, rate, total, setTotal, enabled, canEdit, assigning }} />}
+      <LocalTerms
+        {...{ item, fa, rate, total, setTotal, enabled, canEdit: canEdit && !legacyOnly, assigning }}
+      />
+      {canEdit && legacyOnly && (
+        <small>
+          {t(
+            'This earlier link retains its original terms. To switch to EUR, disable the old link at the provider, remove it here and save.',
+            'شرایط لینک قبلی محفوظ است. برای تغییر به یورو، ابتدا لینک قبلی را در درگاه غیرفعال کنید، سپس اینجا حذف و ذخیره کنید.',
+          )}
+        </small>
+      )}
+      {canEdit && code === 'EUR' && (
+        <small>
+          {t(
+            'Where available, you can use a PayPal invoice or a single-use payment link for the exact EUR total.',
+            'در صورت دسترسی می‌توانید از صورتحساب پی‌پال یا لینک پرداخت یک‌بارمصرف با مبلغ دقیق یورویی استفاده کنید.',
+          )}
+        </small>
+      )}
       {pending && (
         <div className="payment-admin-record review">
           <strong>{t('Payment under review', 'پرداخت در حال بررسی')}</strong>

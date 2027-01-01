@@ -84,6 +84,9 @@ test('management lists and exports have fixed projections, formula escaping and 
   for (const name of Object.keys(counts)) {
     const result = await call('/' + name + '/list', {})
     assert.equal(result.total, counts[name])
+    if (['orders', 'priceOffers', 'proposals', 'paymentEvents'].includes(name))
+      assert.ok(result.columns.includes('baseCurrency'))
+    if (name === 'orders') assert.ok(result.columns.includes('pricingSnapshot'))
     assert.doesNotMatch(
       result.columns.join(' '),
       /tokenHash|salt|passwordHash|paymentUrl|messageKey|fingerprint|digest|emailHash/,
@@ -209,17 +212,22 @@ test('staff offers do not create an order or imply consent until the correct cus
     password,
     scope: 'Specialized terminology',
     direction: 'fr-ja',
-    paymentCurrency: 'JPY',
+    baseCurrency: 'EUR',
+    paymentCurrency: 'IRR',
     quoteCertificate: true,
     quoteHours: 36,
     quotePrice: '218.37',
     deadline: new Date(Date.now() + 72 * 3600000).toISOString(),
     timeZone: 'Europe/Paris',
   }
+  await call('/proposals/add', { ...offer, baseCurrency: 'USD' }, 400)
+  await call('/proposals/add', { ...offer, paymentCurrency: 'JPY' }, 400)
   await call('/proposals/add', { ...offer, direction: 'fr-fr' }, 400)
   await call('/proposals/add', { ...offer, quotePrice: '0.001' }, 400)
   const { id } = await call('/proposals/add', offer)
   const p = db.prepare('SELECT * FROM proposals WHERE id=?').get(id)
+  assert.equal(p.baseCurrency, 'EUR')
+  assert.equal(p.paymentCurrency, 'IRR')
   assert.equal(p.staffOrigin, 1)
   assert.equal(p.status, 'quoted')
   assert.equal(p.consentAt, null)
@@ -230,11 +238,38 @@ test('staff offers do not create an order or imply consent until the correct cus
   const accept = { revision: 1, acceptedRules: true, consentVersion: 1 }
   await call('/api/proposals/' + id + '/accept', accept, 404, 1)
   await call('/api/proposals/' + id + '/accept', { ...accept, acceptedRules: false }, 400, 2)
+  await call('/api/proposals/' + id + '/accept', { ...accept, baseCurrency: 'USD' }, 409, 2)
+  await call('/api/proposals/' + id + '/accept', { ...accept, paymentCurrency: 'EUR' }, 409, 2)
   const { order } = await call('/api/proposals/' + id + '/accept', accept, 200, 2)
   assert.equal(order.price, 218.37)
-  assert.equal(order.paymentCurrency, 'JPY')
+  assert.equal(order.baseCurrency, 'EUR')
+  assert.equal(order.paymentCurrency, 'IRR')
+  assert.equal(order.paymentMethod, 'iran')
   assert.equal(order.direction, 'fr-ja')
   assert.equal(order.consentVersion, 1)
   assert.ok(order.consentAt)
   await call('/api/proposals/' + id + '/accept', accept, 409, 2)
+})
+
+test('legacy dollar quotes retain their agreed unit when paid in euros', async (t) => {
+  const { db, call } = await setup(t)
+  db.exec(`INSERT INTO proposals (userId, staffOrigin, createdAt, direction, requestType, organization, scope, deadline, timeZone, certificate, notes, words, status, quoteCents, quoteHours, quoteCertificate, quoteNotes, paymentCurrency, baseCurrency, priorPaymentCurrency)
+    VALUES(2,1,'2026-01-01T10:00:00.000Z','fr-ja','other','','Legacy order','2028-01-01T10:00:00.000Z','UTC',0,'',0,'quoted',6789,36,0,'','EUR','USD','CAD')`)
+  const accept = {
+    revision: 1,
+    acceptedRules: true,
+    consentVersion: 1,
+    baseCurrency: 'USD',
+    paymentCurrency: 'EUR',
+  }
+  await call('/api/proposals/1/accept', { ...accept, paymentCurrency: 'CAD' }, 409, 2)
+  await call('/api/proposals/1/accept', { ...accept, baseCurrency: 'EUR' }, 409, 2)
+  const { order } = await call('/api/proposals/1/accept', accept, 200, 2)
+  assert.equal(order.price, 67.89)
+  assert.equal(order.baseCurrency, 'USD')
+  assert.equal(order.paymentCurrency, 'EUR')
+  assert.equal(order.paymentMinor, null)
+  assert.equal(order.paymentRate, null)
+  assert.equal(order.paymentUrl, null)
+  assert.equal(order.paymentMethod, 'international')
 })

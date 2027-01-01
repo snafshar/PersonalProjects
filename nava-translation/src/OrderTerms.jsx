@@ -23,6 +23,7 @@ export default function OrderTerms({ item, fa, admin = false, openProposal }) {
           : 'Files for this archived order have been deleted.'}
       </p>
     )
+  const snapshot = item.pricingSnapshot ? JSON.parse(item.pricingSnapshot) : null
   const complete = item.status === 'completed'
   const cancelled = item.status === 'cancelled'
   const showTimingNote = !!item.estimatedHours && !complete && !cancelled
@@ -37,6 +38,19 @@ export default function OrderTerms({ item, fa, admin = false, openProposal }) {
     return null
   return (
     <section className="order-terms">
+      {snapshot && (
+        <div>
+          <span>{t('Original rate per source word', 'نرخ اولیه هر واژه مبدأ')}</span>
+          <strong dir="ltr">
+            {new Intl.NumberFormat(fa ? 'fa-IR' : 'en-US', {
+              style: 'currency',
+              currency: item.baseCurrency,
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 6,
+            }).format(snapshot.unit)}
+          </strong>
+        </div>
+      )}
       {item.pausedAt && <strong>{t('Translation paused', 'ترجمه متوقف شده است')}</strong>}
       {!admin && item.acceptedAt && !cancelled && (
         <div>

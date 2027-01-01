@@ -256,6 +256,11 @@ test('saving settings updates cached home metadata, schema and safe hydration da
     ['Standard', 'Professional', 'Express', 'Premium', 'Custom'],
   )
   assert.equal(offers[3].priceSpecification.price, '0.16')
+  assert.equal(offers[3].priceSpecification.priceCurrency, 'EUR')
+  await admin('settings', { languagePricing: { source: {}, target: {}, pairs: { 'en-fa': 125 } } })
+  const rates = structured((await get('/')).text)('WebPage').mainEntity.offers
+  assert.equal(rates[0].priceSpecification.price, '0.0625')
+  assert.equal(rates[3].priceSpecification.price, '0.20')
   assert.equal(offers[4].priceSpecification, undefined)
   const unsafe = '</script><script>window.injected=true</script><!--page-data-->'
   const input = {

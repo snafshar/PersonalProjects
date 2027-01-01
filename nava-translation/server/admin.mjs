@@ -6,7 +6,7 @@ import { chatUrl } from '../shared/chats.js'
 import { currentUser } from './auth.mjs'
 import { siteSettings, audit, maxFileSize, orderListFields, userFields, write } from './db.mjs'
 import { completeOrder } from './delivery.mjs'
-import { fixedPlans, allPlans } from '../shared/rates.js'
+import { fixedPlans, allPlans, validateLanguagePricing } from '../shared/rates.js'
 import { field, HttpError, readJson, downloadOrder } from './api.mjs'
 
 const accountColumns = userFields + ', suspended'
@@ -125,6 +125,13 @@ function saveSettings(db, actor, input) {
   }
   if (input.allowUnlisted !== undefined) settings.allowUnlisted = Boolean(flag(input.allowUnlisted))
   if (input.currencies !== undefined) settings.currencies = currencySettings(input.currencies)
+  if (input.languagePricing !== undefined) {
+    try {
+      settings.languagePricing = validateLanguagePricing(input.languagePricing)
+    } catch {
+      throw new HttpError(400, 'Use a valid language or pair and whole percentages between 25 and 500.')
+    }
+  }
   if (input.cents !== undefined) {
     const rates = input.cents
     if (!rates || typeof rates !== 'object' || Array.isArray(rates))

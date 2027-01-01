@@ -1,7 +1,7 @@
 import { pairLabel } from '../shared/languages'
 import DataAdmin from './DataAdmin'
 import MailPanel from './MailPanel'
-import { formatMinor, minorDigits } from '../shared/currency'
+import { formatMinor, minorDigits, ratesForOrder } from '../shared/currency'
 import { StaffTicket } from './Tickets'
 import PaymentEditor, { paymentChange } from './PaymentEditor'
 import React, { useEffect, useRef, useState } from 'react'
@@ -101,8 +101,8 @@ const status = (item, section) =>
         : item.status === 'submitted' && item.acceptedAt
           ? 'accepted'
           : item.status
-const usd = (value) =>
-  '$' + value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const basePrice = (item) =>
+  item.price.toLocaleString('en-US', { style: 'currency', currency: item.baseCurrency })
 const date = (value, fa) =>
   new Date(value).toLocaleString(fa ? 'fa-IR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })
 const tFor = (fa) => (en, faText) => (fa ? faText : en)
@@ -192,9 +192,9 @@ function Row({ item, section, people, fa, onClick }) {
         <strong dir="ltr">
           {item.paymentMinor
             ? formatMinor(item.paymentMinor, item.paymentCurrency, fa)
-            : item.paymentCurrency !== 'USD'
+            : item.paymentCurrency !== item.baseCurrency
               ? item.paymentCurrency + ' · ' + tFor(fa)('Quote', 'استعلام')
-              : usd(item.price)}
+              : basePrice(item)}
         </strong>
       )}
       <span className={'ctl-badge ' + flag}>{label(flag, fa)}</span>
@@ -397,7 +397,9 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
       {order && (
         <>
           <div className="ctl-summary">
-            <strong dir="ltr">{usd(item.price)} USD</strong>
+            <strong dir="ltr">
+              {basePrice(item)} {item.baseCurrency}
+            </strong>
             <span>
               <bdi>{pairLabel(item, fa)}</bdi>
             </span>
@@ -796,7 +798,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
             <Editor
               key={section + JSON.stringify(item)}
               {...{ item, fa, section, user, save, busy }}
-              currencies={settings.currencies}
+              currencies={ratesForOrder(settings, item)}
               openProposal={(id) => show('proposals', id)}
               person={people[item.userId] || item}
             />

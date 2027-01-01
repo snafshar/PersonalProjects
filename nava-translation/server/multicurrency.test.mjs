@@ -11,8 +11,8 @@ import { setSession } from './auth.mjs'
 import { createApp } from './index.mjs'
 
 // Synthetic rates and example-domain checkout fixtures. Never follow the provider redirect.
-const usd = { USD: '1' }
-const rates = { ...usd, EUR: '0.91', JPY: '101', KWD: '0.333', IRR: null }
+const euro = { EUR: '1' }
+const rates = { ...euro, IRR: null }
 const link = (slug) => 'https://payments.example.org/order/' + slug
 const consent = { acceptedRules: true, consentVersion: 1 }
 const document = {
@@ -103,87 +103,95 @@ async function setup(t) {
     admin('admin/orders/' + id, { revision, ...body }, status)
   const configure = (currencies, revision = 1, status) =>
     admin('admin/settings', { revision, currencies }, status)
-  return { admin, customer, guest: client(), other: client('other'), patch, configure }
+  return { db, admin, customer, guest: client(), other: client('other'), patch, configure }
 }
 
-test('only staff enable currencies, customers can request a disabled route without duplicate tickets', async (t) => {
-  const { admin, customer, other, guest, patch, configure } = await setup(t)
-  assert.deepEqual((await guest('settings')).settings.currencies, usd)
-  await customer('admin/settings', { currencies: rates }, 403)
+test('region is independent of language and immutable, staff may enable domestic quotes, customer requests deduplicate', async (t) => {
+  const { admin, customer, guest, other, patch, configure } = await setup(t)
+  assert.deepEqual((await guest('settings')).settings.currencies, rates)
+  await customer('admin/settings', { currencies: euro }, 403)
   for (const bad of [
     null,
     [],
     {},
-    { USD: '2' },
-    { USD: '1', ZZZ: null },
-    { ...usd, EUR: 0.91 },
-    { ...usd, EUR: '0' },
-    { ...usd, EUR: '0.9123456789123' },
-  ]) {
+    { USD: '1' },
+    { EUR: '2' },
+    { ...euro, USD: '1' },
+    { ...euro, JPY: null },
+    { ...euro, IRR: 2 },
+    { ...euro, IRR: '0' },
+    { ...euro, IRR: '0.9123456789123' },
+  ])
     await configure(bad, 1, 400)
-  }
-  await customer('orders', { ...document, paymentCurrency: 'ZZZ' }, 400)
+  for (const code of ['USD', 'GBP', 'JPY', 'IRT', 'invalid', null])
+    await customer('orders', { ...document, paymentCurrency: code }, 400)
   const { order } = await customer(
     'orders',
-    { ...document, paymentCurrency: 'EUR', paymentMinor: 1, paymentMethod: 'iran', paymentRate: '1' },
+    { ...document, paymentMethod: 'iran', paymentMinor: 1 },
     201,
   )
   assert.equal(order.price, 12.5)
+  assert.equal(order.baseCurrency, 'EUR')
+  assert.equal(order.paymentCurrency, 'EUR')
   assert.equal(order.paymentMethod, 'international')
   assert.equal(order.paymentMinor, null)
-  assert.equal(order.paymentRate, null)
+  await customer('orders/1/currency', { currency: 'IRR', revision: 1, language: 'fa' }, 409)
+  await configure(euro)
+  const domestic = await customer(
+    'orders',
+    { ...document, direction: 'en-es', paymentCurrency: 'IRR' },
+    201,
+  )
+  assert.equal(domestic.order.paymentMethod, 'iran')
+  const path = 'orders/2/currency'
   const request = { currency: 'IRR', revision: 1, language: 'en' }
-  const path = 'orders/1/currency'
   await guest(path, request, 401)
   await other(path, request, 404)
-  await customer(path, { ...request, currency: 'IRT' }, 400)
+  await customer(path, { ...request, currency: 'USD' }, 400)
+  await customer(path, { ...request, currency: 'EUR' }, 409)
   const requested = await customer(path, request)
   assert.equal(requested.order.paymentCurrency, 'IRR')
-  assert.equal(requested.order.paymentMethod, 'iran')
-  assert.equal(requested.order.paymentMinor, null)
   assert.ok(requested.ticketId)
-  await customer(path, request, 409)
-  const duplicate = await customer(path, { ...request, revision: 2 })
-  assert.equal(duplicate.ticketId, requested.ticketId)
-  assert.equal(duplicate.events.length, 1)
-  const updated = await customer(path, { ...request, revision: 2, currency: 'EUR', language: 'fa' })
-  assert.equal(updated.ticketId, requested.ticketId)
-  assert.equal(updated.order.paymentMethod, 'international')
+  assert.equal((await customer(path, request)).ticketId, requested.ticketId)
+  assert.equal((await customer('orders/2/payment')).events.length, 1)
   const { tickets } = await customer('tickets')
   assert.equal(tickets.length, 1)
-  assert.match(tickets[0].messages.at(-1).body, /EUR/)
-  const quote = terms('EUR', 1138)
-  await patch(1, 3, quote, 409)
-  await configure(rates)
-  await configure(usd, 1, 409)
-  assert.deepEqual((await admin('admin/orders/1/payment')).currencies, rates)
-  await patch(1, 3, quote)
+  assert.match(tickets[0].messages.at(-1).body, /IRR/)
+  const quote = terms('IRR', 1234567)
+  await patch(2, 1, quote, 409)
+  await configure(rates, 2)
+  await configure(euro, 2, 409)
+  assert.deepEqual((await admin('admin/orders/2/payment')).currencies, rates)
+  await patch(2, 1, quote)
   assert.equal((await customer('tickets')).tickets[0].status, 'closed')
-  await customer(path, { ...request, revision: 4 }, 409)
+  await customer(path, { ...request, revision: 2 }, 409)
 })
 
-test('local rates round once, keep exact minor units and reject stale amounts and reused provider references', async (t) => {
+test('fixed EUR and IRR charges use the exact settlement units, reject mismatches and duplicate references', async (t) => {
   const { customer, admin, patch, configure } = await setup(t)
-  await configure(rates)
-  // 12.50 USD produces 11.375 EUR, 1262.5 JPY and 4.1625 KWD before rounding.
+  const synthetic = { ...euro, IRR: '100001' }
+  await configure(synthetic)
   for (const [code, minor] of [
-    ['EUR', 1138],
-    ['JPY', 1263],
-    ['KWD', 4163],
+    ['EUR', 1250],
+    ['IRR', 1250013],
   ]) {
     const {
       order: { id },
     } = await customer('orders', { ...document, paymentCurrency: code }, 201)
-    const quote = terms(code, minor)
-    await patch(id, 1, { ...quote, paymentMinor: minor - 1 }, 409)
-    await patch(id, 1, { ...quote, paymentRate: null }, 409)
-    await patch(id, 1, { ...quote, providerConfirmed: false }, 409)
+    const quote = terms(code, minor, synthetic[code])
+    for (const wrong of [
+      { paymentMinor: minor - 1 },
+      { paymentCurrency: 'USD' },
+      { paymentRate: null },
+      { providerConfirmed: false },
+    ])
+      await patch(id, 1, { ...quote, ...wrong }, 409)
     await patch(id, 1, quote)
     const path = 'orders/' + id + '/payment'
     const linked = await customer(path)
     assert.equal(linked.order.paymentMinor, minor)
     assert.equal(linked.order.paymentUrl, null)
-    assert.equal(linked.order.paymentRate, rates[code])
+    assert.equal(linked.order.paymentRate, synthetic[code])
     assert.equal(linked.order.price, 12.5)
     assert.equal((await admin('admin/' + path)).order.paymentUrl, quote.paymentUrl)
     const paid = verification(quote, code + '-transaction')
@@ -198,27 +206,28 @@ test('local rates round once, keep exact minor units and reject stale amounts an
       ['paid', 'assigned'],
     )
     for (const event of receipt.events) {
+      assert.equal(event.baseCurrency, 'EUR')
       assert.equal(event.amountCents, 1250)
       assert.equal(event.currency, code)
       assert.equal(event.amountMinor, minor)
-      assert.equal(event.method, 'international')
-      assert.equal(event.rate, rates[code])
+      assert.equal(event.method, quote.paymentMethod)
+      assert.equal(event.rate, synthetic[code])
     }
   }
 })
 
 test('rate revisions affect only fresh quotes, replacement and removal invalidate previous checkout URLs', async (t) => {
   const { customer, patch, configure } = await setup(t)
-  await customer('orders', { ...document, paymentCurrency: 'EUR' }, 201)
-  await configure(rates)
-  await configure({ ...usd, EUR: '1.2' }, 2)
-  const stale = terms('EUR', 1138)
-  const current = terms('EUR', 1500, '1.2')
+  await customer('orders', { ...document, paymentCurrency: 'IRR' }, 201)
+  await configure({ ...euro, IRR: '101' })
+  await configure({ ...euro, IRR: '120' }, 2)
+  const stale = terms('IRR', 1263, '101')
+  const current = terms('IRR', 1500, '120')
   await patch(1, 1, stale, 409)
   await patch(1, 1, current)
-  await configure(rates, 3)
+  await configure({ ...euro, IRR: '101' }, 3)
   assert.equal(await customer('orders/1/pay/2', undefined, 302), current.paymentUrl)
-  const replacement = link('new-euro')
+  const replacement = link('new-rial')
   await patch(1, 2, { ...stale, paymentUrl: replacement }, 409)
   await patch(1, 2, { ...current, paymentUrl: replacement })
   await customer('orders/1/pay/2', undefined, 409)
@@ -233,17 +242,65 @@ test('rate revisions affect only fresh quotes, replacement and removal invalidat
   assert.deepEqual(
     events.map((e) => [e.kind, e.amountMinor, e.rate]),
     [
-      ['assigned', 1138, '0.91'],
-      ['removed', 1500, '1.2'],
-      ['replaced', 1500, '1.2'],
-      ['assigned', 1500, '1.2'],
+      ['assigned', 1263, '101'],
+      ['removed', 1500, '120'],
+      ['replaced', 1500, '120'],
+      ['assigned', 1500, '120'],
     ],
   )
 })
 
+test('old charges remain payable and refundable until link removal, then require a fresh euro quote', async (t) => {
+  const { db, customer, patch } = await setup(t)
+  const insert = db.prepare(
+    "INSERT INTO orders(userId,fileName,source,direction,plan,notes,words,price,baseCurrency,paymentCurrency,paymentMethod,paymentMinor,paymentRate,paymentUrl) VALUES(2,'old.txt',X'01','en-fa','standard','',3,12.5,'USD',?,'international',?,?,?)",
+  )
+  const legacy = { USD: '1', JPY: '101', KWD: '0.333', EUR: '0.80' }
+  const settings = JSON.parse(db.prepare('SELECT data FROM settings').get().data)
+  db.prepare('UPDATE settings SET data=?').run(JSON.stringify({ ...settings, legacyCurrencies: legacy }))
+  for (const [code, minor] of [
+    ['USD', 1250],
+    ['JPY', 1263],
+    ['KWD', 4163],
+  ]) {
+    const { lastInsertRowid: id } = insert.run(code, minor, legacy[code], link(code))
+    const quote = terms(code, minor, legacy[code])
+    assert.equal(await customer('orders/' + id + '/pay/1', undefined, 302), link(code))
+    await patch(id, 1, { ...quote, paymentUrl: link('new-' + id) }, 409)
+    await patch(id, 1, verification(quote, code + '-transaction'))
+    await patch(id, 2, verification(quote, code + '-refund', true))
+    const { order, events } = await customer('orders/' + id + '/payment')
+    assert.equal(order.paymentMinor, minor)
+    assert.equal(order.paymentCurrency, code)
+    assert.ok(
+      events.every((e) => e.baseCurrency === 'USD' && e.currency === code && e.amountMinor === minor),
+    )
+  }
+  const { lastInsertRowid: id } = insert.run('USD', 1250, '1', link('old'))
+  const cleared = await patch(id, 1, { paymentUrl: null })
+  assert.equal(cleared.order.baseCurrency, 'USD')
+  assert.equal(cleared.order.paymentCurrency, 'EUR')
+  assert.equal(cleared.order.paymentMinor, null)
+  await patch(id, 2, { paymentUrl: link('exact') }, 400)
+  await patch(id, 2, terms('EUR', 1000, '0.80'), 409)
+  const termsEUR = terms('EUR', 1138, null)
+  await patch(id, 2, termsEUR)
+  await patch(
+    id,
+    3,
+    { verified: true, verifiedCents: 1138, paymentStatus: 'paid', paymentReference: 'legacy' },
+    400,
+  )
+  await patch(id, 3, verification(termsEUR, 'legacy'))
+  const { order } = await customer('orders/' + id + '/payment')
+  assert.equal(order.paymentRate, null)
+  assert.equal(order.paymentCurrency, 'EUR')
+  assert.equal(order.paymentMinor, 1138)
+})
+
 test('Custom keeps the chosen domestic route, staff quote exact rials, disabled checkout still permits verification and full refund', async (t) => {
   const { customer, admin, guest, other, patch, configure } = await setup(t)
-  await configure(rates)
+  // Individual rial quotes are the default on a fresh installation.
   const { proposal } = await customer(
     'proposals',
     {
@@ -267,10 +324,15 @@ test('Custom keeps the chosen domestic route, staff quote exact rials, disabled 
     quoteCertificate: true,
     quoteCents: 1250,
   })
+  await customer(
+    'proposals/1/accept',
+    { ...consent, revision: reviewed.revision, paymentCurrency: 'USD' },
+    409,
+  )
   const { order } = await customer('proposals/1/accept', {
     ...consent,
     revision: reviewed.revision,
-    paymentCurrency: 'USD',
+    paymentCurrency: 'IRR',
     paymentMinor: 1,
     paymentUrl: link('ignored'),
   })
@@ -281,6 +343,12 @@ test('Custom keeps the chosen domestic route, staff quote exact rials, disabled 
   const quote = terms('IRR', 1234567)
   await customer('admin/orders/1', { revision: 1, ...quote }, 403)
   await patch(1, 1, { ...quote, paymentUrl: 'http://payments.example.org/unsafe' }, 400)
+  for (const paymentUrl of [
+    'https://paypal.me/person',
+    'https://www.paypal.com/invoice/123',
+    'https://py.pl/abc',
+  ])
+    await patch(1, 1, { ...quote, paymentUrl }, 400)
   for (const paymentMinor of [0, -10, 1234.5, '1234567', Number.MAX_SAFE_INTEGER + 1]) {
     await patch(1, 1, { ...quote, paymentMinor }, 400)
   }
@@ -301,7 +369,7 @@ test('Custom keeps the chosen domestic route, staff quote exact rials, disabled 
   await other('orders/1/report', { revision: 2, reference: 'foreign-report' }, 404)
   assert.equal(await customer(checkout, undefined, 302), quote.paymentUrl)
   await patch(1, 2, { ...quote, paymentMinor: 1234568, paymentUrl: link('replacement') }, 409)
-  await configure(usd, 2)
+  await configure(euro, 1)
   await customer(checkout, undefined, 409)
   await patch(1, 2, { ...quote, paymentUrl: link('replacement') }, 409)
   const { order: reported } = await customer('orders/1/report', {
@@ -338,7 +406,7 @@ test('Custom keeps the chosen domestic route, staff quote exact rials, disabled 
   await patch(1, 4, { ...refund, refundReference: 'irr-TRANSACTION' }, 409)
   await patch(1, 4, refund)
   await patch(1, 4, refund, 409)
-  await configure({ ...usd, IRR: '12345' }, 3)
+  await configure({ ...euro, IRR: '12345' }, 2)
   await customer('orders/1/pay/5', undefined, 409)
   const { order: refunded, events } = await customer(path)
   assert.equal(refunded.paymentStatus, 'refunded')
@@ -413,15 +481,12 @@ test('migration backfills only locked USD orders and historical balances exactly
     assert.deepEqual(snapshot(), original)
     assert.equal(db.prepare('SELECT admin FROM users').get().admin, 1)
     const migrated = JSON.parse(db.prepare('SELECT data FROM settings').get().data)
-    assert.deepEqual(migrated.currencies, usd)
+    assert.deepEqual(migrated.currencies, rates)
     assert.equal(migrated.cents.standard, 6)
     assert.equal(migrated.rulesVersion, 2)
     assert.equal(migrated.revision, settings.revision + 1)
-    assert.equal(migrated.rulesEn, 'Office policy. Base prices are in US dollars.\n\n' + paymentRulesEn)
-    assert.equal(
-      migrated.rulesFa,
-      'قوانین دفتر. قیمت‌های پایه به دلار آمریکا هستند.\n\n' + paymentRulesFa,
-    )
+    assert.ok(migrated.rulesEn.includes(paymentRulesEn))
+    assert.ok(migrated.rulesFa.includes(paymentRulesFa))
     assert.deepEqual(migrated.faqEn, [...settings.faqEn, ...paymentFaqEn])
     assert.deepEqual(migrated.faqFa, [...settings.faqFa, ...paymentFaqFa])
     const history = db.prepare('SELECT * FROM rulesHistory ORDER BY version').all()
@@ -451,5 +516,64 @@ test('migration backfills only locked USD orders and historical balances exactly
       events.every((e) => e.currency === 'USD' && e.method === 'international' && e.rate === '1'),
     )
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
+  }
+})
+
+test('euro upgrade preserves prior quotes, links, consent and edits on repeated startup', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'nava-euro-upgrade-'))
+  let db = openDatabase(directory)
+  t.after(() => {
+    db.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+  const settings = () => JSON.parse(db.prepare('SELECT data FROM settings').get().data)
+  const original = settings()
+  for (const key of ['languagePricing', 'legacyCurrencies', 'baseCurrency', 'euroVersion'])
+    delete original[key]
+  original.currencies = { USD: '1', EUR: '0.92', IRR: '800000' }
+  original.cents.standard = 7
+  original.rulesEn = 'Custom policy for our team.'
+  original.rulesFa = 'شرایط ویژه نوا'
+  db.prepare('UPDATE settings SET data=?').run(JSON.stringify(original))
+  db.prepare('UPDATE rulesHistory SET rulesEn=?,rulesFa=? WHERE version=1').run(
+    original.rulesEn,
+    original.rulesFa,
+  )
+  db.exec(`INSERT INTO users (name,email,salt,passwordHash,admin,consentVersion) VALUES('Staff','team@example.org',X'00',X'00',1,1);
+ INSERT INTO orders (userId,fileName,source,direction,plan,notes,words,price,consentVersion,baseCurrency,paymentCurrency,paymentMethod,paymentUrl,paymentMinor,paymentRate)
+ VALUES(1,'first.txt',X'01','en-fa','standard','',100,7,1,'USD','USD','international',NULL,NULL,NULL),
+ (1,'second.txt',X'02','fa-en','standard','',200,14,1,'USD','EUR','international','https://example.org/invoice/2',1288,'0.92'),
+ (1,'third.txt',X'03','fr-fa','standard','',200,14,1,'USD','IRR','iran',NULL,NULL,NULL)`)
+  const orders = () =>
+    db
+      .prepare('SELECT * FROM orders ORDER BY id')
+      .all()
+      .map((row) => ({ ...row }))
+  const [open, linked, domestic] = orders()
+  for (let n = 0; n < 2; n++) {
+    db.close()
+    db = openDatabase(directory)
+    const s = settings()
+    assert.equal(s.baseCurrency, 'EUR')
+    assert.deepEqual(s.currencies, rates)
+    assert.deepEqual(s.legacyCurrencies, original.currencies)
+    assert.equal(s.cents.standard, 7)
+    assert.equal(s.rulesVersion, 2)
+    assert.equal(s.revision, 2)
+    assert.ok(s.rulesEn.includes(original.rulesEn) && s.rulesFa.includes(original.rulesFa))
+    assert.equal(db.prepare('SELECT count(*) n FROM rulesHistory').get().n, 2)
+    assert.equal(
+      db.prepare('SELECT rulesEn FROM rulesHistory WHERE version=1').get().rulesEn,
+      original.rulesEn,
+    )
+    assert.equal(
+      db.prepare('SELECT count(*) n FROM users WHERE admin=1 AND consentVersion=1').get().n,
+      1,
+    )
+    assert.deepEqual(orders(), [
+      { ...open, paymentCurrency: 'EUR', priorPaymentCurrency: 'USD', revision: open.revision + 1 },
+      linked,
+      domestic,
+    ])
   }
 })

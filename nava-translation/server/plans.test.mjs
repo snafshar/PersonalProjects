@@ -119,7 +119,14 @@ test('source words determine both cost and elapsed hours, with Standard as the C
   const { guest } = await fixture(t)
   const estimate = (count, plan) =>
     guest('estimate', { ...file('word '.repeat(count)), direction: 'en-fa', plan })
-  assert.deepEqual(await estimate(1), { words: 1, price: 0.05, hours: 24, certificate: false })
+  assert.deepEqual(await estimate(1), {
+    baseCurrency: 'EUR',
+    settingsRevision: 1,
+    words: 1,
+    price: 0.05,
+    hours: 24,
+    certificate: false,
+  })
   // A single extra word after a whole number of hours rounds up.
   for (const [plan, rate, min, hours, certificate] of [
     ['standard', 5, 24, 37, false],
@@ -128,8 +135,17 @@ test('source words determine both cost and elapsed hours, with Standard as the C
     ['premium', 16, 48, 61, true],
     ['custom', 5, 24, 37, false],
   ]) {
-    assert.deepEqual(await estimate(1, plan), { words: 1, price: rate / 100, hours: min, certificate })
+    assert.deepEqual(await estimate(1, plan), {
+      baseCurrency: 'EUR',
+      settingsRevision: 1,
+      words: 1,
+      price: rate / 100,
+      hours: min,
+      certificate,
+    })
     assert.deepEqual(await estimate(3001, plan), {
+      baseCurrency: 'EUR',
+      settingsRevision: 1,
       words: 3001,
       price: (3001 * rate) / 100,
       hours,
@@ -173,6 +189,8 @@ test('only valid admin plan edits take effect and fixed checkouts must match eve
   assert.equal(saved.revision, 2)
   await admin(settings, { revision: 1, cents: { premium: 18 } }, 409)
   assert.deepEqual(await customer('estimate', premium), {
+    baseCurrency: 'EUR',
+    settingsRevision: 2,
     words: 3,
     price: 0.6,
     hours: 36,
@@ -462,4 +480,109 @@ test('urgent source and delivery access stay private across quote acceptance, wi
   checkCertificate(await customer(url + '/certificate'), completed, 'Three Persian words')
   await other(url + '/delivery', undefined, 404)
   await other(url + '/certificate', undefined, 404)
+})
+
+test('language prices are directional, include Custom references and require fresh, exact euro terms', async (t) => {
+  const { guest, admin, customer } = await fixture(t)
+  const data = {
+    ...consent,
+    ...file('word '.repeat(101)),
+    plan: 'standard',
+    direction: 'fr-ja',
+    paymentCurrency: 'EUR',
+    baseCurrency: 'EUR',
+    quoteCents: 606,
+    quoteHours: 24,
+    certificate: false,
+  }
+  assert.equal((await guest('estimate', data)).price, 6.06)
+  await guest('estimate', { ...data, direction: 'fr-other', targetName: '日本語' }, 400)
+  await customer('orders', { ...data, paymentCurrency: 'USD' }, 400)
+  await customer('orders', { ...data, baseCurrency: 'USD' }, 409)
+  await customer(
+    'orders',
+    { ...data, quoteCents: 505, price: 5.05, languagePricing: { pairs: { 'fr-ja': 100 } } },
+    409,
+  )
+  const old = (await customer('orders', data, 201)).order
+  const edit = { source: { fr: 110 }, target: { ja: 120 }, pairs: { 'fr-ja': 135 } }
+  await customer('admin/settings', { languagePricing: edit }, 403)
+  for (const bad of [
+    { source: { fr: 0 } },
+    { target: { bogus: 100 } },
+    { pairs: { 'ja-ja': 150 } },
+    { pairs: { 'fr-ja': 600 } },
+    { pairs: { 'other-other': 1.5 } },
+  ])
+    await admin('admin/settings', { revision: 1, languagePricing: { ...edit, ...bad } }, 400)
+  const { settings } = await admin('admin/settings', { revision: 1, languagePricing: edit })
+  assert.deepEqual(settings.languagePricing, edit)
+  assert.equal(settings.rulesVersion, 1)
+  await admin('admin/settings', { revision: 1, languagePricing: edit }, 409)
+  await customer('orders', data, 409)
+  assert.equal((await guest('estimate', data)).price, 6.82)
+  assert.equal((await guest('estimate', { ...data, direction: 'ja-fr' })).price, 5.05)
+  assert.equal((await guest('estimate', { ...data, direction: 'fr-pt' })).price, 5.56)
+  const { order } = await customer('orders', { ...data, paymentCurrency: 'IRR', quoteCents: 682 }, 201)
+  assert.equal(order.baseCurrency, 'EUR')
+  assert.equal(order.paymentCurrency, 'IRR')
+  assert.equal(order.paymentMethod, 'iran')
+  assert.equal(order.price, 6.82)
+  assert.equal(order.paymentMinor, null)
+  assert.equal(JSON.parse(order.pricingSnapshot).pairPercent, 135)
+  assert.deepEqual((await customer('orders')).orders[1], old)
+  await customer(
+    'orders/' + order.id + '/currency',
+    { revision: 1, language: 'en', currency: 'EUR' },
+    409,
+  )
+  const { proposal: custom } = await customer(
+    'proposals',
+    { ...proposal, ...file('word '.repeat(101)), direction: 'fr-ja', paymentCurrency: 'IRR' },
+    201,
+  )
+  assert.equal(custom.referencePrice, 6.82)
+  assert.equal(custom.baseCurrency, 'EUR')
+  assert.equal(custom.paymentCurrency, 'IRR')
+})
+
+test('old dollar terms stay distinct from an explicitly quoted euro invoice', async (t) => {
+  const { db, admin, customer } = await fixture(t)
+  const buyer = db.prepare("SELECT id FROM users WHERE name='customer'").get()
+  db.prepare(
+    `INSERT INTO orders(userId,fileName,source,direction,plan,notes,words,price,baseCurrency,paymentCurrency)
+ VALUES(?,'legacy.txt',X'41','en-fa','standard','',200,10,'USD','EUR')`,
+  ).run(buyer.id)
+  const request = { revision: 1, paymentUrl: 'https://www.paypal.com/invoice/p/fixture' }
+  await admin('admin/orders/1', request, 400)
+  const invoice = {
+    ...request,
+    paymentCurrency: 'EUR',
+    paymentMethod: 'international',
+    paymentRate: null,
+    paymentMinor: 951,
+    providerConfirmed: true,
+  }
+  await admin('admin/orders/1', invoice)
+  const { order } = await customer('orders/1/payment')
+  assert.equal(order.baseCurrency, 'USD')
+  assert.equal(order.price, 10)
+  assert.equal(order.paymentMinor, 951)
+  assert.equal(order.paymentCurrency, 'EUR')
+  const verify = {
+    revision: 2,
+    paymentStatus: 'paid',
+    verified: true,
+    verifiedMethod: 'international',
+    verifiedCurrency: 'EUR',
+    verifiedMinor: 951,
+    paymentReference: 'legacy-euro-001',
+  }
+  await admin('admin/orders/1', { ...verify, verifiedMinor: 1000 }, 400)
+  await admin('admin/orders/1', verify)
+  const event = (await customer('orders/1/payment')).events[0]
+  assert.equal(event.amountCents, 1000)
+  assert.equal(event.baseCurrency, 'USD')
+  assert.equal(event.currency, 'EUR')
+  assert.equal(event.amountMinor, 951)
 })

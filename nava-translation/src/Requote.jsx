@@ -10,7 +10,7 @@ export function awaitingQuote(offer) {
   return offer?.status === 'pending' || offer?.status === 'declined'
 }
 
-function Offer({ fa, offer }) {
+function Offer({ fa, offer, baseCurrency }) {
   const t = (en, ir) => (fa ? ir : en)
   return (
     <div className="offer-terms">
@@ -19,7 +19,8 @@ function Offer({ fa, offer }) {
         {t('Revised estimate', 'برآورد جدید')}
       </strong>
       <div dir="ltr">
-        <s>{formatMinor(offer.baseCents, 'USD', fa)}</s> → <b>{formatMinor(offer.cents, 'USD', fa)}</b>
+        <s>{formatMinor(offer.baseCents, baseCurrency, fa)}</s> →{' '}
+        <b>{formatMinor(offer.cents, baseCurrency, fa)}</b>
       </div>
       <div>
         <Clock size={16} /> {duration(offer.hours, fa)}
@@ -44,6 +45,8 @@ export function RespondToOffer({ fa, data, run, busy, settings, refresh }) {
       try {
         return await api('/orders/' + order.id + '/offer', {
           offerId: offer.id,
+          baseCurrency: order.baseCurrency,
+          paymentCurrency: order.paymentCurrency,
           revision: order.revision,
           answer: choice,
           acceptedRules: accepted,
@@ -58,13 +61,14 @@ export function RespondToOffer({ fa, data, run, busy, settings, refresh }) {
   }
   return (
     <>
-      <Offer {...{ fa, offer }} />
+      <Offer {...{ fa, offer }} baseCurrency={order.baseCurrency} />
       {offer.status === 'pending' ? (
         <>
           <CurrencyEstimate
             currency={order.paymentCurrency}
             currencies={data.currencies}
-            usdCents={offer.cents}
+            baseCents={offer.cents}
+            baseCurrency={order.baseCurrency}
             fa={fa}
           />
           <p>
@@ -116,7 +120,7 @@ export function StaffOffer({ item, fa, offer, busy, save }) {
   function send() {
     let cents
     try {
-      cents = parseMinor(amount, 'USD')
+      cents = parseMinor(amount, item.baseCurrency)
       if (
         cents > 100000000 ||
         !Number.isInteger(+hours) ||
@@ -131,13 +135,16 @@ export function StaffOffer({ item, fa, offer, busy, save }) {
     warn('')
     save(
       'orders/' + item.id,
-      { revision: item.revision, offer: { cents, hours: +hours, reason } },
+      {
+        revision: item.revision,
+        offer: { cents, hours: +hours, reason, baseCurrency: item.baseCurrency },
+      },
       'PATCH',
     )
   }
   return (
     <div className="staff-offer">
-      {offer && <Offer {...{ fa, offer }} />}
+      {offer && <Offer {...{ fa, offer }} baseCurrency={item.baseCurrency} />}
       {offer?.status === 'pending' && (
         <small>
           {t(
@@ -165,12 +172,14 @@ export function StaffOffer({ item, fa, offer, busy, save }) {
             </small>
             <div className="ctl-pair">
               <label className="field">
-                {t('Revised total in USD', 'مبلغ جدید به دلار')}
+                {t('Revised total', 'مبلغ جدید')} (<bdi>{item.baseCurrency}</bdi>)
                 <input
                   name="offerPrice"
                   dir="ltr"
                   inputMode="decimal"
-                  placeholder={offer ? decimalMinor(offer.cents, 'USD') : item.price.toFixed(2)}
+                  placeholder={
+                    offer ? decimalMinor(offer.cents, item.baseCurrency) : item.price.toFixed(2)
+                  }
                   value={amount}
                   onChange={(e) => price(e.target.value)}
                 />

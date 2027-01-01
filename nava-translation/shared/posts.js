@@ -158,9 +158,9 @@ For a customer portal, a concise brief could be “Write for first-time customer
 
 ## Start with the source word count
 
-For a per-word estimate, multiply the number of source words by the rate for the plan you choose. If you have 1,200 English words to translate into Persian, the estimate uses those 1,200 words. The Persian translation may end up longer or shorter.
+For a per-word estimate, multiply the number of source words by the rate for your plan and language pair. If you have 1,200 English words to translate into Persian, the estimate uses those 1,200 words. The Persian translation may end up longer or shorter.
 
-Here is a quick way to compare plans. On a 1,200-word document, every one-cent difference in the price per word changes the total by 12 US dollars. You can use that figure to decide whether a second review or priority scheduling is worth the difference for your project. Check the current plan descriptions before choosing.
+Here is a quick way to compare plans. On a 1,200-word document, every one-cent difference in the price per word changes the total by 12 euros. You can use that figure to decide whether a second review or priority scheduling is worth the difference for your project. Check the current plan descriptions before choosing.
 
 ## Why a Persian half-space changes the count
 
@@ -185,9 +185,9 @@ Upload the final copy and compare the estimated count with your expectations. If
 
 ## تعداد کلمات متن مبدأ را مبنا قرار دهید
 
-در روش محاسبه کلمه‌ای، تعداد کلمات متن مبدأ را در نرخ هر کلمه برای طرح انتخابی ضرب می‌کنید. اگر مقاله‌ای ۱۲۰۰ کلمه‌ای به زبان انگلیسی دارید و می‌خواهید آن را به فارسی ترجمه کنید، مبنای برآورد همان ۱۲۰۰ کلمه انگلیسی است. ممکن است تعداد کلمات ترجمه فارسی بیشتر یا کمتر شود.
+در روش محاسبه کلمه‌ای، تعداد کلمات متن مبدأ را در نرخ هر کلمه برای طرح و جفت‌زبان انتخابی ضرب می‌کنید. اگر مقاله‌ای ۱۲۰۰ کلمه‌ای به زبان انگلیسی دارید و می‌خواهید آن را به فارسی ترجمه کنید، مبنای برآورد همان ۱۲۰۰ کلمه انگلیسی است. ممکن است تعداد کلمات ترجمه فارسی بیشتر یا کمتر شود.
 
-برای مقایسه طرح‌ها یک راه ساده وجود دارد. در متنی با ۱۲۰۰ کلمه، به‌ازای هر یک سنت اختلاف در نرخ هر کلمه، مبلغ کل ۱۲ دلار آمریکا تغییر می‌کند. با این محاسبه راحت‌تر می‌توانید تصمیم بگیرید که بازبینی توسط فرد دوم یا تحویل با اولویت بالاتر برای پروژه شما چقدر ارزش دارد. پیش از انتخاب، شرح به‌روز هر طرح را بخوانید.
+برای مقایسه طرح‌ها یک راه ساده وجود دارد. در متنی با ۱۲۰۰ کلمه، به‌ازای هر یک سنت اختلاف در نرخ هر کلمه، مبلغ کل ۱۲ یورو تغییر می‌کند. با این محاسبه راحت‌تر می‌توانید تصمیم بگیرید که بازبینی توسط فرد دوم یا تحویل با اولویت بالاتر برای پروژه شما چقدر ارزش دارد. پیش از انتخاب، شرح به‌روز هر طرح را بخوانید.
 
 ## چرا نیم‌فاصله روی شمارش کلمات اثر می‌گذارد؟
 

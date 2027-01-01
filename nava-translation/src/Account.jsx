@@ -204,10 +204,10 @@ function Orders({ title, go, fa, openProposal }) {
                 </small>
               </span>
               <bdi className="account-price">
-                {item.paymentCurrency !== 'USD' && item.paymentMinor ? (
+                {item.paymentCurrency !== item.baseCurrency && item.paymentMinor ? (
                   <LocalAmount item={item} fa={fa} />
                 ) : (
-                  '$' + item.price.toFixed(2)
+                  item.price.toLocaleString('en-US', { style: 'currency', currency: item.baseCurrency })
                 )}
               </bdi>
               <Status
@@ -288,14 +288,18 @@ function Order({ item, fa, openProposal }) {
           <p dir="auto">{item.notes}</p>
         </div>
       )}
-      {item.paymentCurrency !== 'USD' && (
+      {item.paymentCurrency !== item.baseCurrency && (
         <p>
-          {fa ? 'قیمت پایه' : 'Base price'} · <bdi dir="ltr">{item.price.toFixed(2)} USD</bdi> ·{' '}
+          {fa ? 'قیمت پایه' : 'Base price'} ·{' '}
+          <bdi dir="ltr">
+            {item.price.toFixed(2)} {item.baseCurrency}
+          </bdi>{' '}
+          ·{' '}
           {item.paymentMinor ? (
             <LocalAmount item={item} fa={fa} />
           ) : (
             <>
-              {fa ? 'ارز درخواستی' : 'Requested currency'} <bdi>{item.paymentCurrency}</bdi>
+              {fa ? 'ارز پرداخت' : 'Payment currency'} <bdi>{item.paymentCurrency}</bdi>
             </>
           )}
         </p>

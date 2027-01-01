@@ -34,7 +34,7 @@ function deadlineUTC(wall, timeZone) {
 function budgetCents(text) {
   if (!text.trim()) return undefined
   try {
-    const cents = parseMinor(text, 'USD')
+    const cents = parseMinor(text, 'EUR')
     return cents <= 100000000 ? cents : null
   } catch {
     return null
@@ -58,8 +58,8 @@ export function proposalInput(draft, fa, available) {
   if (cents === null)
     throw new Error(
       fa
-        ? 'بودجه‌ای بین ۰٫۰۱ و ۱٬۰۰۰٬۰۰۰ دلار با حداکثر دو رقم اعشار وارد کنید.'
-        : 'Enter a budget from $0.01 to $1,000,000 with up to two decimal places.',
+        ? 'بودجه‌ای بین ۰٫۰۱ و ۱٬۰۰۰٬۰۰۰ یورو با حداکثر دو رقم اعشار وارد کنید.'
+        : 'Enter a budget from €0.01 to €1,000,000 with up to two decimal places.',
     )
   return {
     requestType: form.requestType,
@@ -174,7 +174,7 @@ export default function CustomFields({ fa, draft, change, available }) {
       )}
       <div className="proposal-pair">
         <label className="field">
-          {fa ? 'بودجه پیشنهادی به دلار (اختیاری)' : 'Budget in USD (optional)'}
+          {fa ? 'بودجه پیشنهادی به یورو (اختیاری)' : 'Budget in EUR (optional)'}
           <input dir="ltr" {...bind('budget')} inputMode="decimal" maxLength={10} placeholder="0.00" />
         </label>
         {available && (
@@ -189,12 +189,12 @@ export default function CustomFields({ fa, draft, change, available }) {
           </label>
         )}
       </div>
-      {draft.paymentCurrency && draft.paymentCurrency !== 'USD' && (
+      {draft.paymentCurrency === 'IRR' && (
         <small className="proposal-zone">
           {fa
-            ? 'بودجه و پیشنهاد نوا به دلار آمریکا ثبت می‌شود. ارز درخواستی برای پرداخت'
-            : 'The budget and quote use USD. Your requested payment currency is'}{' '}
-          <bdi>{draft.paymentCurrency}</bdi>.
+            ? 'بودجه و پیشنهاد نوا به یورو ثبت می‌شود. برای سفارش از ایران، پرداخت به ریال است'
+            : 'Budget and quote in euros. For orders from Iran, you pay in Iranian rials'}{' '}
+          (<bdi>{draft.paymentCurrency}</bdi>).
         </small>
       )}
       <label className="field">

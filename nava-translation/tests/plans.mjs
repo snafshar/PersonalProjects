@@ -81,10 +81,10 @@ try {
   const outputs = customer.locator('.estimate-numbers strong')
   await outputs.first().waitFor()
   for (const [plan, amount, hours] of [
-    ['standard', '$125.00', '1 day 6 hours'],
-    ['professional', '$200.00', '1 day 16 hours'],
-    ['express', '$300.00', '20 hours'],
-    ['premium', '$400.00', '2 days 2 hours'],
+    ['standard', '€125.00', '1 day 6 hours'],
+    ['professional', '€200.00', '1 day 16 hours'],
+    ['express', '€300.00', '20 hours'],
+    ['premium', '€400.00', '2 days 2 hours'],
   ]) {
     if (plan !== 'standard') await customer.selectOption('select[name=plan]', plan)
     assert.deepEqual(await outputs.allTextContents(), [amount, hours])
@@ -93,7 +93,12 @@ try {
   await customer.locator('#estimate').evaluate((e) => e.scrollIntoView())
   await capture(customer, 'premium')
   await customer.selectOption('select[name=plan]', 'custom')
-  assert.deepEqual(await outputs.allTextContents(), ['$125.00', '1 day 6 hours'])
+  assert.deepEqual(await outputs.allTextContents(), ['€125.00', '1 day 6 hours'])
+  // A change of target updates the Standard comparison in Custom.
+  await customer.locator('#estimate [name=targetLanguage]').click()
+  await customer.locator('dialog [name=findLanguage]').fill('Japanese')
+  await customer.locator('dialog [data-language=ja]').click()
+  assert.deepEqual(await outputs.allTextContents(), ['€150.00', '1 day 6 hours'])
   await customer.selectOption('[name=requestType]', 'organization')
   await customer.fill('[name=organization]', 'Language Institute')
   await customer.fill('[name=scope]', 'Translate our research handbook and glossary.')
@@ -132,7 +137,12 @@ try {
   await customer.waitForURL('**/#account/proposals')
   await waitText(customer, 'Pending review')
   assert.equal(db.prepare('SELECT count(*) AS n FROM orders').get().n, 0)
-  assert.equal(db.prepare('SELECT budgetCents FROM proposals').get().budgetCents, 25025)
+  const proposal = db.prepare('SELECT * FROM proposals').get()
+  assert.equal(proposal.budgetCents, 25025)
+  assert.equal(proposal.baseCurrency, 'EUR')
+  assert.equal(proposal.paymentCurrency, 'EUR')
+  assert.equal(proposal.direction, 'en-ja')
+  assert.equal(proposal.referencePrice, 150)
   await staff.goto(origin + '/#account/admin')
   const sidebar = staff.locator('.control-sidebar')
   await button(sidebar, 'Custom proposals').click()
@@ -148,14 +158,18 @@ try {
   await button(customer, 'Refresh proposals').click()
   await waitText(customer, 'Quoted')
   await customer.locator('.proposal-summary').click()
-  await customer.locator('.proposal-quote').getByText('$264.75').waitFor()
+  await customer.locator('.proposal-quote').getByText('€264.75').waitFor()
   await customer.locator('.proposal-quote').evaluate((e) => e.scrollIntoView({ block: 'center' }))
   await capture(customer, 'quote')
   assert.equal(await button(customer, 'Accept quote').isDisabled(), true)
   await customer.locator('.nava-consent input').check()
   await button(customer, 'Accept quote').click()
   await customer.waitForURL('**/#account/payment/1')
-  await waitText(customer, '$264.75')
+  await waitText(customer, '€264.75')
+  const acceptedOrder = db.prepare('SELECT * FROM orders WHERE proposalId=?').get(proposal.id)
+  assert.equal(acceptedOrder.baseCurrency, 'EUR')
+  assert.equal(acceptedOrder.paymentCurrency, 'EUR')
+  assert.equal(acceptedOrder.paymentMethod, 'international')
   assert.equal(await customer.getByRole('link', { name: 'Pay now' }).count(), 0)
   await button(customer, 'Request payment link').click()
   await waitText(customer, 'View request #1')

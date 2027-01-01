@@ -15,37 +15,11 @@
 .currency-preference > .field {
   grid-template-columns: minmax(0, 1fr);
 }
-.domestic-payment {
-  display: flex;
-  align-items: center;
-  padding: 11px 13px;
-  gap: 12px;
-  color: var(--ink);
-  text-align: start;
-  font-size: 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.domestic-payment > span {
-  flex: 1;
-  display: grid;
-  gap: 2px;
-}
-.domestic-payment > span > span,
 .currency-hint,
 .currency-estimate {
   color: #526583;
   font-size: 13px;
   line-height: 1.6;
-}
-.domestic-payment svg,
-.domestic-payment[aria-pressed='true'] {
-  color: var(--blue);
-}
-.domestic-payment:hover,
-.domestic-payment[aria-pressed='true'] {
-  border-color: #8aaffc;
-  background: var(--wash);
 }
 .currency-hint,
 .currency-preview,

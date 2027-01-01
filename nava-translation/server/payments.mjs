@@ -1,6 +1,6 @@
 import { answerOffer, sendOffer, latestOffer, hasOpenOffer } from './offers.mjs'
 import { queueNotice } from './mail-queue.mjs'
-import { convertUsd, paymentRoute, currencyCodes, orderUsdCents } from '../shared/currency.js'
+import { convertBase, paymentRoute, ratesForOrder, orderBaseCents } from '../shared/currency.js'
 import { createHash } from 'node:crypto'
 import { audit, orderFields, siteSettings, write } from './db.mjs'
 import { currentUser } from './auth.mjs'
@@ -80,6 +80,15 @@ export function setupPayments(db) {
       ALTER TABLE paymentEvents ADD COLUMN rate TEXT;
       UPDATE paymentEvents SET amountMinor=amountCents,rate='1';
     `)
+  if (
+    !db
+      .prepare('PRAGMA table_info(paymentEvents)')
+      .all()
+      .some((c) => c.name === 'baseCurrency')
+  )
+    db.exec(
+      "ALTER TABLE paymentEvents ADD COLUMN baseCurrency TEXT NOT NULL DEFAULT 'USD' CHECK(baseCurrency IN ('USD','EUR'))",
+    )
   // Prevent a used or replaced link being reassigned, without retaining its secret.
   if (!columns.includes('revision') || !columns.includes('paymentMinor')) {
     const remember = db.prepare('INSERT OR IGNORE INTO paymentLinks(digest,orderId) VALUES (?,?)')
@@ -92,19 +101,20 @@ export function setupPayments(db) {
   }
 }
 
-export function requestedCurrency(code = 'USD') {
-  if (!currencyCodes.includes(code)) throw new HttpError(400, 'Choose a valid currency.')
+export function requestedCurrency(code = 'EUR') {
+  if (code !== 'EUR' && code !== 'IRR')
+    throw new HttpError(400, 'Use EUR outside Iran or IRR for orders from Iran.')
   return code
 }
 
 export function currencySettings(map) {
-  if (!map || typeof map !== 'object' || Array.isArray(map) || map.USD !== '1')
-    throw new HttpError(400, 'Keep USD at 1.')
+  if (!map || typeof map !== 'object' || Array.isArray(map) || map.EUR !== '1')
+    throw new HttpError(400, 'Keep EUR at 1.')
   for (const [code, rate] of Object.entries(map)) {
     requestedCurrency(code)
     if (rate === null) continue
     try {
-      convertUsd(100, code, rate)
+      convertBase(100, code, rate)
     } catch {
       throw new HttpError(400, 'Check the rate for ' + code + '.')
     }
@@ -114,30 +124,33 @@ export function currencySettings(map) {
 
 function lockTerms(db, order, input) {
   const code = order.paymentCurrency
-  const rates = siteSettings(db).currencies
+  if (code !== 'EUR' && code !== 'IRR')
+    throw new HttpError(409, 'Remove the old link and refresh before assigning a euro link.')
+  const rates = ratesForOrder(siteSettings(db), order)
   if (!Object.hasOwn(rates, code)) throw new HttpError(409, 'This payment currency is disabled.')
   const rate = order.paymentMinor !== null ? order.paymentRate : rates[code]
   let minor = order.paymentMinor ?? input.paymentMinor
   if (rate !== null) {
     try {
-      minor = convertUsd(amount(order), code, rate)
+      minor = convertBase(amount(order), code, rate, order.baseCurrency)
     } catch {
       throw new HttpError(409, 'The converted amount is outside payment limits. Use a local quote.')
     }
   }
   if (!Number.isSafeInteger(minor) || minor <= 0) throw new HttpError(400, 'Enter a valid local total.')
-  const legacy =
-    code === 'USD' &&
-    ['paymentCurrency', 'paymentMethod', 'paymentRate', 'paymentMinor'].every(
+  const atPar =
+    code === order.baseCurrency &&
+    ['paymentCurrency', 'paymentMethod', 'paymentRate', 'paymentMinor', 'providerConfirmed'].every(
       (k) => input[k] === undefined,
     )
   if (
-    !legacy &&
+    !atPar &&
     (input.paymentCurrency !== code ||
       input.paymentMethod !== paymentRoute(code) ||
       input.paymentRate !== rate ||
       input.paymentMinor !== minor ||
-      (code !== 'USD' && input.providerConfirmed !== true))
+      ((code !== order.baseCurrency || input.providerConfirmed !== undefined) &&
+        input.providerConfirmed !== true))
   )
     throw new HttpError(409, 'Confirm the current currency, method and exact amount with the provider.')
   order.paymentMinor = minor
@@ -195,7 +208,7 @@ function reference(value) {
 
 function amount(order) {
   try {
-    return orderUsdCents(order.price)
+    return orderBaseCents(order.price, order.baseCurrency)
   } catch {
     throw new HttpError(409, 'Check this order total with support.')
   }
@@ -204,7 +217,7 @@ function amount(order) {
 function verifiedReference(db, order, input, refund) {
   const code = order.paymentCurrency
   const legacy =
-    code === 'USD' &&
+    code === order.baseCurrency &&
     input.verifiedCurrency === undefined &&
     input.verifiedMethod === undefined &&
     input.verifiedMinor === undefined
@@ -212,7 +225,7 @@ function verifiedReference(db, order, input, refund) {
     input.verified !== true ||
     !order.paymentMinor ||
     (input.verifiedCents !== undefined &&
-      (code !== 'USD' || input.verifiedCents !== order.paymentMinor)) ||
+      (code !== order.baseCurrency || input.verifiedCents !== order.paymentMinor)) ||
     (legacy
       ? input.verifiedCents !== order.paymentMinor
       : input.verifiedCurrency !== code ||
@@ -234,7 +247,7 @@ function verifiedReference(db, order, input, refund) {
 
 function event(db, actor, order, kind, time) {
   db.prepare(
-    'INSERT INTO paymentEvents(orderId,actorId,createdAt,amountCents,kind,currency,method,amountMinor,rate) VALUES (?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO paymentEvents(orderId,actorId,createdAt,amountCents,kind,currency,method,amountMinor,rate,baseCurrency) VALUES (?,?,?,?,?,?,?,?,?,?)',
   ).run(
     order.id,
     actor,
@@ -245,6 +258,7 @@ function event(db, actor, order, kind, time) {
     order.paymentMethod,
     order.paymentMinor,
     order.paymentRate,
+    order.baseCurrency,
   )
   if (kind !== 'requested')
     queueNotice(db, (['cancelled', 'reopened'].includes(kind) ? 'order.' : 'payment.') + kind, {
@@ -282,7 +296,7 @@ function checkout(db, order, revision, report = false) {
     !order.paymentUrl ||
     !order.paymentMinor ||
     order.paymentMethod !== paymentRoute(order.paymentCurrency) ||
-    (!report && !Object.hasOwn(siteSettings(db).currencies, order.paymentCurrency))
+    (!report && !Object.hasOwn(ratesForOrder(siteSettings(db), order), order.paymentCurrency))
   )
     throw new HttpError(409, 'Payment is unavailable. Refresh the order before continuing.')
   const link = provider(order.paymentUrl)
@@ -379,7 +393,13 @@ export function updateOrder(db, actor, id, input) {
   if (changedLink && next.paymentUrl) {
     if (!canPay(next) || reopening)
       throw new HttpError(409, 'Assign a link only to an active unpaid order.')
-    const digest = ensureDedicated(db, provider(next.paymentUrl), prior.id)
+    const url = provider(next.paymentUrl)
+    if (
+      next.paymentCurrency === 'IRR' &&
+      /(^|\.)(paypal\.(com|me|com\.[a-z]{2}|[a-z]{2,3})|paypalobjects\.com|py\.pl)$/i.test(url.hostname)
+    )
+      throw new HttpError(400, 'Use a compatible domestic provider for orders from Iran.')
+    const digest = ensureDedicated(db, url, prior.id)
     if (db.prepare('SELECT 1 FROM paymentLinks WHERE digest=?').get(digest))
       throw new HttpError(409, 'Create a fresh link. This one has already been used.')
     if (hasOpenOffer(db, id))
@@ -398,7 +418,13 @@ export function updateOrder(db, actor, id, input) {
       )
     if (cancelling) resolveLinkRequests(db, prior.id, actor, 'cancelled')
   }
-  if (!next.paymentUrl && next.paymentStatus === 'unpaid') next.paymentMinor = next.paymentRate = null
+  if (!next.paymentUrl && next.paymentStatus === 'unpaid') {
+    next.paymentMinor = next.paymentRate = null
+    if (next.paymentCurrency !== 'IRR' && next.paymentCurrency !== 'EUR') {
+      next.paymentCurrency = 'EUR'
+      next.paymentMethod = 'international'
+    }
+  }
   if (reopening) next.acceptedAt = null
   if (next.status !== 'submitted') next.pausedAt = null
   else if (prior.status === 'in_progress') next.pausedAt = now
@@ -412,7 +438,7 @@ export function updateOrder(db, actor, id, input) {
   const order = db
     .prepare(
       `UPDATE orders SET status=?, paymentStatus=?, paymentUrl=?, paymentReportedAt=?,
-    paymentReport=?,paymentReference=?,paidAt=?,refundReference=?,refundedAt=?,paymentNote=?,paymentMinor=?,paymentRate=?,acceptedAt=?,pausedAt=?,revision=revision+1
+    paymentReport=?,paymentReference=?,paidAt=?,refundReference=?,refundedAt=?,paymentNote=?,paymentMinor=?,paymentRate=?,paymentCurrency=?,paymentMethod=?,acceptedAt=?,pausedAt=?,revision=revision+1
     WHERE id=? RETURNING ${orderFields}`,
     )
     .get(
@@ -428,6 +454,8 @@ export function updateOrder(db, actor, id, input) {
       next.paymentNote,
       next.paymentMinor,
       next.paymentRate,
+      next.paymentCurrency,
+      next.paymentMethod,
       next.acceptedAt,
       next.pausedAt,
       prior.id,
@@ -438,7 +466,7 @@ export function updateOrder(db, actor, id, input) {
 function details(db, order, admin) {
   const events = db
     .prepare(
-      'SELECT kind,createdAt,amountCents,currency,method,amountMinor,rate FROM paymentEvents WHERE orderId=? ORDER BY id DESC',
+      'SELECT kind,createdAt,amountCents,currency,method,amountMinor,rate,baseCurrency FROM paymentEvents WHERE orderId=? ORDER BY id DESC',
     )
     .all(order.id)
   const ticket = db
@@ -450,7 +478,7 @@ function details(db, order, admin) {
   return {
     offer,
     rulesVersion: siteSettings(db).rulesVersion,
-    currencies: siteSettings(db).currencies,
+    currencies: ratesForOrder(siteSettings(db), order),
     order: admin ? order : customerOrder({ ...order, offerStatus: offer?.status }),
     events,
     ticketId: ticket?.id ?? null,
@@ -528,18 +556,12 @@ export async function paymentApi(db, req, res, path, user, admin = false) {
         if (!input.currency || !['en', 'fa'].includes(input.language))
           throw new HttpError(400, 'Choose a currency and language.')
         const code = requestedCurrency(input.currency)
-        const changed = code !== prior.paymentCurrency
-        const order = changed
-          ? db
-              .prepare(
-                'UPDATE orders SET paymentCurrency=?,paymentMethod=?,paymentMinor=NULL,paymentRate=NULL,paymentNote=NULL,revision=revision+1 WHERE id=? RETURNING ' +
-                  orderFields,
-              )
-              .get(code, paymentRoute(code), prior.id)
-          : prior
-        const result = requestLink(db, order, input.language, changed)
-        if (changed || result.created) event(db, user.id, order, 'requested', new Date().toISOString())
-        return details(db, order, false)
+        if (code !== prior.paymentCurrency)
+          throw new HttpError(409, 'The order region is locked. Contact support if it is incorrect.')
+        if (hasOpenOffer(db, prior.id)) throw new HttpError(409, 'Accept the revised estimate first.')
+        const result = requestLink(db, prior, input.language, false)
+        if (result.created) event(db, user.id, prior, 'requested', new Date().toISOString())
+        return details(db, prior, false)
       }
       checkout(db, prior, input.revision, true)
       const ref = reference(input.reference)

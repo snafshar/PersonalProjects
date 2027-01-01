@@ -285,7 +285,11 @@ test('Custom proposals notify both roles and superseded offers stay out of the i
 test('revised translation terms require current owner consent before exact payment and suppress superseded mail', async (t) => {
   const { buyer, staff, worker, patch, messages, db } = await setup(t)
   await patch(enable)
-  await buyer('orders', { ...order, direction: 'fr-ja', notes: 'No AI, private instruction' }, 201)
+  await buyer(
+    'orders',
+    { ...order, direction: 'fr-ja', quoteCents: 19, notes: 'No AI, private instruction' },
+    201,
+  )
   const update = (revision, body, status = 200) =>
     staff('admin/orders/1', { revision, ...body }, status, 'PATCH')
   const offer = { cents: 1234, hours: 48, reason: 'Restricted AI, additional review' }
@@ -299,7 +303,7 @@ test('revised translation terms require current owner consent before exact payme
   await buyer('orders/1/offer', { ...answer, acceptedRules: false }, 409)
   await buyer('orders/1/offer', { ...answer, consentVersion: 0 }, 409)
   const declined = await buyer('orders/1/offer', { ...answer, answer: 'decline' })
-  assert.equal(declined.order.price, 0.16)
+  assert.equal(declined.order.price, 0.19)
   assert.equal((await buyer('orders')).orders[0].offerStatus, 'declined')
   await update(3, link, 409)
   await update(3, { offer: { ...offer, hours: 60 } })
@@ -313,7 +317,7 @@ test('revised translation terms require current owner consent before exact payme
   assert.equal(count('payment.quote', 'sent'), 2)
   assert.equal(count('payment.quote_declined', 'sent'), 2)
   const accepted = await buyer('orders/1/offer', { ...answer, revision: 5, offerId: 3 })
-  assert.equal(accepted.offer.baseCents, 16)
+  assert.equal(accepted.offer.baseCents, 19)
   assert.equal(accepted.offer.consentVersion, 1)
   assert.equal(accepted.order.price, 12.34)
   assert.equal(accepted.order.estimatedHours, 48)

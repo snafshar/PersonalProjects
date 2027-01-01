@@ -257,7 +257,7 @@ export default function App({ initial }) {
           const dest = localized(route, !fa) + location.hash
           if (
             tab ||
-            (draft.paymentCurrency && draft.paymentCurrency !== 'USD') ||
+            (draft.paymentCurrency && draft.paymentCurrency !== 'EUR') ||
             draft.doc ||
             draft.chosen ||
             draft.custom ||
