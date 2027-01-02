@@ -109,7 +109,7 @@
   color: var(--ink);
   font-weight: 500;
 }
-.policy-copy:lang(fa) {
+.policy-copy:is(:lang(fa), :lang(ar)) {
   line-height: 2;
 }
 
@@ -207,4 +207,18 @@
 .policy-version {
   color: var(--muted);
   font-size: 15px;
+}
+
+.policy-source {
+  margin-block: 1.8rem;
+  padding-block: 0.8rem;
+  border-block: 1px solid var(--line);
+}
+.policy-source > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--blue);
+}
+.policy-source[open] > summary {
+  margin-bottom: 1rem;
 }

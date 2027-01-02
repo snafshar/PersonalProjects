@@ -67,9 +67,11 @@ export function decimalMinor(minor, code) {
   return places ? digits.slice(0, -places) + '.' + digits.slice(-places) : digits
 }
 
-export function formatMinor(minor, code, fa = false) {
+export function formatMinor(minor, code, locale = false) {
   const places = minorDigits(code)
-  const number = new Intl.NumberFormat(fa ? 'fa-IR' : 'en-US', {
+  // Earlier admin callers still pass the Persian toggle.
+  const tag = typeof locale === 'string' ? locale : locale ? 'fa-IR' : 'en-US'
+  const number = new Intl.NumberFormat(tag, {
     minimumFractionDigits: places,
     maximumFractionDigits: places,
   }).format(decimalMinor(minor, code))

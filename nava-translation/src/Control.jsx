@@ -1,4 +1,7 @@
-import { pairLabel } from '../shared/languages'
+import { adminMessages } from './adminMessages'
+import { messageLocales } from '../shared/messages'
+import { useSite, LocaleContext } from './Locale'
+
 import DataAdmin from './DataAdmin'
 import MailPanel from './MailPanel'
 import { formatMinor, minorDigits, ratesForOrder } from '../shared/currency'
@@ -30,7 +33,7 @@ import {
 } from 'lucide-react'
 import Proposals from './Proposals'
 import OrderTerms, { orderName } from './OrderTerms'
-import { planName } from '../shared/rates'
+
 import { api } from './api'
 import BlogEditor from './BlogEditor'
 import { Inbox } from './Contact'
@@ -75,7 +78,7 @@ const words = {
   admin: 'مدیر',
   suspended: 'مسدود',
 }
-const label = (s, fa) => (fa ? words[s] || s : s[0].toUpperCase() + s.slice(1).replaceAll('_', ' '))
+const statusName = (s, ui) => ui.t(s[0].toUpperCase() + s.slice(1).replaceAll('_', ' '), words[s] || s)
 const waitingForOffer = (order) =>
   order.status === 'submitted' && ['pending', 'declined'].includes(order.offerStatus)
 const needsLink = (order) =>
@@ -101,11 +104,10 @@ const status = (item, section) =>
         : item.status === 'submitted' && item.acceptedAt
           ? 'accepted'
           : item.status
-const basePrice = (item) =>
-  item.price.toLocaleString('en-US', { style: 'currency', currency: item.baseCurrency })
-const date = (value, fa) =>
-  new Date(value).toLocaleString(fa ? 'fa-IR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })
-const tFor = (fa) => (en, faText) => (fa ? faText : en)
+const basePrice = (item, ui) =>
+  item.price.toLocaleString(ui.format, { style: 'currency', currency: item.baseCurrency })
+const date = (value, ui) =>
+  new Date(value).toLocaleString(ui.format, { dateStyle: 'medium', timeStyle: 'short' })
 function exportData(rows, section) {
   const keys = Object.keys(rows[0]).filter(
     (key) =>
@@ -133,6 +135,8 @@ function exportData(rows, section) {
   setTimeout(() => URL.revokeObjectURL(anchor.href), 1000)
 }
 function HistoryLine({ item, people, fa }) {
+  const ui = useSite()
+
   return (
     <div className="ctl-log">
       <div className="ctl-glyph">
@@ -141,19 +145,21 @@ function HistoryLine({ item, people, fa }) {
       <div>
         <b>{item.action}</b>
         <small>
-          {item.target} · {people[item.actorId]?.name || (fa ? 'کنسول' : 'Console')}
+          {item.target} · {people[item.actorId]?.name || ui.t('Console', 'کنسول')}
         </small>
       </div>
-      <time>{date(item.createdAt, fa)}</time>
+      <time>{date(item.createdAt, ui)}</time>
     </div>
   )
 }
 function Row({ item, section, people, fa, onClick }) {
-  const t = tFor(fa)
+  const ui = useSite()
+
+  const t = ui.t
   const flag = status(item, section)
   const Icon = tabs.find(([key]) => key === section)[1]
   const person = people[item.userId] || item
-  const heading = orderName(item, fa) || item.subject || item.name
+  const heading = orderName(item, fa, ui) || item.subject || item.name
   return (
     <button className="admin-row" onClick={onClick}>
       <span className="ctl-glyph">
@@ -178,32 +184,34 @@ function Row({ item, section, people, fa, onClick }) {
             : t('Estimate declined', 'برآورد رد شد')
           : section === 'payments'
             ? item.paidAt || item.refundedAt || item.paymentReportedAt
-              ? date(item.refundedAt || item.paidAt || item.paymentReportedAt, fa)
+              ? date(item.refundedAt || item.paidAt || item.paymentReportedAt, ui)
               : item.paymentUrl
                 ? t('Link assigned', 'لینک ثبت شد')
                 : item.paymentStatus === 'unpaid' && item.status !== 'cancelled'
                   ? t('No link', 'بدون لینک')
                   : '—'
             : item.createdAt
-              ? date(item.updatedAt || item.createdAt, fa)
+              ? date(item.updatedAt || item.createdAt, ui)
               : item.phone}
       </span>
       {item.price != null && (
         <strong dir="ltr">
           {item.paymentMinor
-            ? formatMinor(item.paymentMinor, item.paymentCurrency, fa)
+            ? formatMinor(item.paymentMinor, item.paymentCurrency, ui.format)
             : item.paymentCurrency !== item.baseCurrency
-              ? item.paymentCurrency + ' · ' + tFor(fa)('Quote', 'استعلام')
-              : basePrice(item)}
+              ? item.paymentCurrency + ' · ' + ui.t('Quote', 'استعلام')
+              : basePrice(item, ui)}
         </strong>
       )}
-      <span className={'ctl-badge ' + flag}>{label(flag, fa)}</span>
+      <span className={'ctl-badge ' + flag}>{statusName(flag, ui)}</span>
       <ChevronRight size={17} className="next-arrow" />
     </button>
   )
 }
 function Overview({ data, fa, show, people }) {
-  const t = tFor(fa)
+  const ui = useSite()
+
+  const t = ui.t
   const open = data.tickets.filter((o) => o.status === 'open').length
   const active = data.orders.filter((o) => ['submitted', 'in_progress'].includes(o.status)).length
   const paid = new Map()
@@ -215,7 +223,7 @@ function Overview({ data, fa, show, people }) {
     const digits = minorDigits(code)
     const raw = total.toString().padStart(digits + 1, '0')
     const exact = digits ? raw.slice(0, -digits) + '.' + raw.slice(-digits) : raw
-    const amount = new Intl.NumberFormat(fa ? 'fa-IR' : 'en-US', {
+    const amount = new Intl.NumberFormat(ui.format, {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     }).format(exact)
@@ -305,20 +313,24 @@ function Overview({ data, fa, show, people }) {
 }
 
 function ConsentInfo({ item, fa }) {
-  const t = tFor(fa)
+  const ui = useSite()
+
+  const t = ui.t
   return (
     <small>
       {item.consentAt
         ? t('Accepted rules v', 'پذیرش قوانین نسخه ') +
           item.consentVersion +
           ' · ' +
-          date(item.consentAt, fa)
+          date(item.consentAt, ui)
         : t('No historical consent recorded', 'پذیرش قبلی ثبت نشده است')}
     </small>
   )
 }
 function Editor({ item, section, person, fa, user, save, busy, openProposal, currencies }) {
-  const t = tFor(fa)
+  const ui = useSite()
+
+  const t = ui.t
   const own = section === 'customers' && user.id === item.id
   const [formError, setFormError] = useState('')
   const customer = section === 'customers'
@@ -347,7 +359,7 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
     setFormError('')
     if (order) {
       try {
-        const patch = paymentChange(item, body, fa)
+        const patch = paymentChange(item, body, fa, ui)
         if (patch) save('orders/' + item.id, patch, 'PATCH')
       } catch (err) {
         setFormError(err.message)
@@ -383,7 +395,7 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
   }
   return (
     <div className="ctl-box ctl-editor">
-      <h2 dir="auto">{orderName(item, fa) || item.name || item.subject}</h2>
+      <h2 dir="auto">{orderName(item, fa, ui) || item.name || item.subject}</h2>
       <p>
         #{item.id} · {person.name} · <bdi>{person.email}</bdi>{' '}
         {person.phone && (
@@ -398,13 +410,13 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
         <>
           <div className="ctl-summary">
             <strong dir="ltr">
-              {basePrice(item)} {item.baseCurrency}
+              {basePrice(item, ui)} {item.baseCurrency}
             </strong>
             <span>
-              <bdi>{pairLabel(item, fa)}</bdi>
+              <bdi>{ui.pair(item)}</bdi>
             </span>
             <span>
-              {planName(item.plan, fa)}
+              {ui.plan(item.plan)}
               {item.words > 0 && (
                 <>
                   {' · '}
@@ -421,7 +433,7 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
           </div>
           {item.acceptedAt ? (
             <p>
-              {t('Accepted', 'پذیرفته شده')} · {date(item.acceptedAt, fa)}
+              {t('Accepted', 'پذیرفته شده')} · {date(item.acceptedAt, ui)}
             </p>
           ) : (
             item.status === 'submitted' &&
@@ -449,7 +461,12 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
       )}
       {(!item.purgedAt || item.paymentStatus === 'paid') && (
         <form onSubmit={submit} onChange={() => setFormError('')}>
-          {order && <PaymentEditor {...{ item, fa, groups, label, currencies, save, busy }} />}
+          {order && (
+            <PaymentEditor
+              label={(s) => statusName(s, ui)}
+              {...{ item, fa, groups, currencies, save, busy }}
+            />
+          )}
           {customer && (
             <>
               <label className="field">
@@ -558,14 +575,30 @@ function Editor({ item, section, person, fa, user, save, busy, openProposal, cur
   )
 }
 
-export default function Control({ fa, user, setUser, settings, setSettings }) {
-  const t = tFor(fa)
+export default function StaffWorkspace(props) {
+  const site = useSite()
+  const locale = React.useMemo(() => {
+    if (!site.expanded) return site
+    const index = messageLocales.indexOf(site.lang)
+    const t = (key, fa) => adminMessages[key]?.[index] || site.t(key, fa)
+    return { ...site, t }
+  }, [site])
+  return (
+    <LocaleContext.Provider value={locale}>
+      <Control {...props} />
+    </LocaleContext.Provider>
+  )
+}
+function Control({ fa, user, setUser, settings, setSettings }) {
+  const ui = useSite()
+
+  const t = ui.t
   const [section, setSection] = useState('overview')
   const activeTab = useRef(null)
   useEffect(() => {
     if (window.matchMedia('(max-width: 960px)').matches)
       activeTab.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
-  }, [section, fa])
+  }, [section, ui.lang])
   const [unread, setUnread] = useState(0)
   const [unreadTickets, setUnreadTickets] = useState(0)
   const [selected, setSelected] = useState(null)
@@ -589,7 +622,15 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
       setUnreadTickets(result.tickets.filter((o) => o.unread).length)
       setSettings(site.settings)
     } catch (e) {
-      if (version === fetchSequence.current) setError(e.message)
+      if (version === fetchSequence.current)
+        setError(
+          ui.error(
+            e,
+            e.status === 409
+              ? 'The list has changed. Reload and review the current version.'
+              : undefined,
+          ),
+        )
     } finally {
       if (version === fetchSequence.current) setBusy(false)
     }
@@ -634,7 +675,12 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
       return true
     } catch (e) {
       if (e.status === 409) await reload()
-      setError(e.message)
+      setError(
+        ui.error(
+          e,
+          e.status === 409 ? 'The list has changed. Reload and review the current version.' : undefined,
+        ),
+      )
       window.scrollTo(0, 0)
     } finally {
       setBusy(false)
@@ -656,13 +702,13 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
       activity: data?.audit,
     }[section] || []
   const item = source.find((o) => o.id === selected)
-  const title = tabs.find(([key]) => key === section)[fa ? 3 : 2]
+  const title = t(...tabs.find(([key]) => key === section).slice(2))
   const rows = source.filter((o) => {
     const person = people[o.userId || o.actorId] || o
     const text = [
       '#' + o.id,
       o.fileName,
-      o.direction && pairLabel(o, fa),
+      o.direction && ui.pair(o),
       o.subject,
       o.orderId && '#' + o.orderId,
       o.category,
@@ -714,12 +760,12 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                 {t(en, ir)}
                 {key === 'tickets' && unreadTickets > 0 && (
                   <span className="ticket-indicator" aria-hidden="true">
-                    {unreadTickets.toLocaleString(fa ? 'fa' : 'en')}
+                    {unreadTickets.toLocaleString(ui.format)}
                   </span>
                 )}
                 {key === 'inbox' && unread > 0 && (
                   <span className="inbox-count" aria-hidden="true">
-                    {unread.toLocaleString(fa ? 'fa' : 'en')}
+                    {unread.toLocaleString(ui.format)}
                   </span>
                 )}
               </button>
@@ -833,7 +879,7 @@ export default function Control({ fa, user, setUser, settings, setSettings }) {
                       : groups[section]
                     ).map((key) => (
                       <option key={key} value={key}>
-                        {label(key, fa)}
+                        {statusName(key, ui)}
                       </option>
                     ))}
                     {section === 'tickets' && (

@@ -175,7 +175,7 @@
   font: 500 clamp(20px, 3.8cqw, 30px) var(--serif);
   letter-spacing: -0.8px;
 }
-.site-mini-body:lang(fa) > div:first-child {
+.site-mini-body:is(:lang(fa), :lang(ar)) > div:first-child {
   font-family: inherit;
   font-weight: 700;
   letter-spacing: 0;

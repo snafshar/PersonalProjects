@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import React from 'react'
 import { convertBase, formatMinor, tomanEquivalent } from '../shared/currency'
 import './Currency.css'
@@ -13,6 +14,7 @@ export function CurrencySelect({
   name = 'paymentCurrency',
   disabled = false,
 }) {
+  const ui = useSite()
   return (
     <select
       className="currency-select"
@@ -21,25 +23,26 @@ export function CurrencySelect({
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
-      <option value="EUR">{fa ? 'یورو (EUR)' : 'Euro (EUR)'}</option>
-      <option value="IRR">{fa ? 'ریال ایران (IRR)' : 'Iranian rial (IRR)'}</option>
+      <option value="EUR">{ui.t('Euro (EUR)', 'یورو (EUR)')}</option>
+      <option value="IRR">{ui.t('Iranian rial (IRR)', 'ریال ایران (IRR)')}</option>
     </select>
   )
 }
 
 // The toman figure is for reading only. Keep even fractional toman for odd rial totals.
 function Amount({ currency, minor, fa }) {
+  const ui = useSite()
   return (
     <span className="local-amount">
-      <bdi dir="ltr">{formatMinor(minor, currency, fa)}</bdi>
+      <bdi dir="ltr">{formatMinor(minor, currency, ui.format)}</bdi>
       {currency === 'IRR' && (
         <span className="toman">
           <bdi dir="ltr">
-            {new Intl.NumberFormat(fa ? 'fa-IR' : 'en-US', { maximumFractionDigits: 1 }).format(
+            {new Intl.NumberFormat(ui.format, { maximumFractionDigits: 1 }).format(
               tomanEquivalent(minor),
             )}
           </bdi>{' '}
-          {fa ? 'تومان' : 'toman'}
+          {ui.t('toman', 'تومان')}
         </span>
       )}
     </span>
@@ -52,18 +55,16 @@ export function LocalAmount({ item, fa }) {
 }
 
 export function MethodName({ currency, fa }) {
+  const ui = useSite()
   return currency === 'IRR'
-    ? fa
-      ? 'پرداخت داخلی ایران'
-      : 'Iran domestic payment'
-    : fa
-      ? 'پرداخت بین‌المللی'
-      : 'International payment'
+    ? ui.t('Iran domestic payment', 'پرداخت داخلی ایران')
+    : ui.t('International payment', 'پرداخت بین‌المللی')
 }
 
 export function RateTerms({ currency, rate, fa, baseCurrency = 'EUR' }) {
+  const ui = useSite()
   if (currency === baseCurrency) return null
-  if (!rate) return fa ? 'مبلغ ثابت پیشنهادی نوا' : 'Fixed quote from Nava'
+  if (!rate) return ui.t('Fixed quote from Nava', 'مبلغ ثابت پیشنهادی نوا')
   return (
     <bdi dir="ltr">
       1 {baseCurrency} = {rate} {currency}
@@ -83,8 +84,9 @@ function estimatedMinor(baseCents, currency, rate, baseCurrency) {
 }
 
 export function PlanEstimate({ baseCents, currency, rate, fa, baseCurrency = 'EUR' }) {
+  const ui = useSite()
   const minor = estimatedMinor(baseCents, currency, rate, baseCurrency)
-  if (!minor) return fa ? 'نیاز به اعلام قیمت' : 'Quote required'
+  if (!minor) return ui.t('Quote required', 'نیاز به اعلام قیمت')
   return <Amount {...{ currency, minor, fa }} />
 }
 
@@ -96,6 +98,7 @@ export function CurrencyEstimate({
   baseCurrency = 'EUR',
   showTotal = true,
 }) {
+  const ui = useSite()
   if (!currency || currency === baseCurrency) return null
   const enabled = Object.hasOwn(currencies, currency)
   const rate = currencies[currency]
@@ -104,32 +107,35 @@ export function CurrencyEstimate({
     <div className="currency-estimate" aria-live="polite">
       {minor && showTotal && (
         <div className="currency-preview">
-          {fa ? 'برآورد به ارز انتخابی' : 'Local estimate'}
+          {ui.t('Local estimate', 'برآورد به ارز انتخابی')}
           <Amount currency={currency} minor={minor} fa={fa} />
         </div>
       )}
       {rate && (!baseCents || minor) && (
         <div>
-          {fa ? 'نرخ برآوردی' : 'Estimated rate'} ·{' '}
+          {ui.t('Estimated rate', 'نرخ برآوردی')} ·{' '}
           <RateTerms {...{ currency, fa, rate, baseCurrency }} />
         </div>
       )}
       {!enabled ? (
         <div className="currency-unavailable">
           <bdi>{currency}</bdi> ·{' '}
-          {fa
-            ? 'درگاه پرداخت فعال نیست. می‌توانید درخواست بررسی بدهید. امکان پرداخت تضمین نمی‌شود.'
-            : 'Checkout is not enabled. You can request a quote, subject to provider availability.'}
+          {ui.t(
+            'Checkout is not enabled. You can request a quote, subject to provider availability.',
+            'درگاه پرداخت فعال نیست. می‌توانید درخواست بررسی بدهید. امکان پرداخت تضمین نمی‌شود.',
+          )}
         </div>
       ) : (
         <div>
           {minor
-            ? fa
-              ? 'مبلغ نهایی پیش از پرداخت، همراه با لینک نمایش داده می‌شود.'
-              : 'Review the final amount with your payment link.'
-            : fa
-              ? 'نوا مبلغ قابل پرداخت را پس از بررسی اعلام می‌کند.'
-              : 'Nava will quote the amount after review.'}
+            ? ui.t(
+                'Review the final amount with your payment link.',
+                'مبلغ نهایی پیش از پرداخت، همراه با لینک نمایش داده می‌شود.',
+              )
+            : ui.t(
+                'Nava will quote the amount after review.',
+                'نوا مبلغ قابل پرداخت را پس از بررسی اعلام می‌کند.',
+              )}
         </div>
       )}
     </div>
@@ -137,20 +143,23 @@ export function CurrencyEstimate({
 }
 
 export function CurrencyPreference({ value = 'EUR', onChange, currencies, baseCents, fa, disabled }) {
+  const ui = useSite()
   return (
     <div className="currency-preference">
       <label className="field">
-        {fa ? 'ارز پرداخت' : 'Payment currency'}
+        {ui.t('Payment currency', 'ارز پرداخت')}
         <CurrencySelect {...{ value, onChange, fa, disabled }} />
       </label>
       <div className="currency-hint" aria-live="polite">
         {value === 'IRR'
-          ? fa
-            ? 'فقط برای سفارش‌های داخل ایران، در صورت دسترسی به درگاه با کارت بانکی ایرانی پرداخت کنید. هر ۱۰ ریال برابر با ۱ تومان است.'
-            : 'For orders from Iran only. Pay with a domestic bank card where available. 10 rials equal 1 toman.'
-          : fa
-            ? 'لینک پرداخت سفارش شما به یورو خواهد بود.'
-            : 'Your order’s payment link will be in euros.'}
+          ? ui.t(
+              'For orders from Iran only. Pay with a domestic bank card where available. 10 rials equal 1 toman.',
+              'فقط برای سفارش‌های داخل ایران، در صورت دسترسی به درگاه با کارت بانکی ایرانی پرداخت کنید. هر ۱۰ ریال برابر با ۱ تومان است.',
+            )
+          : ui.t(
+              'Your order’s payment link will be in euros.',
+              'لینک پرداخت سفارش شما به یورو خواهد بود.',
+            )}
       </div>
       <CurrencyEstimate {...{ currency: value, currencies, baseCents, fa, showTotal: false }} />
     </div>

@@ -1,7 +1,7 @@
+import { useSite } from './Locale'
 import React, { useEffect, useState } from 'react'
 import { Clock, Tag } from 'lucide-react'
 import { decimalMinor, formatMinor, parseMinor } from '../shared/currency'
-import { duration } from '../shared/rates'
 import { api } from './api'
 import { Consent } from './Policies'
 import { CurrencyEstimate } from './Currency'
@@ -11,7 +11,8 @@ export function awaitingQuote(offer) {
 }
 
 function Offer({ fa, offer, baseCurrency }) {
-  const t = (en, ir) => (fa ? ir : en)
+  const ui = useSite()
+  const t = ui.t
   return (
     <div className="offer-terms">
       <strong>
@@ -19,11 +20,11 @@ function Offer({ fa, offer, baseCurrency }) {
         {t('Revised estimate', 'برآورد جدید')}
       </strong>
       <div dir="ltr">
-        <s>{formatMinor(offer.baseCents, baseCurrency, fa)}</s> →{' '}
-        <b>{formatMinor(offer.cents, baseCurrency, fa)}</b>
+        <s>{formatMinor(offer.baseCents, baseCurrency, ui.format)}</s> →{' '}
+        <b>{formatMinor(offer.cents, baseCurrency, ui.format)}</b>
       </div>
       <div>
-        <Clock size={16} /> {duration(offer.hours, fa)}
+        <Clock size={16} /> {ui.time(offer.hours)}
       </div>
       <p dir="auto">{offer.reason}</p>
       {offer.status === 'accepted' && <b>{t('Accepted', 'پذیرفته شده')}</b>}
@@ -33,9 +34,10 @@ function Offer({ fa, offer, baseCurrency }) {
 }
 
 export function RespondToOffer({ fa, data, run, busy, settings, refresh }) {
+  const ui = useSite()
   const { order, offer } = data
   const [accepted, set] = useState(false)
-  const t = (en, ir) => (fa ? ir : en)
+  const t = ui.t
   useEffect(() => {
     set(false)
     if (data.rulesVersion !== settings.rulesVersion) refresh()
@@ -105,7 +107,8 @@ export function RespondToOffer({ fa, data, run, busy, settings, refresh }) {
 }
 
 export function StaffOffer({ item, fa, offer, busy, save }) {
-  const t = (en, ir) => (fa ? ir : en)
+  const ui = useSite()
+  const t = ui.t
   const [amount, price] = useState('')
   const [hours, time] = useState(String(item.estimatedHours ?? ''))
   const [reason, explain] = useState('')

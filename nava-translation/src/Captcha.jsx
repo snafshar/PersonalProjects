@@ -1,9 +1,11 @@
+import { useSite } from './Locale'
 import React, { useEffect, useRef, useState } from 'react'
 import { RefreshCw, Square, Volume2 } from 'lucide-react'
 import { api } from './api'
 import './Captcha.css'
 
 export default function Captcha({ fa }) {
+  const ui = useSite()
   const id = React.useId()
   const [challenge, setChallenge] = useState(null)
   const [request, setRequest] = useState(0)
@@ -11,15 +13,11 @@ export default function Captcha({ fa }) {
   const [playing, setPlaying] = useState(false)
   const field = useRef(null)
   const player = useRef(null)
-  const label = fa ? 'کد پنج رقمی را وارد کنید' : 'Enter the five digits'
-  const refresh = fa ? 'دریافت کد جدید' : 'Get a new code'
+  const label = ui.t('Enter the five digits', 'کد پنج رقمی را وارد کنید')
+  const refresh = ui.t('Get a new code', 'دریافت کد جدید')
   const sound = playing
-    ? fa
-      ? 'توقف صدا'
-      : 'Stop audio'
-    : fa
-      ? 'پخش کد به انگلیسی'
-      : 'Hear digits in English'
+    ? ui.t('Stop audio', 'توقف صدا')
+    : ui.t('Hear digits in English', 'پخش کد به انگلیسی')
 
   useEffect(() => {
     let active = true
@@ -28,7 +26,7 @@ export default function Captcha({ fa }) {
     setProblem('')
     setPlaying(false)
     input.value = ''
-    input.setCustomValidity(fa ? 'کد جدید دریافت کنید.' : 'Please wait or refresh the code.')
+    input.setCustomValidity(ui.t('Please wait or refresh the code.', 'کد جدید دریافت کنید.'))
     api('/captcha')
       .then((data) => {
         if (!active) return
@@ -41,7 +39,7 @@ export default function Captcha({ fa }) {
     return () => {
       active = false
     }
-  }, [request, fa])
+  }, [request, ui.lang])
 
   async function toggleAudio() {
     const audio = player.current
@@ -87,9 +85,9 @@ export default function Captcha({ fa }) {
       </div>
       <div className="captcha-entry" dir="ltr">
         {challenge ? (
-          <img src={challenge.image} alt={fa ? 'کد امنیتی' : 'Security code'} />
+          <img src={challenge.image} alt={ui.t('Security code', 'کد امنیتی')} />
         ) : (
-          <span role="status">{problem ? '—' : fa ? 'در حال بارگیری…' : 'Loading…'}</span>
+          <span role="status">{problem ? '—' : ui.t('Loading…', 'در حال بارگیری…')}</span>
         )}
         <input
           id={id}
@@ -118,12 +116,11 @@ export default function Captcha({ fa }) {
       {problem && (
         <span className="error" role="alert">
           {problem === 'audio'
-            ? fa
-              ? 'پخش صدا ممکن نیست. دوباره تلاش کنید.'
-              : 'Could not play audio. Try again.'
-            : fa
-              ? 'کد دریافت نشد. کد جدید درخواست کنید.'
-              : 'Could not load a code. Refresh to try again.'}
+            ? ui.t('Could not play audio. Try again.', 'پخش صدا ممکن نیست. دوباره تلاش کنید.')
+            : ui.t(
+                'Could not load a code. Refresh to try again.',
+                'کد دریافت نشد. کد جدید درخواست کنید.',
+              )}
         </span>
       )}
     </div>

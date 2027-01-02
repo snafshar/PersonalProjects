@@ -1,3 +1,4 @@
+import { useSite, LocalPolicy, useReference } from './Locale'
 import { chatUrl } from '../shared/chats'
 import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -7,8 +8,8 @@ import './Policies.css'
 
 // Only style the disclosure if it belongs to the displayed version.
 // Older consent records must show the exact wording that applied then.
-export function PolicyParagraph({ text }) {
-  const important = text === defaults.aiDisclaimerEn || text === defaults.aiDisclaimerFa
+export function PolicyParagraph({ text, highlight = false }) {
+  const important = highlight || text === defaults.aiDisclaimerEn || text === defaults.aiDisclaimerFa
   return (
     <p className={important ? 'ai-disclosure' : undefined}>
       {important ? <strong>{text}</strong> : text}
@@ -17,14 +18,16 @@ export function PolicyParagraph({ text }) {
 }
 
 export function Policy({ kind, fa, settings, close }) {
+  const ui = useSite()
   const panel = useRef(null)
   const copy = useRef(null)
   const titleId = useId()
   const rules = kind === 'rules'
-  const title = rules ? (fa ? 'قوانین وب‌سایت' : 'Rules of the website') : fa ? 'درباره ما' : 'About us'
+  const title = rules ? ui.t('Rules of the website', 'قوانین وب‌سایت') : ui.t('About us', 'درباره ما')
   const key = kind + (fa ? 'Fa' : 'En')
   const text = settings?.[key] || defaults[key]
-  const sections = text.trim().split(/\r?\n\s*\r?\n/)
+  const reference = useReference(kind, text)
+  const sections = (reference || text).trim().split(/\r?\n\s*\r?\n/)
   const headings = sections.filter((section) => section.startsWith('## '))
 
   useLayoutEffect(() => {
@@ -48,8 +51,8 @@ export function Policy({ kind, fa, settings, close }) {
     <dialog
       className="nava-policy"
       ref={panel}
-      lang={fa ? 'fa' : 'en'}
-      dir={fa ? 'rtl' : 'ltr'}
+      lang={ui.lang}
+      dir={ui.rtl ? 'rtl' : 'ltr'}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
@@ -68,22 +71,22 @@ export function Policy({ kind, fa, settings, close }) {
             {settings.brand || 'Nava'}
             {rules && (
               <span>
-                {fa ? 'نسخه ' : 'Version '}
-                {Number(settings?.rulesVersion ?? 1).toLocaleString(fa ? 'fa' : 'en')}
+                {ui.t('Version ', 'نسخه ')}
+                {Number(settings?.rulesVersion ?? 1).toLocaleString(ui.format)}
               </span>
             )}
           </div>
           <h2 id={titleId}>{title}</h2>
         </div>
-        <button type="button" onClick={close} aria-label={fa ? 'بستن' : 'Close'}>
+        <button type="button" onClick={close} aria-label={ui.t('Close', 'بستن')}>
           <X size={21} />
         </button>
       </div>
       {headings.length > 4 && (
         <div className="policy-jump">
-          <select onChange={jump} aria-label={fa ? 'رفتن به بخش' : 'Jump to section'} defaultValue="">
+          <select onChange={jump} aria-label={ui.t('Jump to section', 'رفتن به بخش')} defaultValue="">
             <option value="" disabled>
-              {fa ? 'رفتن به بخش…' : 'Jump to section…'}
+              {ui.t('Jump to section…', 'رفتن به بخش…')}
             </option>
             {headings.map((heading, i) => (
               <option value={i} key={i}>
@@ -94,14 +97,37 @@ export function Policy({ kind, fa, settings, close }) {
         </div>
       )}
       <div className="policy-copy" ref={copy} tabIndex={0} role="region" aria-label={title}>
-        {sections.map((section, i) =>
-          section.startsWith('## ') ? (
-            <h3 key={i} tabIndex={-1}>
-              {section.slice(3)}
-            </h3>
-          ) : (
-            <PolicyParagraph key={i} text={section} />
-          ),
+        {rules && <LocalPolicy translated={reference} />}
+        <div
+          lang={reference ? ui.lang : fa ? 'fa' : 'en'}
+          dir={(reference && ui.rtl) || fa ? 'rtl' : 'ltr'}
+        >
+          {sections.map((section, i) =>
+            section.startsWith('## ') ? (
+              <h3 key={i} tabIndex={-1}>
+                {section.slice(3)}
+              </h3>
+            ) : (
+              <PolicyParagraph key={i} text={section} highlight={rules && !!reference && i === 1} />
+            ),
+          )}
+        </div>
+        {reference && rules && (
+          <details className="policy-source">
+            <summary>{ui.t('Full terms in English')}</summary>
+            <div lang="en" dir="ltr">
+              {text
+                .trim()
+                .split(/\r?\n\s*\r?\n/)
+                .map((part, i) =>
+                  part.startsWith('## ') ? (
+                    <h3 key={i}>{part.slice(3)}</h3>
+                  ) : (
+                    <PolicyParagraph key={i} text={part} />
+                  ),
+                )}
+            </div>
+          </details>
         )}
       </div>
     </dialog>,
@@ -110,9 +136,16 @@ export function Policy({ kind, fa, settings, close }) {
 }
 
 export function Consent({ fa, settings, checked, onChange }) {
+  const ui = useSite()
   const [reading, setReading] = useState(false)
   const id = useId()
-  const link = fa ? 'قوانین وب‌سایت و سلب مسئولیت' : 'website rules and disclaimer'
+  const previous = useRef(ui.lang)
+  React.useEffect(() => {
+    if (previous.current !== ui.lang) onChange(false)
+    previous.current = ui.lang
+  }, [ui.lang, onChange])
+  const [before, after] = ui.t('I agree to the {rules}.', '{rules} را می‌پذیرم.').split('{rules}')
+  const link = ui.t('website rules and disclaimer', 'قوانین وب‌سایت و سلب مسئولیت')
   return (
     <div className="nava-consent">
       <input
@@ -124,11 +157,11 @@ export function Consent({ fa, settings, checked, onChange }) {
         onChange={(event) => onChange(event.target.checked)}
       />
       <span id={id + '-terms'}>
-        {!fa && <label htmlFor={id}>I agree to the </label>}
+        {before && <label htmlFor={id}>{before}</label>}
         <button type="button" onClick={() => setReading(true)} aria-haspopup="dialog">
           {link}
         </button>
-        {fa && <label htmlFor={id}> را می‌پذیرم.</label>}
+        {after && <label htmlFor={id}>{after}</label>}
       </span>
       {reading && <Policy kind="rules" fa={fa} settings={settings} close={() => setReading(false)} />}
     </div>
@@ -173,13 +206,14 @@ function SocialIcon({ platform }) {
 }
 
 export function Socials({ fa, settings }) {
+  const ui = useSite()
   const links = [
-    ['whatsapp', fa ? 'گفت‌وگو در واتس‌اپ' : 'Chat on WhatsApp', chatUrl('whatsapp', settings.whatsapp)],
-    ['telegram', fa ? 'گفت‌وگو در تلگرام' : 'Chat on Telegram', chatUrl('telegram', settings.telegram)],
-    ['instagram', fa ? 'اینستاگرام' : 'Instagram', settings.instagram || 'https://www.instagram.com/'],
+    ['whatsapp', ui.t('Chat on WhatsApp', 'گفت‌وگو در واتس‌اپ'), chatUrl('whatsapp', settings.whatsapp)],
+    ['telegram', ui.t('Chat on Telegram', 'گفت‌وگو در تلگرام'), chatUrl('telegram', settings.telegram)],
+    ['instagram', ui.t('Instagram', 'اینستاگرام'), settings.instagram || 'https://www.instagram.com/'],
   ].filter(([, , url]) => url)
   return (
-    <nav className="nava-socials" aria-label={fa ? 'شبکه‌های اجتماعی' : 'Social links'}>
+    <nav className="nava-socials" aria-label={ui.t('Social links', 'شبکه‌های اجتماعی')}>
       {links.map(([platform, name, url]) => (
         <a key={platform} href={url} target="_blank" rel="noopener noreferrer">
           <SocialIcon platform={platform} />

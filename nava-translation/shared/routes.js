@@ -1,3 +1,5 @@
+import { localTagline, localIntro, localContact, localePath, siteUi } from './locale.js'
+export { localized } from './locale.js'
 export const publicPaths = [
   '/',
   '/english-to-persian',
@@ -7,9 +9,12 @@ export const publicPaths = [
   '/about',
   '/rules',
 ]
-export const localized = (path, fa) => (fa ? (path === '/' ? '/fa' : '/fa' + path) : path)
-export const isFarsi = (path) => path === '/fa' || path.startsWith('/fa/')
-export const englishPath = (path) => (isFarsi(path) ? path.slice(3) || '/' : path)
+export const isFarsi = (path) => localePath(path) === 'fa'
+export function englishPath(path) {
+  const code = localePath(path)
+  // English lives exclusively at the unprefixed URL.
+  return code === 'en' ? path : path.slice(code.length + 1) || '/'
+}
 export const pages = {
   '/': [
     'Document Translation in Any Language',
@@ -56,7 +61,20 @@ export const pages = {
 }
 
 // Used by the public HTML head and by both editorial previews.
-export function searchSnippet({ fa, route, post, settings }) {
+export function searchSnippet({ fa, lang, route, post, settings }) {
+  if (lang && lang !== 'fa' && lang !== 'en') {
+    const ui = siteUi(lang)
+    const metadata = new Map([
+      ['/', ['Document translation in any language', localTagline]],
+      ['/about', ['About us', localIntro]],
+      ['/contact', ['Contact us', localContact]],
+      ['/404', ['Page not found', 'Page not found']],
+    ])
+    if (metadata.has(route)) {
+      const [name, summary] = metadata.get(route)
+      return { title: ui.t(name) + ' | ' + settings.brand, description: ui.t(summary) }
+    }
+  }
   const key = fa ? 'Fa' : 'En'
   const info = pages[route]
   const lead = post

@@ -1,3 +1,5 @@
+import { siteCodes, localeTag, isRtl, localized } from '../shared/locale.js'
+import { paymentCopy } from './payment-copy.mjs'
 import { answerOffer, sendOffer, latestOffer, hasOpenOffer } from './offers.mjs'
 import { queueNotice } from './mail-queue.mjs'
 import { convertBase, paymentRoute, ratesForOrder, orderBaseCents } from '../shared/currency.js'
@@ -487,8 +489,18 @@ function details(db, order, admin) {
 
 // A stale browser tab must never forward the customer to a different provider
 // page. Return a local recovery page in the new tab, without any account data.
-function checkoutChanged(res, id) {
+function checkoutChanged(res, id, lang) {
   res.writeHead(409, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+  const copy = paymentCopy(lang)
+  if (copy) {
+    return res.end(`<!doctype html><html lang="${localeTag(lang)}" dir="${isRtl(lang) ? 'rtl' : 'ltr'}"><meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>${copy.title} · Nava</title>
+   <main style="max-width:32rem;margin:10vh auto;padding:1rem;color:#12224a;font:1rem/1.6 system-ui">
+   <img src="/nava.svg" alt="Nava" width="48">
+   <h1>${copy.title}</h1><p>${copy.explanation}</p>
+   <a href="${localized('/', lang)}#account/payment/${id}">${copy.review}</a></main></html>`)
+  }
   res.end(`<!doctype html><html lang="en"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Payment link unavailable · Nava</title>
@@ -530,7 +542,7 @@ export async function paymentApi(db, req, res, path, user, admin = false) {
         req.headers['sec-fetch-dest'] === 'document' &&
         req.headers.accept?.includes('text/html')
       )
-        return checkoutChanged(res, id)
+        return checkoutChanged(res, id, new URL(req.url, 'http://localhost').searchParams.get('lang'))
       throw error
     }
     res.writeHead(302, {
@@ -553,7 +565,7 @@ export async function paymentApi(db, req, res, path, user, admin = false) {
         currentRevision(prior, input.revision)
         if (!canPay(prior) || prior.paymentUrl)
           throw new HttpError(409, 'This order already has payment terms.')
-        if (!input.currency || !['en', 'fa'].includes(input.language))
+        if (!input.currency || !siteCodes.includes(input.language))
           throw new HttpError(400, 'Choose a currency and language.')
         const code = requestedCurrency(input.currency)
         if (code !== prior.paymentCurrency)

@@ -1,3 +1,4 @@
+import { siteCodes } from '../shared/locale.js'
 import { dataApi } from './data-admin.mjs'
 import { parsePair } from '../shared/languages.js'
 import { ticketApi } from './tickets.mjs'
@@ -11,7 +12,7 @@ import { proposalApi } from './proposals.mjs'
 import { blogAdmin, setupBlog } from './blog.mjs'
 import { contactAdmin, setupContact, submitContact } from './contact.mjs'
 import { analyze } from './analyze.mjs'
-import { authenticate, currentUser, register, setSession } from './auth.mjs'
+import { authenticate, currentUser, register, setSession, mailPreference } from './auth.mjs'
 import { maxFileSize, orderFields, orderListFields, write, audit, userFields } from './db.mjs'
 
 import { getSettings, adminApi } from './admin.mjs'
@@ -193,7 +194,7 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
           }
           validate()
           const language = input.mailLanguage ?? 'en'
-          if (!['en', 'fa'].includes(language)) throw new HttpError(400, 'Choose an email language.')
+          if (!siteCodes.includes(language)) throw new HttpError(400, 'Choose an email language.')
           user = await register(db, name, email, password, input.consentVersion, validate, language)
           if (!user)
             throw new HttpError(409, 'An account already exists for this email. Please sign in.')
@@ -258,13 +259,13 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
           if (active?.id !== user.id) throw new HttpError(401, 'Please sign in again.')
           const language = input.mailLanguage ?? active.mailLanguage
           const alerts = input.emailAlerts ?? Boolean(active.emailAlerts)
-          if (!['en', 'fa'].includes(language) || typeof alerts !== 'boolean')
+          if (!siteCodes.includes(language) || typeof alerts !== 'boolean')
             throw new HttpError(400, 'Check email preferences.')
           const updated = db
             .prepare(
-              `UPDATE users SET name=?,phone=?,mailLanguage=?,emailAlerts=? WHERE id=? RETURNING ${userFields}`,
+              `UPDATE users SET name=?,phone=?,mailLanguage=?,preferredLocale=?,emailAlerts=? WHERE id=? RETURNING ${userFields}`,
             )
-            .get(name, phone, language, Number(alerts), user.id)
+            .get(name, phone, ...mailPreference(language), Number(alerts), user.id)
           if (!alerts)
             db.prepare(
               "UPDATE mailQueue SET status='skipped' WHERE recipientId=? AND status='queued' AND kind!='test'",

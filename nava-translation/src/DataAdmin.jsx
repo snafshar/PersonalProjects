@@ -1,3 +1,5 @@
+import { siteLanguages, localeTag } from '../shared/locale'
+import { useSite } from './Locale'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -15,7 +17,7 @@ import {
 } from 'lucide-react'
 import { api } from './api'
 import { initialPair } from './Languages'
-import { languages, pairLabel } from '../shared/languages'
+import { languages } from '../shared/languages'
 import './DataAdmin.css'
 
 const endpoint = '/admin/data'
@@ -70,7 +72,7 @@ const additions = {
   tickets: ['New ticket', 'تیکت جدید'],
   inquiries: ['Add inquiry', 'افزودن پیام'],
 }
-const title = (row, table, fa) => {
+const title = (row, table, fa, ui) => {
   if (table === 'blogPosts') {
     const post = JSON.parse(row.draft)
     return (fa ? post.titleFa : post.titleEn) || post.titleFa || post.titleEn
@@ -84,10 +86,10 @@ const title = (row, table, fa) => {
     row.action ||
     row.kind ||
     (row.userId
-      ? (fa ? 'حساب شماره ' : 'Account #') + row.userId
+      ? ui.t('Account #', 'حساب شماره ') + row.userId
       : row.orderId
-        ? (fa ? 'سفارش شماره ' : 'Order #') + row.orderId
-        : labels[table][+fa])
+        ? ui.t('Order #', 'سفارش شماره ') + row.orderId
+        : ui.t(...labels[table]))
   )
 }
 
@@ -232,6 +234,8 @@ function recordActions(table, row) {
 }
 
 function OfferFields({ fa, t, settings }) {
+  const ui = useSite()
+
   const disabled = new Set(settings.disabledLanguages)
   const enabled = languages.filter((lang) => !disabled.has(lang.code))
   const [pair, setPair] = useState(() => initialPair(settings).split('-'))
@@ -255,7 +259,7 @@ function OfferFields({ fa, t, settings }) {
               >
                 {enabled.map((lang) => (
                   <option key={lang.code} value={lang.code}>
-                    {fa ? lang.fa : lang.en}
+                    {ui.language(lang.code)}
                   </option>
                 ))}
                 {settings.allowUnlisted !== false && (
@@ -307,6 +311,8 @@ function OfferFields({ fa, t, settings }) {
   )
 }
 function Fields({ table, operation, row, fa, t, customers, settings }) {
+  const ui = useSite()
+
   if (operation === 'backup')
     return (
       <>
@@ -404,9 +410,12 @@ function Fields({ table, operation, row, fa, t, customers, settings }) {
           </label>
           <label className="field">
             {t('Email language', 'زبان ایمیل')}
-            <select name="language" defaultValue={fa ? 'fa' : 'en'}>
-              <option value="en">English</option>
-              <option value="fa">فارسی</option>
+            <select name="language" defaultValue={ui.lang}>
+              {Object.entries(siteLanguages).map(([code, name]) => (
+                <option key={code} value={code} lang={localeTag(code)} dir="auto">
+                  {name}
+                </option>
+              ))}
             </select>
           </label>
           <p>
@@ -479,12 +488,14 @@ function ActionDialog({
   customers,
   settings,
 }) {
+  const ui = useSite()
+
   const dialog = useRef(null)
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const row = entry?.row
   const destructive = ['revoke', 'delete', 'purge', 'cancel'].includes(operation)
-  const name = (operation === 'add' ? additions[table] : actions[operation])[+fa]
+  const name = ui.t(...(operation === 'add' ? additions[table] : actions[operation]))
   const confirm = operation === 'backup' ? 'BACKUP' : row ? operation + ' ' + row.id : ''
   useEffect(() => {
     const el = dialog.current
@@ -592,10 +603,10 @@ function ActionDialog({
           </button>
         </div>
         <div className="db-selected">
-          {labels[table][+fa]}{' '}
+          {ui.t(...labels[table])}{' '}
           {row && (
             <>
-              · #{row.id} · <bdi>{title(row, table, fa)}</bdi>
+              · #{row.id} · <bdi>{title(row, table, fa, ui)}</bdi>
             </>
           )}
           {operation === 'export' && (
@@ -649,6 +660,8 @@ function ActionDialog({
   )
 }
 function Entry({ table, entry, open, act, fa, t }) {
+  const ui = useSite()
+
   const { row } = entry
   const id = row.id
   const dest = destinations[table]
@@ -663,7 +676,7 @@ function Entry({ table, entry, open, act, fa, t }) {
   const tools = recordActions(table, row)
   const secondary = [
     row.email,
-    row.direction && pairLabel(row, fa),
+    row.direction && ui.pair(row),
     row.recipient,
     row.status,
     row.publishedAt || row.createdAt || row.expiresUtc,
@@ -676,7 +689,7 @@ function Entry({ table, entry, open, act, fa, t }) {
       <summary>
         <bdi dir="ltr">#{id}</bdi>
         <span>
-          <strong dir="auto">{title(row, table, fa)}</strong>
+          <strong dir="auto">{title(row, table, fa, ui)}</strong>
           {secondary && <small dir="auto">{secondary}</small>}
         </span>
         <ChevronDown size={18} />
@@ -713,7 +726,7 @@ function Entry({ table, entry, open, act, fa, t }) {
             className={action === 'edit' ? 'link' : 'db-danger'}
             onClick={() => act(action, entry)}
           >
-            {actions[action][+fa]}
+            {ui.t(...actions[action])}
           </button>
         ))}
       </div>
@@ -722,7 +735,7 @@ function Entry({ table, entry, open, act, fa, t }) {
           .filter(([, value]) => value !== null && value !== '')
           .map(([key, value]) => {
             let shown = String(value)
-            if (key === 'direction') shown = pairLabel(row, fa)
+            if (key === 'direction') shown = ui.pair(row)
             if (['data', 'draft', 'live', 'categories'].includes(key)) {
               try {
                 shown = JSON.stringify(JSON.parse(value), null, 2)
@@ -735,7 +748,7 @@ function Entry({ table, entry, open, act, fa, t }) {
               key.replace(/([A-Z])/g, ' $1').replace(/^./, (first) => first.toUpperCase())
             return (
               <div key={key}>
-                <dt>{label}</dt>
+                <dt>{ui.t(label)}</dt>
                 <dd dir="auto">{shown}</dd>
               </div>
             )
@@ -746,7 +759,9 @@ function Entry({ table, entry, open, act, fa, t }) {
 }
 
 export default function DataAdmin({ fa, refresh, open, customers = [], settings = {} }) {
-  const t = (en, ir) => (fa ? ir : en)
+  const ui = useSite()
+
+  const t = ui.t
   const [table, setTable] = useState('users'),
     [counts, setCounts] = useState({})
   const [page, setPage] = useState(1),
@@ -847,7 +862,7 @@ export default function DataAdmin({ fa, refresh, open, customers = [], settings 
       'ارسال پیام در صف را لغو یا سابقه نهایی را حذف کنید. پیام ناموفق را در اعلان‌های ایمیلی بررسی کنید.',
     ),
   }
-  const heading = labels[table][+fa]
+  const heading = ui.t(...labels[table])
   return (
     <section className="ctl-box db-browser">
       <div className="db-between">
@@ -862,7 +877,7 @@ export default function DataAdmin({ fa, refresh, open, customers = [], settings 
         </div>
         <button type="button" className="btn secondary compact" onClick={() => act('backup')}>
           <FileKey size={16} />
-          {actions.backup[+fa]}
+          {ui.t(...actions.backup)}
         </button>
       </div>
       <div className="db-fields">
@@ -871,7 +886,8 @@ export default function DataAdmin({ fa, refresh, open, customers = [], settings 
           <select name="collection" value={table} onChange={(e) => load(e.target.value)}>
             {(Object.keys(counts).length ? Object.keys(counts) : [table]).map((key) => (
               <option key={key} value={key}>
-                {labels[key]?.[+fa] || key} {counts[key] != null ? ' · ' + counts[key] : ''}
+                {labels[key] ? ui.t(...labels[key]) : key}{' '}
+                {counts[key] != null ? ' · ' + counts[key] : ''}
               </option>
             ))}
           </select>
@@ -903,7 +919,7 @@ export default function DataAdmin({ fa, refresh, open, customers = [], settings 
       </div>
       <div className="db-between">
         <strong>
-          {heading} {data && '· ' + data.total.toLocaleString(fa ? 'fa' : 'en')}
+          {heading} {data && '· ' + data.total.toLocaleString(ui.format)}
         </strong>
         <div className="db-tools">
           <button
@@ -917,7 +933,7 @@ export default function DataAdmin({ fa, refresh, open, customers = [], settings 
           {additions[table] && (
             <button type="button" className="link" onClick={() => act('add')}>
               <Plus size={16} />
-              {additions[table][+fa]}
+              {ui.t(...additions[table])}
             </button>
           )}
           {table === 'orders' && (
@@ -932,7 +948,7 @@ export default function DataAdmin({ fa, refresh, open, customers = [], settings 
           )}
           <button type="button" className="link" disabled={!data?.total} onClick={() => act('export')}>
             <Download size={16} />
-            {actions.export[+fa]}
+            {ui.t(...actions.export)}
           </button>
         </div>
       </div>

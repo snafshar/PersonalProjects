@@ -246,3 +246,11 @@ test('unlisted labels respect disabled languages even when accents or keyboard v
     )
   }
 })
+
+test('an unlisted label in another interface cannot evade a language rate or availability setting', () => {
+  for (const sourceName of ['francés', '法语', 'Französisch', 'フランス語', 'الفرنسية', 'французский']) {
+    const input = { sourceName, direction: 'other-en' }
+    assert.throws(() => parsePair(input, { euroVersion: 1 }), /correct price/)
+    assert.throws(() => parsePair(input, { disabledLanguages: ['fr'] }), /unavailable/)
+  }
+})

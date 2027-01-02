@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import { StaffOffer, awaitingQuote } from './Requote'
 import {
   convertBase,
@@ -27,15 +28,19 @@ function quoteMinor(item, rate, total) {
   return parseMinor(total, item.paymentCurrency)
 }
 
-function amountHelp(code, fa) {
+function amountHelp(code, fa, ui) {
   const digits = minorDigits(code)
-  if (!digits) return fa ? 'مبلغ مثبت و بدون اعشار وارد کنید.' : 'Enter a positive whole amount.'
+  if (!digits) return ui.t('Enter a positive whole amount.', 'مبلغ مثبت و بدون اعشار وارد کنید.')
+  if (ui.expanded)
+    return ui
+      .t('Enter a positive amount with up to {digits} decimal places.')
+      .replace('{digits}', digits)
   return fa
     ? `مبلغ مثبت با حداکثر ${digits} رقم اعشار وارد کنید.`
     : `Enter a positive amount with up to ${digits} decimal places.`
 }
 
-export function paymentChange(item, body, fa) {
+export function paymentChange(item, body, fa, ui) {
   const change = { revision: item.revision }
   const code = item.paymentCurrency || 'USD'
   const local = code !== item.baseCurrency
@@ -52,21 +57,19 @@ export function paymentChange(item, body, fa) {
       if (!verified || minor !== locked) throw new Error()
     } catch {
       throw Error(
-        fa
-          ? 'مبلغ تأییدشده باید دقیقاً با مبلغ سفارش یکسان باشد.'
-          : 'Enter the exact order total you verified with the provider.',
+        ui.t(
+          'Enter the exact order total you verified with the provider.',
+          'مبلغ تأییدشده باید دقیقاً با مبلغ سفارش یکسان باشد.',
+        ),
       )
     }
     const title = refund
-      ? fa
-        ? 'ثبت بازپرداخت کامل'
-        : 'Record the verified full refund'
-      : fa
-        ? 'ثبت پرداخت'
-        : 'Record the verified payment'
-    const note = fa
-      ? 'این تغییر برگشت‌پذیر نیست و وجهی منتقل نمی‌کند.'
-      : 'This permanent entry records a transaction you already verified. It cannot move funds.'
+      ? ui.t('Record the verified full refund', 'ثبت بازپرداخت کامل')
+      : ui.t('Record the verified payment', 'ثبت پرداخت')
+    const note = ui.t(
+      'This permanent entry records a transaction you already verified. It cannot move funds.',
+      'این تغییر برگشت‌پذیر نیست و وجهی منتقل نمی‌کند.',
+    )
     const amount = formatMinor(minor, code, fa)
     if (!confirm(title + ' · #' + item.id + ' · ' + amount + '?\n' + note)) return null
     return {
@@ -83,7 +86,7 @@ export function paymentChange(item, body, fa) {
     change.paymentUrl = paymentUrl.trim()
   if (change.paymentUrl) {
     if (local && !body.providerConfirmed)
-      throw Error(fa ? 'لینک و مشخصات درگاه را تأیید کنید.' : 'Confirm the link and provider details.')
+      throw Error(ui.t('Confirm the link and provider details.', 'لینک و مشخصات درگاه را تأیید کنید.'))
     const rate = item.paymentMinor != null ? item.paymentRate : body.paymentRate || null
     let minor
     try {
@@ -91,10 +94,8 @@ export function paymentChange(item, body, fa) {
     } catch {
       throw Error(
         rate
-          ? fa
-            ? 'نرخ این ارز را در تنظیمات سایت بررسی کنید.'
-            : 'Check the rate in Site settings.'
-          : amountHelp(code, fa),
+          ? ui.t('Check the rate in Site settings.', 'نرخ این ارز را در تنظیمات سایت بررسی کنید.')
+          : amountHelp(code, fa, ui),
       )
     }
     return {
@@ -110,7 +111,9 @@ export function paymentChange(item, body, fa) {
 }
 
 function LocalTerms({ item, fa, rate, total, setTotal, enabled, canEdit, assigning }) {
-  const t = (en, ir) => (fa ? ir : en)
+  const ui = useSite()
+
+  const t = ui.t
   const code = item.paymentCurrency
   const locked = item.paymentMinor != null
   const domestic = code === 'IRR'
@@ -154,7 +157,7 @@ function LocalTerms({ item, fa, rate, total, setTotal, enabled, canEdit, assigni
             maxLength={64}
             aria-invalid={minor === null}
           />
-          <small className={minor === null ? 'error' : undefined}>{amountHelp(code, fa)}</small>
+          <small className={minor === null ? 'error' : undefined}>{amountHelp(code, fa, ui)}</small>
         </label>
       )}
       {rate && !locked && canEdit && enabled && <input type="hidden" name="paymentRate" value={rate} />}
@@ -195,7 +198,9 @@ function LocalTerms({ item, fa, rate, total, setTotal, enabled, canEdit, assigni
 }
 
 export default function PaymentEditor({ item, fa, groups, label, currencies, save, busy }) {
-  const t = (en, ir) => (fa ? ir : en)
+  const ui = useSite()
+
+  const t = ui.t
   const [action, setAction] = useState(item.paymentStatus)
   const [state, setState] = useState(item.status)
   const [link, setLink] = useState(item.paymentUrl || '')
@@ -270,7 +275,7 @@ export default function PaymentEditor({ item, fa, groups, label, currencies, sav
           <p>
             {t('Customer reference', 'شناسه اعلام‌شده مشتری')} · <bdi>{item.paymentReport}</bdi>
           </p>
-          <small>{new Date(item.paymentReportedAt).toLocaleString(fa ? 'fa-IR' : 'en-US')}</small>
+          <small>{new Date(item.paymentReportedAt).toLocaleString(ui.format)}</small>
           <p>
             {t(
               'Check the transaction in your provider dashboard before confirming.',
@@ -292,13 +297,13 @@ export default function PaymentEditor({ item, fa, groups, label, currencies, sav
           {item.paymentReference && (
             <span>
               {t('Payment', 'پرداخت')} · <bdi>{item.paymentReference}</bdi> ·{' '}
-              {new Date(item.paidAt).toLocaleString(fa ? 'fa-IR' : 'en-US')}
+              {new Date(item.paidAt).toLocaleString(ui.format)}
             </span>
           )}
           {item.refundReference && (
             <span>
               {t('Refund', 'بازپرداخت')} · <bdi>{item.refundReference}</bdi> ·{' '}
-              {new Date(item.refundedAt).toLocaleString(fa ? 'fa-IR' : 'en-US')}
+              {new Date(item.refundedAt).toLocaleString(ui.format)}
             </span>
           )}
         </div>

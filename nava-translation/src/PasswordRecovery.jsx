@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import React, { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import Captcha from './Captcha'
@@ -5,13 +6,14 @@ import { api } from './api'
 import './PasswordRecovery.css'
 
 export default function PasswordRecovery({ fa, initialEmail, busy, setBusy, back }) {
+  const ui = useSite()
   const [reset, setReset] = useState(false)
   const [email, setEmail] = useState(initialEmail)
   const [challenge, setChallenge] = useState(0)
   const [error, setError] = useState('')
   const [offline, setOffline] = useState(false)
   const [visible, setVisible] = useState(false)
-  const t = (en, ir) => (fa ? ir : en)
+  const t = ui.t
   function switchStep(next) {
     setReset(next)
     setVisible(false)
@@ -51,7 +53,7 @@ export default function PasswordRecovery({ fa, initialEmail, busy, setBusy, back
         'Too many requests. Please try again in a minute.':
           'تعداد درخواست‌ها زیاد است. یک دقیقه دیگر دوباره تلاش کنید.',
       }
-      setError(fa ? messages[e.message] || 'خطایی رخ داد. لطفاً دوباره تلاش کنید.' : e.message)
+      setError(fa ? messages[e.message] || 'خطایی رخ داد. لطفاً دوباره تلاش کنید.' : ui.error(e))
     } finally {
       setBusy(false)
     }
@@ -149,7 +151,7 @@ export default function PasswordRecovery({ fa, initialEmail, busy, setBusy, back
           <p role="alert" className="error">
             {error}{' '}
             {offline && (
-              <a className="link" href={fa ? '/fa/contact' : '/contact'}>
+              <a className="link" href={ui.href('/contact')}>
                 {t('Contact us', 'تماس با ما')}
               </a>
             )}

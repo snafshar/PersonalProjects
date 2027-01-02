@@ -1,3 +1,4 @@
+import { siteCodes } from '../shared/locale.js'
 import { createRecovery } from './recovery.mjs'
 import { ratesForOrder } from '../shared/currency.js'
 import { randomUUID, createHash } from 'node:crypto'
@@ -65,7 +66,7 @@ export function queueNotice(db, kind, item) {
   if (!allows(preferences(db), kind)) return
   const recipients = db
     .prepare(
-      'SELECT id,email,mailLanguage FROM users WHERE suspended=0 AND emailAlerts=1 AND (id=? OR admin=1)',
+      'SELECT id,email,COALESCE(preferredLocale,mailLanguage) AS mailLanguage FROM users WHERE suspended=0 AND emailAlerts=1 AND (id=? OR admin=1)',
     )
     .all(item.userId)
   for (const user of recipients)
@@ -178,10 +179,11 @@ export function createMailService(
     if (!user?.admin) throw new HttpError(403, 'Administrator access required.')
     const tail = path.slice('/api/admin/mail'.length)
     if (req.method === 'GET' && !tail) return dashboard(user)
-    const match = tail.match(/^\/preview\/([a-z._]+)\/(admin|customer)\/(en|fa)$/)
+    const match = tail.match(/^\/preview\/([a-z._]+)\/(admin|customer)\/([a-z]{2})$/)
     if (
       req.method === 'GET' &&
       match &&
+      siteCodes.includes(match[3]) &&
       mailKinds.includes(match[1]) &&
       (match[1] !== 'test' || match[2] === 'admin')
     )
@@ -229,7 +231,7 @@ export function createMailService(
         )
         audit(db, user.id, 'Email retry', 'Email #' + row.id)
       } else {
-        if (!['en', 'fa'].includes(body.language) || !validMailbox(actor.email))
+        if (!siteCodes.includes(body.language) || !validMailbox(actor.email))
           throw new HttpError(400, 'Check the test email settings.')
         if (
           db

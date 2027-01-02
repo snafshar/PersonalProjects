@@ -1,3 +1,4 @@
+import { isRtl, localeTag, message as translate, languageCode, localized } from '../shared/locale.js'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { setImmediate } from 'node:timers/promises'
 import { audit, write } from './db.mjs'
@@ -33,36 +34,38 @@ export function setupRecovery(db) {
 }
 
 function message(user, origin, sender, code) {
-  const fa = user.mailLanguage === 'fa'
+  const language = languageCode(user.mailLanguage)
+  const t = (en, fa) => translate(language, en, fa)
+  const url = origin + localized('/', language)
   const title = code
-    ? fa
-      ? 'کد بازیابی رمز عبور نوا'
-      : 'Your Nava password recovery code'
-    : fa
-      ? 'رمز عبور نوا تغییر کرد'
-      : 'Your Nava password has changed'
+    ? t('Your Nava password recovery code', 'کد بازیابی رمز عبور نوا')
+    : t('Your Nava password has changed', 'رمز عبور نوا تغییر کرد')
   const body = code
-    ? fa
-      ? 'این کد را در فرم بازیابی رمز عبور وارد کنید. کد فقط یک بار و تا ۱۰ دقیقه معتبر است.'
-      : 'Enter this code in the recovery form. It works once and expires in 10 minutes.'
-    : fa
-      ? 'رمز عبور شما تغییر کرد و همه نشست‌های قبلی پایان یافتند.'
-      : 'Your password was reset and all previous sessions were signed out.'
+    ? t(
+        'Enter this code in the recovery form. It works once and expires in 10 minutes.',
+        'این کد را در فرم بازیابی رمز عبور وارد کنید. کد فقط یک بار و تا ۱۰ دقیقه معتبر است.',
+      )
+    : t(
+        'Your password was reset and all previous sessions were signed out.',
+        'رمز عبور شما تغییر کرد و همه نشست‌های قبلی پایان یافتند.',
+      )
   const note = code
-    ? fa
-      ? 'کد را با هیچ‌کس در میان نگذارید. اگر این درخواست را نداده‌اید، این ایمیل را نادیده بگیرید. رمز عبور شما تغییر نکرده است.'
-      : 'Never share this code, even with support. If you did not request it, ignore this email. Your password has not changed.'
-    : fa
-      ? 'اگر این تغییر را انجام نداده‌اید، فوراً با پشتیبانی تماس بگیرید.'
-      : 'If this was not you, contact support immediately.'
+    ? t(
+        'Never share this code, even with support. If you did not request it, ignore this email. Your password has not changed.',
+        'کد را با هیچ‌کس در میان نگذارید. اگر این درخواست را نداده‌اید، این ایمیل را نادیده بگیرید. رمز عبور شما تغییر نکرده است.',
+      )
+    : t(
+        'If this was not you, contact support immediately.',
+        'اگر این تغییر را انجام نداده‌اید، فوراً با پشتیبانی تماس بگیرید.',
+      )
   // Only a vetted origin and server-generated text appear in the message.
   const display = code?.match(/.{4}/g).join(' ')
   return {
     to: user.email,
     subject: title,
     messageId: randomUUID() + '@' + sender.split('@')[1],
-    text: [title, body, display, note, origin].filter(Boolean).join('\n\n'),
-    html: `<!doctype html><html lang="${fa ? 'fa' : 'en'}" dir="${fa ? 'rtl' : 'ltr'}"><body style="font:16px/1.6 sans-serif;color:#142844"><h2>${title}</h2><p>${body}</p>${display ? `<p dir="ltr" style="font:bold 23px monospace;color:#2156db">${display}</p>` : ''}<p>${note}</p><p dir="ltr">${origin}</p></body></html>`,
+    text: [title, body, display, note, url].filter(Boolean).join('\n\n'),
+    html: `<!doctype html><html lang="${localeTag(language)}" dir="${isRtl(language) ? 'rtl' : 'ltr'}"><body style="font:16px/1.6 sans-serif;color:#142844"><h2>${title}</h2><p>${body}</p>${display ? `<p dir="ltr" style="font:bold 23px monospace;color:#2156db">${display}</p>` : ''}<p>${note}</p><p dir="ltr">${url}</p></body></html>`,
   }
 }
 
@@ -95,7 +98,9 @@ export function createRecovery(
       const now = Date.now()
       db.prepare('DELETE FROM passwordResets WHERE requested<=?').run(now - 60 * minute)
       const user = db
-        .prepare('SELECT id,email,admin,mailLanguage FROM users WHERE email=? AND suspended=0')
+        .prepare(
+          'SELECT id,email,admin,COALESCE(preferredLocale,mailLanguage) AS mailLanguage FROM users WHERE email=? AND suspended=0',
+        )
         .get(email)
       if (!eligible(user)) return null
       const issued = db
@@ -155,7 +160,7 @@ export function createRecovery(
     const lookup = () =>
       db
         .prepare(
-          `SELECT u.id,u.admin,u.email,u.mailLanguage,r.codeHash
+          `SELECT u.id,u.admin,u.email,COALESCE(u.preferredLocale,u.mailLanguage) AS mailLanguage,r.codeHash
       FROM users u JOIN passwordResets r ON u.id=r.userId
       WHERE email=? AND suspended=0 AND codeHash IS NOT NULL AND expires>? AND attempts<5`,
         )

@@ -1,3 +1,5 @@
+import { siteCodes } from '../shared/locale.js'
+import { paymentCopy } from './payment-copy.mjs'
 import { createHash } from 'node:crypto'
 import { currentUser } from './auth.mjs'
 import { audit, write } from './db.mjs'
@@ -17,6 +19,7 @@ export function setupTickets(db) {
     category:
       "TEXT NOT NULL DEFAULT 'general' CHECK(category IN ('general','order','payment','payment_link'))",
     priority: "TEXT NOT NULL DEFAULT 'normal' CHECK(priority IN ('normal','urgent'))",
+    interfaceLocale: 'TEXT',
     language: "TEXT NOT NULL DEFAULT 'en' CHECK(language IN ('en','fa'))",
     revision: 'INTEGER NOT NULL DEFAULT 1',
     updatedAt: 'TEXT',
@@ -127,7 +130,7 @@ function create(db, actor, input) {
   if (
     !['general', 'order', 'payment', 'payment_link'].includes(category) ||
     !['normal', 'urgent'].includes(priority) ||
-    !['en', 'fa'].includes(language)
+    !siteCodes.includes(language)
   )
     throw new HttpError(400, 'Check the topic, priority and language.')
   if (orderId == null && ['order', 'payment_link'].includes(category))
@@ -158,23 +161,43 @@ function create(db, actor, input) {
       )
       .get(orderId, actor)
     if (prior) return { id: prior.id, created: false }
-    subject = (language === 'fa' ? 'لینک پرداخت سفارش شماره ' : 'Payment link for order #') + orderId
-    body =
-      language === 'fa'
-        ? `لطفاً لینک پرداخت سفارش شماره ${orderId} را در حساب من قرار دهید.`
-        : `Please add the payment link for order #${orderId} to my account.`
-    if (order.paymentCurrency)
-      body +=
-        ' ' + (language === 'fa' ? 'ارز درخواستی' : 'Requested currency') + ' · ' + order.paymentCurrency
+    const copy = paymentCopy(language)
+    if (copy) {
+      subject = copy.subject + ' ' + orderId
+      body =
+        copy.request + (order.paymentCurrency ? ' ' + copy.currency + ' · ' + order.paymentCurrency : '')
+    } else {
+      subject = (language === 'fa' ? 'لینک پرداخت سفارش شماره ' : 'Payment link for order #') + orderId
+      body =
+        language === 'fa'
+          ? `لطفاً لینک پرداخت سفارش شماره ${orderId} را در حساب من قرار دهید.`
+          : `Please add the payment link for order #${orderId} to my account.`
+      if (order.paymentCurrency)
+        body +=
+          ' ' +
+          (language === 'fa' ? 'ارز درخواستی' : 'Requested currency') +
+          ' · ' +
+          order.paymentCurrency
+    }
   }
   subject = field(subject, 'a subject', 160)
   body = field(body, 'a message', 4000)
   const now = new Date().toISOString()
   const id = db
     .prepare(
-      `INSERT INTO tickets (userId,subject,orderId,category,priority,language,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?)`,
+      `INSERT INTO tickets (userId,subject,orderId,category,priority,language,interfaceLocale,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?)`,
     )
-    .run(actor, subject, orderId, category, priority, language, now, now).lastInsertRowid
+    .run(
+      actor,
+      subject,
+      orderId,
+      category,
+      priority,
+      language === 'fa' ? 'fa' : 'en',
+      paymentCopy(language) ? language : null,
+      now,
+      now,
+    ).lastInsertRowid
   db.prepare("INSERT INTO messages (ticketId,role,body,createdAt) VALUES (?,'customer',?,?)").run(
     id,
     body,
@@ -306,7 +329,7 @@ export function resolveLinkRequests(db, orderId, actor, reason) {
   }
   change(db, row, actor, 'support', {
     notify: false,
-    body: replies[reason][row.language === 'fa' ? 1 : 0],
+    body: paymentCopy(row.interfaceLocale)?.[reason] || replies[reason][row.language === 'fa' ? 1 : 0],
     status: 'closed',
   })
 }

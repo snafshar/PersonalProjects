@@ -25,6 +25,12 @@ const pages = [
 ]
 const paths = [...pages, ...posts.map((post) => '/blog/' + post.slug)]
 const faPath = (path) => (path === '/' ? '/fa' : '/fa' + path)
+const interfaces = ['en', 'fr', 'it', 'es', 'ar', 'ru', 'zh', 'ja', 'hi', 'fa', 'de']
+const translated = ['/', '/contact', '/about']
+const variants = (path) => (translated.includes(path) ? interfaces : ['en', 'fa'])
+const translatedPath = (path, code) =>
+  code === 'en' || code === 'x-default' ? path : '/' + code + (path === '/' ? '' : path)
+const tag = (code) => (code === 'zh' ? 'zh-Hans' : code)
 
 async function setup(t, configure = true) {
   const directory = mkdtempSync(join(tmpdir(), 'nava-seo-'))
@@ -220,18 +226,94 @@ test('public URLs render unique bilingual HTML, canonical links, social metadata
   assert.equal(descriptions.size, paths.length * 2)
 })
 
+test('each translated page renders localized HTML, metadata and matching reciprocal links', async (t) => {
+  const { get } = await setup(t)
+  const titles = new Set()
+  const descriptions = new Set()
+  for (const lang of interfaces) {
+    const dir = lang === 'ar' || lang === 'fa' ? 'rtl' : 'ltr'
+    for (const path of translated) {
+      const local = translatedPath(path, lang)
+      const { headers, text } = await get(local)
+      assert.equal(headers['content-language'], tag(lang))
+      assert.equal(headers['x-robots-tag'], undefined)
+      assert.ok(text.includes('<html lang="' + tag(lang) + '" dir="' + dir + '"'))
+      const head = text.split('</head>')[0]
+      assert.ok(head.includes('rel="canonical" href="' + origin + local + '"'))
+      assert.equal(head.match(/hreflang=/g).length, interfaces.length + 1)
+      assert.equal(head.match(/property="og:locale:alternate"/g).length, interfaces.length - 1)
+      for (const code of [...interfaces, 'x-default']) {
+        assert.ok(
+          head.includes(
+            'hreflang="' + tag(code) + '" href="' + origin + translatedPath(path, code) + '"',
+          ),
+        )
+      }
+      const find = structured(head)
+      const page = find({ '/': 'WebPage', '/contact': 'ContactPage', '/about': 'AboutPage' }[path])
+      titles.add(page.name)
+      descriptions.add(page.description)
+      assert.equal(page.inLanguage, tag(lang))
+      assert.equal(page.url, origin + local)
+      assert.deepEqual(find('WebSite').inLanguage, interfaces.map(tag))
+      assert.equal(find('Organization').contactPoint.url, origin + translatedPath('/contact', lang))
+      const state = JSON.parse(
+        text.match(/<script id="page-data" type="application\/json">([^<]+)<\/script>/)[1],
+      )
+      assert.equal(state.lang, lang)
+      assert.equal(state.fa, lang === 'fa')
+      assert.equal(state.route, path)
+      const content = text.split('</head>')[1].split('<script id="page-data"')[0]
+      if (path === '/') {
+        assert.doesNotMatch(content, /post-strip|\/blog\//)
+        assert.equal(page.mainEntity.offers.length, 5)
+        assert.equal(page.mainEntity.offers[0].priceSpecification.priceCurrency, 'EUR')
+        for (const entry of find('FAQPage').mainEntity) {
+          assert.ok(content.includes(entry.name), entry.name)
+        }
+      }
+    }
+    const preview = await get(translatedPath('/', lang), {
+      headers: { host: 'nava--preview.chatgpt.site' },
+    })
+    assert.match(preview.headers['x-robots-tag'], /noindex/)
+  }
+  assert.equal(titles.size, translated.length * interfaces.length)
+  assert.equal(descriptions.size, translated.length * interfaces.length)
+})
+
+test('untranslated articles and full policy text keep the English canonical and stay out of search', async (t) => {
+  const { get } = await setup(t)
+  for (const path of ['/blog', '/blog/' + posts[0].slug, '/rules', '/persian-to-english']) {
+    const { headers, text } = await get('/ar' + path)
+    assert.match(headers['x-robots-tag'], /noindex/)
+    assert.ok(text.includes('name="robots" content="noindex'))
+    assert.ok(text.includes('rel="canonical" href="' + origin + path + '"'))
+    assert.equal(text.match(/hreflang=/g).length, 3)
+    assert.equal(text.includes('hreflang="ar"'), false)
+    if (path.startsWith('/blog/')) {
+      const article = structured(text)('BlogPosting')
+      assert.equal(article.inLanguage, 'en')
+      assert.equal(article.headline, posts[0].titleEn)
+    }
+  }
+  for (const path of ['/en', '/fra', '/ru/de', '/no/contact']) await get(path, { status: 404 })
+})
+
 test('sitemap and RSS expose only public pages with reciprocal translations and localized entries', async (t) => {
   const { get } = await setup(t)
   const sitemap = await get('/sitemap.xml')
   assert.match(sitemap.headers['content-type'], /^application\/xml/)
   const entries = Array.from(sitemap.text.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/gs))
-  const urls = paths.flatMap((path) => [origin + path, origin + faPath(path)])
+  const urls = paths.flatMap((path) => variants(path).map((code) => origin + translatedPath(path, code)))
   assert.deepEqual(entries.map((row) => row[1]).sort(), urls.sort())
   for (const [, url, links] of entries) {
-    const path = url.slice(origin.length).replace(/^\/fa(?=\/|$)/, '') || '/'
-    for (const lang of ['en', 'fa', 'x-default']) {
-      const target = origin + (lang === 'fa' ? faPath(path) : path)
-      assert.ok(links.includes('hreflang="' + lang + '" href="' + target + '"'))
+    const path = url.slice(origin.length).replace(/^\/[a-z]{2}(?=\/|$)/, '') || '/'
+    const languages = [...variants(path), 'x-default']
+    assert.equal(links.match(/hreflang=/g).length, languages.length)
+    for (const lang of languages) {
+      const target = origin + translatedPath(path, lang)
+      assert.ok(links.includes('hreflang="' + tag(lang) + '" href="' + target + '"'))
     }
     if (path.startsWith('/blog/')) assert.ok(Date.parse(links.match(/<lastmod>([^<]+)/)[1]))
   }
@@ -338,7 +420,7 @@ test('publish, private revision, update and unpublish invalidate the correct pub
   assert.equal((await get(path)).headers.etag, first.headers.etag)
   const edited = await save('publish', draft.revision, { titleEn: 'Revised article' })
   const result = await get(path, { headers: { 'if-none-match': first.headers.etag } })
-  assert.ok(result.text.includes('<h1>Revised article</h1>'))
+  assert.match(result.text, /<h1[^>]*>Revised article<\/h1>/)
   assert.equal(structured(result.text)('BlogPosting').datePublished, live.publishedAt)
   assert.ok((await get('/feed.xml')).text.includes('Revised article'))
   assert.ok((await get('/sitemap.xml')).text.includes('<lastmod>' + edited.updatedAt + '</lastmod>'))
@@ -428,4 +510,44 @@ test('homepages exclude articles and RSS, with multilingual service descriptions
     const about = await get(prefix + '/about')
     assert.match(about.text, fa ? /هوش مصنوعی/ : /AI may produce up to 100%/)
   }
+})
+
+test('policy translations stay paired to the source and retire on a content edit', async (t) => {
+  const { admin, get } = await setup(t)
+  const { rulesEn, aboutEn } = await import('../shared/content.js')
+  const { policyCopies } = await import('./policies.mjs')
+  for (const [lang, version] of Object.entries(policyCopies)) {
+    for (const kind of ['rules', 'about']) {
+      const original = kind === 'rules' ? rulesEn : aboutEn
+      assert.deepEqual(
+        version[kind].split('\n\n').map((x) => x.startsWith('## ')),
+        original.split('\n\n').map((x) => x.startsWith('## ')),
+      )
+      const page = await get('/' + lang + '/' + kind)
+      const body = page.text.split('<script id="page-data"')[0]
+      // A heading can be shorter than a Latin-script word. Check the whole
+      // reading copy block by block, excluding markup and the hydration data.
+      const displayed = body
+        .replace(/<[^>]*>/g, '\n')
+        .replaceAll('&#x27;', "'")
+        .replaceAll('&quot;', '"')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&')
+      for (const part of version[kind].split('\n\n')) {
+        assert.ok(
+          displayed.includes(part.replace(/^## /, '')),
+          lang + ' ' + kind + ' ' + part.slice(0, 24),
+        )
+      }
+      if (kind === 'rules') {
+        assert.match(body, /class="policy-source"/)
+        assert.match(body, /the translations may use AI up to 100%/)
+      }
+    }
+  }
+  await admin('settings', { aboutEn: aboutEn + '\n\nNew published material.' })
+  const updated = (await get('/fr/about')).text
+  assert.match(updated, /New published material/)
+  assert.ok(!updated.includes(policyCopies.fr.about.split('\n')[0].slice(0, 34)))
 })

@@ -1,3 +1,4 @@
+import { siteCodes } from '../shared/locale.js'
 import { createHmac, randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
@@ -41,7 +42,8 @@ export function setupData(db) {
 // and column names in every statement are constants, never client-supplied SQL.
 const tables = new Map(
   Object.entries({
-    users: 'id,name,email,phone,admin,suspended,mailLanguage,emailAlerts,consentVersion,consentAt',
+    users:
+      'id,name,email,phone,admin,suspended,COALESCE(preferredLocale, mailLanguage) AS mailLanguage,emailAlerts,consentVersion,consentAt',
     orders: `id,userId,fileName,direction,sourceName,targetName,plan,status,createdAt,words,price,baseCurrency,pricingSnapshot,estimatedHours,notes,
    paymentCurrency,priorPaymentCurrency,paymentMinor,paymentMethod,paymentRate,paymentStatus,paymentReference,paidAt,refundedAt,
    refundReference,paymentReportedAt,paymentNote,proposalId,consentAt,consentVersion,certificate,certificateId,
@@ -50,7 +52,7 @@ const tables = new Map(
    deadline,timeZone,budgetCents,budgetRials,baseCurrency,paymentCurrency,priorPaymentCurrency,certificate,notes,fileName,words,referencePrice,referenceHours,
    consentVersion,consentAt,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewerId,reviewedAt,acceptedAt,revision`,
     tickets:
-      'id,userId,subject,status,orderId,priority,category,language,createdAt,updatedAt,revision,customerUnread,adminUnread',
+      'id,userId,subject,status,orderId,priority,category,COALESCE(interfaceLocale,language) AS language,createdAt,updatedAt,revision,customerUnread,adminUnread',
     messages: 'id,ticketId,role,body,createdAt',
     inquiries: 'id,subject,status,email,name,message,createdAt',
     blogPosts: 'id,slug,publishedAt,updatedAt,editedAt,revision,draft,live',
@@ -201,7 +203,7 @@ async function newCustomer(db, req, user, input) {
   )
     bad('Use a distinct customer password of 12 to 128 characters.')
   const language = input.language ?? 'en'
-  if (!['en', 'fa'].includes(language)) bad('Choose a language.')
+  if (!siteCodes.includes(language)) bad('Choose a language.')
   // register calls its validator under BEGIN IMMEDIATE after password hashing.
   // No user consent or administrative privileges are invented for a staff entry.
   const created = await register(
@@ -313,7 +315,9 @@ function add(db, table, input, user) {
   if (table.name !== 'tickets') missing()
   const { userId, orderId = null } = input
   if (!Number.isSafeInteger(userId)) bad('Select an account.')
-  const account = db.prepare('SELECT mailLanguage FROM users WHERE id=? AND suspended=0').get(userId)
+  const account = db
+    .prepare('SELECT mailLanguage,preferredLocale FROM users WHERE id=? AND suspended=0')
+    .get(userId)
   if (!account) bad('Select an active account.')
   if (
     orderId != null &&
@@ -323,10 +327,18 @@ function add(db, table, input, user) {
     bad('Choose an order belonging to this customer.')
   const row = db
     .prepare(
-      `INSERT INTO tickets(userId,subject,orderId,category,status,updatedAt,language,customerUnread,adminUnread)
-    VALUES(?,?,?,?,'answered',?,?,1,0) RETURNING id,userId,revision`,
+      `INSERT INTO tickets(userId,subject,orderId,category,status,updatedAt,language,interfaceLocale,customerUnread,adminUnread)
+    VALUES(?,?,?,?,'answered',?,?,?,1,0) RETURNING id,userId,revision`,
     )
-    .get(userId, subject, orderId, orderId ? 'order' : 'general', now(), account.mailLanguage)
+    .get(
+      userId,
+      subject,
+      orderId,
+      orderId ? 'order' : 'general',
+      now(),
+      account.mailLanguage,
+      account.preferredLocale,
+    )
   db.prepare("INSERT INTO messages(ticketId,role,body) VALUES(?,'support',?)").run(row.id, message)
   queueNotice(db, 'ticket.support_reply', row)
   return row.id

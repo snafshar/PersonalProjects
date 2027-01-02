@@ -38,7 +38,7 @@
 .contact-intro h1 em {
   color: var(--blue);
 }
-.contact-intro:lang(fa) h1 {
+.contact-intro:is(:lang(fa), :lang(ar)) h1 {
   font-size: clamp(46px, 4.7vw, 68px);
 }
 .contact-intro > p,

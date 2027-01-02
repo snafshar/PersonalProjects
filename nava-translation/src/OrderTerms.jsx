@@ -1,33 +1,37 @@
+import { siteUi } from '../shared/locale'
+import { useSite } from './Locale'
 import React from 'react'
 import { Award, Clock3, Download } from 'lucide-react'
-import { duration } from '../shared/rates'
 import './OrderTerms.css'
 
-export function orderName(item, fa) {
-  if (item.proposalId && !item.hasSource) return (fa ? 'سفارش شماره ' : 'Custom order #') + item.id
+export function orderName(item, fa, ui = siteUi(fa ? 'fa' : 'en')) {
+  if (item.proposalId && !item.hasSource) return ui.t('Custom order #', 'سفارش شماره ') + item.id
   return item.fileName
 }
 
-export function timingNote(fa) {
-  return fa
-    ? 'زمان از تأیید پرداخت و دریافت همه مدارک محاسبه می‌شود. برای مهلت قطعی، تأیید تیم را بگیرید.'
-    : 'Timing starts after payment is confirmed and all files are received. Check with the team to confirm a deadline.'
+export function timingNote(fa, ui = siteUi(fa ? 'fa' : 'en')) {
+  return ui.t(
+    'Timing starts after payment is confirmed and all files are received. Check with the team to confirm a deadline.',
+    'زمان از تأیید پرداخت و دریافت همه مدارک محاسبه می‌شود. برای مهلت قطعی، تأیید تیم را بگیرید.',
+  )
 }
 
 export default function OrderTerms({ item, fa, admin = false, openProposal }) {
+  const ui = useSite()
   if (item.purgedAt)
     return (
       <p>
-        {fa
-          ? 'فایل‌های این سفارش بایگانی‌شده حذف شده‌اند.'
-          : 'Files for this archived order have been deleted.'}
+        {ui.t(
+          'Files for this archived order have been deleted.',
+          'فایل‌های این سفارش بایگانی‌شده حذف شده‌اند.',
+        )}
       </p>
     )
   const snapshot = item.pricingSnapshot ? JSON.parse(item.pricingSnapshot) : null
   const complete = item.status === 'completed'
   const cancelled = item.status === 'cancelled'
   const showTimingNote = !!item.estimatedHours && !complete && !cancelled
-  const t = (en, ir) => (fa ? ir : en)
+  const t = ui.t
   if (
     !item.acceptedAt &&
     !item.pausedAt &&
@@ -42,7 +46,7 @@ export default function OrderTerms({ item, fa, admin = false, openProposal }) {
         <div>
           <span>{t('Original rate per source word', 'نرخ اولیه هر واژه مبدأ')}</span>
           <strong dir="ltr">
-            {new Intl.NumberFormat(fa ? 'fa-IR' : 'en-US', {
+            {new Intl.NumberFormat(ui.format, {
               style: 'currency',
               currency: item.baseCurrency,
               minimumFractionDigits: 2,
@@ -55,7 +59,7 @@ export default function OrderTerms({ item, fa, admin = false, openProposal }) {
       {!admin && item.acceptedAt && !cancelled && (
         <div>
           <span>{t('Order accepted', 'سفارش پذیرفته شد')}</span>
-          <bdi>{new Date(item.acceptedAt).toLocaleDateString(fa ? 'fa-IR' : 'en-US')}</bdi>
+          <bdi>{new Date(item.acceptedAt).toLocaleDateString(ui.format)}</bdi>
         </div>
       )}
       {item.proposalId &&
@@ -75,10 +79,10 @@ export default function OrderTerms({ item, fa, admin = false, openProposal }) {
             <Clock3 size={17} />
             {t('Estimated turnaround', 'زمان تقریبی تحویل')}
           </span>
-          <strong>{duration(item.estimatedHours, fa)}</strong>
+          <strong>{ui.time(item.estimatedHours)}</strong>
         </div>
       )}
-      {showTimingNote && <small>{timingNote(fa)}</small>}
+      {showTimingNote && <small>{timingNote(fa, ui)}</small>}
       {!cancelled && !!item.certificate && (
         <div>
           <span>

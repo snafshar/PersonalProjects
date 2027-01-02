@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import SearchPreview from './SearchPreview'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -24,11 +25,12 @@ const fields = [
 const languages = ['En', 'Fa']
 const keys = ['slug', ...languages.flatMap((lang) => fields.map(([name]) => name + lang))]
 const blank = Object.fromEntries(keys.map((key) => [key, '']))
-const text = (fa) => (en, ir) => (fa ? ir : en)
 const pathFor = (lang, slug) => (lang === 'Fa' ? '/fa/blog/' : '/blog/') + slug
 
 function Badge({ post, fa }) {
-  const t = text(fa)
+  const ui = useSite()
+
+  const t = ui.t
   return (
     <span className={'post-badge' + (post.published ? ' online' : '')}>
       {!post.published
@@ -41,6 +43,8 @@ function Badge({ post, fa }) {
 }
 
 function Preview({ article, lang, fa, close }) {
+  const ui = useSite()
+
   const dialog = useRef(null)
   useEffect(() => {
     const node = dialog.current
@@ -53,9 +57,9 @@ function Preview({ article, lang, fa, close }) {
       className="post-preview"
       ref={dialog}
       onCancel={close}
-      aria-label={fa ? 'پیش‌نمایش مقاله' : 'Article preview'}
+      aria-label={ui.t('Article preview', 'پیش‌نمایش مقاله')}
     >
-      <button className="post-close" aria-label={fa ? 'بستن' : 'Close'} onClick={close}>
+      <button className="post-close" aria-label={ui.t('Close', 'بستن')} onClick={close}>
         <X size={20} />
       </button>
       <article lang={lang.toLowerCase()} dir={lang === 'Fa' ? 'rtl' : 'ltr'}>
@@ -74,7 +78,9 @@ function Preview({ article, lang, fa, close }) {
 }
 
 export default function BlogEditor({ fa, settings }) {
-  const t = text(fa)
+  const ui = useSite()
+
+  const t = ui.t
   const [posts, setPosts] = useState([])
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
@@ -95,7 +101,7 @@ export default function BlogEditor({ fa, settings }) {
     try {
       setPosts((await api('/admin/blog')).posts)
     } catch (e) {
-      setError(fa ? 'دریافت مقالات ممکن نیست. دوباره تلاش کنید.' : e.message)
+      setError(fa ? 'دریافت مقالات ممکن نیست. دوباره تلاش کنید.' : ui.error(e))
     } finally {
       setBusy(false)
     }
@@ -219,7 +225,12 @@ export default function BlogEditor({ fa, settings }) {
           ? e.status === 409
             ? 'نشانی تکراری یا نسخه قدیمی است. پس از کپی متن، فهرست را به‌روز کنید.'
             : 'ذخیره انجام نشد. اطلاعات را بررسی و دوباره تلاش کنید.'
-          : e.message,
+          : ui.error(
+              e,
+              e.status === 409
+                ? 'The list has changed. Reload and review the current version.'
+                : undefined,
+            ),
       )
     } finally {
       setBusy(false)
@@ -283,7 +294,7 @@ export default function BlogEditor({ fa, settings }) {
                   <b dir="auto">{(fa ? post.titleFa : post.titleEn) || post.titleFa || post.titleEn}</b>
                   <small>
                     <bdi dir="ltr">{post.slug}</bdi> ·{' '}
-                    {new Date(post.editedAt).toLocaleDateString(fa ? 'fa-IR' : 'en-US', {
+                    {new Date(post.editedAt).toLocaleDateString(ui.format, {
                       dateStyle: 'medium',
                     })}
                   </small>

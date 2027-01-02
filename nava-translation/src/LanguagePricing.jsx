@@ -1,14 +1,16 @@
+import { useSite } from './Locale'
 import React, { useState } from 'react'
 import { ArrowLeftRight } from 'lucide-react'
-import { languages, initialPair, languageName } from '../shared/languages'
-import { fixedPlans, planName, priceDetails } from '../shared/rates'
+import { languages, initialPair } from '../shared/languages'
+import { fixedPlans, priceDetails } from '../shared/rates'
 
 const percentOK = (value) => Number.isInteger(value) && value >= 25 && value <= 500
-const format = (number, fa) =>
-  number.toLocaleString(fa ? 'fa-IR' : 'en-US', { maximumFractionDigits: 2 })
+const format = (number, ui) => number.toLocaleString(ui.format, { maximumFractionDigits: 2 })
 
 export default function LanguagePricing({ fa, draft, update }) {
-  const t = (en, ir) => (fa ? ir : en)
+  const ui = useSite()
+
+  const t = ui.t
   const [direction, select] = useState(() => initialPair(draft))
   const [source, target] = direction.split('-')
   const pricing = draft.languagePricing
@@ -18,16 +20,14 @@ export default function LanguagePricing({ fa, draft, update }) {
     pairs: t('Pair override', 'نرخ اختصاصی جفت زبان'),
   }
   const labels = (code) =>
-    code === 'other' ? t('Any unlisted language', 'هر زبان خارج از فهرست') : languageName(code, fa)
+    code === 'other' ? t('Any unlisted language', 'هر زبان خارج از فهرست') : ui.language(code)
   const sorted = React.useMemo(() => {
-    const sort = new Intl.Collator(fa ? 'fa' : 'en')
+    const sort = new Intl.Collator(ui.format)
     return [
       'other',
-      ...languages
-        .map((l) => l.code)
-        .sort((a, b) => sort.compare(languageName(a, fa), languageName(b, fa))),
+      ...languages.map((l) => l.code).sort((a, b) => sort.compare(ui.language(a), ui.language(b))),
     ]
-  }, [fa])
+  }, [ui])
   function pick(scope, code) {
     if (scope === 'pairs') return select(code)
     const from = scope === 'source' ? code : source
@@ -140,12 +140,12 @@ export default function LanguagePricing({ fa, draft, update }) {
         {valid && validCents && (
           <div className="pricing-sample" aria-live="polite">
             <h3>
-              {t('1,000 source words', '۱٬۰۰۰ کلمه مبدأ')} · {format(factor, fa)}%
+              {t('1,000 source words', '۱٬۰۰۰ کلمه مبدأ')} · {format(factor, ui)}%
             </h3>
             <dl>
               {fixedPlans.map((plan) => (
                 <div key={plan}>
-                  <dt>{planName(plan, fa)}</dt>
+                  <dt>{ui.plan(plan)}</dt>
                   <dd dir="ltr">
                     €{(priceDetails({ ...draft, cents }, plan, direction, 1000).cents / 100).toFixed(2)}
                   </dd>
@@ -186,7 +186,7 @@ export default function LanguagePricing({ fa, draft, update }) {
                     {scopes[scope]} · {key.split('-').map(labels).join(t(' to ', ' به '))}
                   </span>
                   <b className={!percentOK(value) ? 'error' : undefined}>
-                    {value === '' ? '—' : format(value, fa) + '%'}
+                    {value === '' ? '—' : format(value, ui) + '%'}
                   </b>
                 </button>
                 <button type="button" className="link" onClick={() => change(scope, key, undefined)}>

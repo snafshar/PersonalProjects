@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -17,7 +18,6 @@ import { api } from './api'
 import { orderName } from './OrderTerms'
 import './Tickets.css'
 
-const translate = (fa) => (en, faText) => (fa ? faText : en)
 const labels = {
   general: ['General', 'عمومی'],
   order: ['Translation order', 'سفارش ترجمه'],
@@ -29,8 +29,8 @@ const labels = {
   answered: ['Answered', 'پاسخ داده شده'],
   closed: ['Closed', 'بسته شده'],
 }
-const label = (key, fa) => labels[key]?.[fa ? 1 : 0] || key
-const count = (n, fa) => n.toLocaleString(fa ? 'fa-IR' : 'en')
+const label = (key, ui) => (labels[key] ? ui.t(...labels[key]) : key)
+const count = (n, ui) => n.toLocaleString(ui.format)
 const uniqueId = () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 const searchText = (s) =>
   s
@@ -98,9 +98,10 @@ function useRead(item, staff, onRead) {
 }
 
 function Time({ value, fa }) {
+  const ui = useSite()
   return (
     <time dateTime={value}>
-      {new Date(value).toLocaleString(fa ? 'fa-IR' : 'en-US', {
+      {new Date(value).toLocaleString(ui.format, {
         dateStyle: 'medium',
         timeStyle: 'short',
       })}
@@ -108,11 +109,13 @@ function Time({ value, fa }) {
   )
 }
 function Status({ item, fa }) {
-  return <span className={'ticket-status ' + item.status}>{label(item.status, fa)}</span>
+  const ui = useSite()
+  return <span className={'ticket-status ' + item.status}>{label(item.status, ui)}</span>
 }
 
 function Inbox({ tickets, fa, go, query, setQuery, filter, setFilter }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   if (!tickets.length)
     return (
       <div className="account-card account-empty">
@@ -160,7 +163,7 @@ function Inbox({ tickets, fa, go, query, setQuery, filter, setFilter }) {
           <option value="unread">{t('Unread', 'خوانده نشده')}</option>
           {['open', 'answered', 'closed'].map((status) => (
             <option key={status} value={status}>
-              {label(status, fa)}
+              {label(status, ui)}
             </option>
           ))}
         </select>
@@ -178,7 +181,7 @@ function Inbox({ tickets, fa, go, query, setQuery, filter, setFilter }) {
             </span>
             <span className="ticket-name">
               <small>
-                <bdi>#{item.id}</bdi> · {label(item.category, fa)}
+                <bdi>#{item.id}</bdi> · {label(item.category, ui)}
                 {item.orderId && (
                   <>
                     {' '}
@@ -186,7 +189,7 @@ function Inbox({ tickets, fa, go, query, setQuery, filter, setFilter }) {
                   </>
                 )}
                 {item.priority === 'urgent' && (
-                  <b className="ticket-priority">{label(item.priority, fa)}</b>
+                  <b className="ticket-priority">{label(item.priority, ui)}</b>
                 )}
               </small>
               <strong dir="auto">{item.subject}</strong>
@@ -222,13 +225,14 @@ function Inbox({ tickets, fa, go, query, setQuery, filter, setFilter }) {
 }
 
 function Summary({ item, fa, person, openOrder }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   return (
     <>
       <div className="ticket-id">
-        <bdi>#{item.id}</bdi> · {label(item.category, fa)}
+        <bdi>#{item.id}</bdi> · {label(item.category, ui)}
         <Status {...{ item, fa }} />
-        {item.priority === 'urgent' && <b className="ticket-priority">{label(item.priority, fa)}</b>}
+        {item.priority === 'urgent' && <b className="ticket-priority">{label(item.priority, ui)}</b>}
       </div>
       <h2 dir="auto">{item.subject}</h2>
       {person && (
@@ -278,9 +282,10 @@ function Summary({ item, fa, person, openOrder }) {
 }
 
 function Priority({ fa, value, onChange, disabled }) {
+  const ui = useSite()
   return (
     <label className="field">
-      {fa ? 'اولویت' : 'Priority'}
+      {ui.t('Priority', 'اولویت')}
       <select
         name="priority"
         disabled={disabled}
@@ -289,7 +294,7 @@ function Priority({ fa, value, onChange, disabled }) {
       >
         {['normal', 'urgent'].map((key) => (
           <option key={key} value={key}>
-            {label(key, fa)}
+            {label(key, ui)}
           </option>
         ))}
       </select>
@@ -298,7 +303,8 @@ function Priority({ fa, value, onChange, disabled }) {
 }
 
 function Message({ fa, caption, value, onChange, busy, reply = false, staff = false }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   return (
     <div className="ticket-text">
       <label className="field">
@@ -328,7 +334,7 @@ function Message({ fa, caption, value, onChange, busy, reply = false, staff = fa
               )}
         </small>
         <small dir="ltr">
-          {count(value.length, fa)} / {count(4000, fa)}
+          {count(value.length, ui)} / {count(4000, ui)}
         </small>
       </div>
     </div>
@@ -336,7 +342,8 @@ function Message({ fa, caption, value, onChange, busy, reply = false, staff = fa
 }
 
 export function StaffTicket({ item, person, fa, busy, save, openOrder, refresh }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   const [body, setBody] = useState('')
   const [changes, setChanges] = useState({})
   const [requestId, setRequestId] = useState(uniqueId)
@@ -394,7 +401,7 @@ export function StaffTicket({ item, person, fa, busy, save, openOrder, refresh }
             >
               {['open', 'answered', 'closed'].map((key) => (
                 <option key={key} value={key} disabled={key === 'answered' && !canAnswer}>
-                  {label(key, fa)}
+                  {label(key, ui)}
                 </option>
               ))}
             </select>
@@ -416,7 +423,8 @@ export function StaffTicket({ item, person, fa, busy, save, openOrder, refresh }
 }
 
 function TicketForm({ item, draft, edit, orders, fa, busy, submit, close, cancel }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   const isClosed = item?.status === 'closed'
   const ready =
     draft.body.trim() &&
@@ -442,7 +450,7 @@ function TicketForm({ item, draft, edit, orders, fa, busy, submit, close, cancel
               >
                 {['general', 'order', 'payment'].map((key) => (
                   <option key={key} value={key}>
-                    {label(key, fa)}
+                    {label(key, ui)}
                   </option>
                 ))}
               </select>
@@ -470,7 +478,7 @@ function TicketForm({ item, draft, edit, orders, fa, busy, submit, close, cancel
               </option>
               {orders.map((order) => (
                 <option key={order.id} value={order.id}>
-                  #{order.id} · {orderName(order, fa)}
+                  #{order.id} · {orderName(order, fa, ui)}
                 </option>
               ))}
             </select>
@@ -533,7 +541,8 @@ function TicketForm({ item, draft, edit, orders, fa, busy, submit, close, cancel
 }
 
 export default function Tickets({ fa, title, go, setUnread, route }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   const [tickets, setTickets] = useState(null)
   const [orders, setOrders] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -623,7 +632,11 @@ export default function Tickets({ fa, title, go, setUnread, route }) {
             revision: item.revision,
             ...(!close && { body: draft.body, requestId: draft.requestId }),
           })
-        : await api('/tickets', { ...draft, orderId: draft.orderId ? Number(draft.orderId) : undefined })
+        : await api('/tickets', {
+            ...draft,
+            language: ui.lang,
+            orderId: draft.orderId ? Number(draft.orderId) : undefined,
+          })
       setTickets((prev) => [ticket, ...prev.filter((row) => row.id !== ticket.id)])
       if (!close) clearDraft()
       if (!item && source === location.hash) {
@@ -705,7 +718,9 @@ export default function Tickets({ fa, title, go, setUnread, route }) {
                       'The conversation changed. Review the latest replies before trying again. Your draft is saved here.',
                       'گفتگو تغییر کرده است. پیش از تلاش دوباره، پیام‌های جدید را بررسی کنید. متن شما در این صفحه حفظ شده است.',
                     )
-                  : t(sendError.message, 'ثبت تغییرات انجام نشد. دوباره تلاش کنید.')}
+                  : fa
+                    ? 'ثبت تغییرات انجام نشد. دوباره تلاش کنید.'
+                    : ui.error(sendError)}
               </p>
             )}
           </article>

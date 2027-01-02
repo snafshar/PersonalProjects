@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import React, { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
@@ -27,6 +28,7 @@ function localError(err, fa) {
 }
 
 function InquiryForm({ fa }) {
+  const ui = useSite()
   const [submitted, setSubmitted] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -41,7 +43,7 @@ function InquiryForm({ fa }) {
       await api('/contact', input)
       setSubmitted(true)
     } catch (err) {
-      setError(localError(err, fa))
+      setError(ui.expanded ? ui.error(err) : localError(err, fa))
       setAttempt((n) => n + 1)
     } finally {
       setBusy(false)
@@ -51,40 +53,41 @@ function InquiryForm({ fa }) {
     return (
       <div className="contact-confirm" role="status">
         <CheckCircle2 size={45} />
-        <h2>{fa ? 'پیام دریافت شد' : 'Message received'}</h2>
+        <h2>{ui.t('Message received', 'پیام دریافت شد')}</h2>
         <p>
-          {fa
-            ? 'پیام شما به صندوق پشتیبانی رسید. برای پاسخ از نشانی ایمیلی که وارد کردید استفاده می‌کنیم.'
-            : 'Your message is in our inbox. We’ll use the email address you provided to reply.'}
+          {ui.t(
+            'Your message is in our inbox. We’ll use the email address you provided to reply.',
+            'پیام شما به صندوق پشتیبانی رسید. برای پاسخ از نشانی ایمیلی که وارد کردید استفاده می‌کنیم.',
+          )}
         </p>
         <button className="btn secondary" onClick={() => setSubmitted(false)}>
-          {fa ? 'ارسال پیام دیگر' : 'Send another message'}
+          {ui.t('Send another message', 'ارسال پیام دیگر')}
         </button>
       </div>
     )
   return (
     <form className="contact-form" onSubmit={send} method="post">
-      <h2>{fa ? 'برای ما بنویسید' : 'Send a message'}</h2>
+      <h2>{ui.t('Send a message', 'برای ما بنویسید')}</h2>
       <noscript>
-        {fa ? 'برای ارسال پیام جاوااسکریپت را فعال کنید.' : 'Enable JavaScript to send a message.'}
+        {ui.t('Enable JavaScript to send a message.', 'برای ارسال پیام جاوااسکریپت را فعال کنید.')}
       </noscript>
       <fieldset disabled={busy}>
         <div className="contact-pair">
           <label className="field">
-            {fa ? 'نام' : 'Name'}
+            {ui.t('Name', 'نام')}
             <input name="name" autoComplete="name" dir="auto" maxLength={100} required />
           </label>
           <label className="field">
-            {fa ? 'ایمیل' : 'Email'}
+            {ui.t('Email', 'ایمیل')}
             <input name="email" autoComplete="email" type="email" dir="ltr" maxLength={254} required />
           </label>
         </div>
         <label className="field">
-          {fa ? 'موضوع' : 'Subject'}
+          {ui.t('Subject', 'موضوع')}
           <input name="subject" dir="auto" required maxLength={160} />
         </label>
         <label className="field">
-          {fa ? 'پیام' : 'Message'}
+          {ui.t('Message', 'پیام')}
           <textarea
             name="message"
             rows={4}
@@ -95,9 +98,10 @@ function InquiryForm({ fa }) {
           />
         </label>
         <small id="contact-privacy">
-          {fa
-            ? 'برای پاسخ‌گویی، پیام و اطلاعات تماس شما را ذخیره می‌کنیم. از ارسال مدارک شخصی، رمز عبور یا اطلاعات پرداخت خودداری کنید.'
-            : 'We store your message and contact details so we can reply. Leave out private documents, passwords and payment details.'}
+          {ui.t(
+            'We store your message and contact details so we can reply. Leave out private documents, passwords and payment details.',
+            'برای پاسخ‌گویی، پیام و اطلاعات تماس شما را ذخیره می‌کنیم. از ارسال مدارک شخصی، رمز عبور یا اطلاعات پرداخت خودداری کنید.',
+          )}
         </small>
         <Captcha key={attempt} fa={fa} />
         {error && (
@@ -106,7 +110,7 @@ function InquiryForm({ fa }) {
           </p>
         )}
         <button type="submit" className="btn">
-          {busy ? (fa ? 'در حال ارسال…' : 'Sending…') : fa ? 'ارسال پیام' : 'Send message'}
+          {busy ? ui.t('Sending…', 'در حال ارسال…') : ui.t('Send message', 'ارسال پیام')}
           <Send size={17} />
         </button>
       </fieldset>
@@ -115,12 +119,15 @@ function InquiryForm({ fa }) {
 }
 
 export default function Contact({ fa, settings, support }) {
+  const ui = useSite()
   return (
     <main className="contact-page">
       <div className="contact-grid">
         <section className="contact-intro">
           <h1>
-            {fa ? (
+            {ui.expanded ? (
+              ui.t('Contact us')
+            ) : fa ? (
               <>
                 تماس <em>با ما</em>
               </>
@@ -131,9 +138,10 @@ export default function Contact({ fa, settings, support }) {
             )}
           </h1>
           <p>
-            {fa
-              ? 'برای پرسش درباره هزینه و زمان تحویل، زبان‌های مبدأ و مقصد، نوع سند، تعداد تقریبی کلمات و مهلت مورد نظرتان را بنویسید.'
-              : 'For a price and delivery estimate, tell us the source and target languages, document type, approximate word count and preferred deadline.'}
+            {ui.t(
+              'For a price and delivery estimate, tell us the source and target languages, document type, approximate word count and preferred deadline.',
+              'برای پرسش درباره هزینه و زمان تحویل، زبان‌های مبدأ و مقصد، نوع سند، تعداد تقریبی کلمات و مهلت مورد نظرتان را بنویسید.',
+            )}
           </p>
           {settings.contactEmail && (
             <a className="contact-email" href={'mailto:' + settings.contactEmail}>
@@ -143,10 +151,10 @@ export default function Contact({ fa, settings, support }) {
           )}
           <Socials fa={fa} settings={settings} />
           <div className="contact-help">
-            <h2>{fa ? 'قبلاً سفارش داده‌اید؟' : 'Already placed an order?'}</h2>
+            <h2>{ui.t('Already placed an order?', 'قبلاً سفارش داده‌اید؟')}</h2>
             <button type="button" className="link" onClick={support}>
               <Ticket size={17} />
-              {fa ? 'تیکت‌های پشتیبانی' : 'Open support tickets'}
+              {ui.t('Open support tickets', 'تیکت‌های پشتیبانی')}
               <ArrowUpRight size={16} />
             </button>
           </div>
@@ -160,6 +168,7 @@ export default function Contact({ fa, settings, support }) {
 }
 
 export function Inbox({ fa, onUnread }) {
+  const ui = useSite()
   const [messages, setMessages] = useState([])
   const [more, setMore] = useState(false)
   const [selected, setSelected] = useState(null)
@@ -168,7 +177,7 @@ export function Inbox({ fa, onUnread }) {
   const [filter, setFilter] = useState('')
   const statuses = fa
     ? { new: 'جدید', read: 'خوانده‌شده', resolved: 'رسیدگی‌شده' }
-    : { new: 'New', read: 'Read', resolved: 'Resolved' }
+    : { new: ui.t('New'), read: ui.t('Read'), resolved: ui.t('Resolved') }
 
   async function load(append = false) {
     setBusy(true)
@@ -179,7 +188,7 @@ export function Inbox({ fa, onUnread }) {
       setMessages((items) => (append ? [...items, ...data.messages] : data.messages))
       setMore(data.hasMore)
     } catch (err) {
-      setError(localError(err, fa))
+      setError(ui.expanded ? ui.error(err) : localError(err, fa))
     } finally {
       setBusy(false)
     }
@@ -196,7 +205,7 @@ export function Inbox({ fa, onUnread }) {
       onUnread(data.unread)
       setMessages((items) => items.map((row) => (row.id === item.id ? data.message : row)))
     } catch (err) {
-      setError(localError(err, fa))
+      setError(ui.expanded ? ui.error(err) : localError(err, fa))
     } finally {
       setBusy(false)
     }
@@ -206,11 +215,11 @@ export function Inbox({ fa, onUnread }) {
     <div className="contact-inbox">
       <div className="contact-toolbar">
         <select
-          aria-label={fa ? 'وضعیت پیام' : 'Message status'}
+          aria-label={ui.t('Message status', 'وضعیت پیام')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
-          <option value="">{fa ? 'همه پیام‌ها' : 'All messages'}</option>
+          <option value="">{ui.t('All messages', 'همه پیام‌ها')}</option>
           {Object.entries(statuses).map(([key, title]) => (
             <option key={key} value={key}>
               {title}
@@ -219,7 +228,7 @@ export function Inbox({ fa, onUnread }) {
         </select>
         <button className="btn secondary compact" disabled={busy} onClick={() => load()}>
           <RefreshCw size={16} />
-          {fa ? 'به‌روزرسانی' : 'Refresh inbox'}
+          {ui.t('Refresh inbox', 'به‌روزرسانی')}
         </button>
       </div>
       {error && (
@@ -230,12 +239,8 @@ export function Inbox({ fa, onUnread }) {
       {!visible.length && !error && (
         <p className="ctl-box ctl-empty">
           {busy
-            ? fa
-              ? 'در حال بارگیری…'
-              : 'Loading…'
-            : fa
-              ? 'پیامی در این بخش نیست.'
-              : 'No messages in this view.'}
+            ? ui.t('Loading…', 'در حال بارگیری…')
+            : ui.t('No messages in this view.', 'پیامی در این بخش نیست.')}
         </p>
       )}
       {visible.map((item) => {
@@ -256,7 +261,7 @@ export function Inbox({ fa, onUnread }) {
                 <small>
                   <bdi>{item.name}</bdi> ·{' '}
                   <time dateTime={item.createdAt}>
-                    {new Date(item.createdAt).toLocaleString(fa ? 'fa-IR' : 'en-US', {
+                    {new Date(item.createdAt).toLocaleString(ui.format, {
                       dateStyle: 'medium',
                       timeStyle: 'short',
                     })}
@@ -285,10 +290,10 @@ export function Inbox({ fa, onUnread }) {
                     }
                   >
                     <Mail size={16} />
-                    {fa ? 'پاسخ با ایمیل' : 'Reply by email'}
+                    {ui.t('Reply by email', 'پاسخ با ایمیل')}
                   </a>
                   <label>
-                    {fa ? 'وضعیت' : 'Status'}
+                    {ui.t('Status', 'وضعیت')}
                     <select
                       value={item.status}
                       disabled={busy}
@@ -303,9 +308,10 @@ export function Inbox({ fa, onUnread }) {
                   </label>
                 </div>
                 <small>
-                  {fa
-                    ? 'پاسخ در برنامه ایمیل شما باز می‌شود. تغییر وضعیت، پیامی ارسال نمی‌کند.'
-                    : 'Reply opens your email app. Changing the status does not send an email.'}
+                  {ui.t(
+                    'Reply opens your email app. Changing the status does not send an email.',
+                    'پاسخ در برنامه ایمیل شما باز می‌شود. تغییر وضعیت، پیامی ارسال نمی‌کند.',
+                  )}
                 </small>
               </div>
             )}
@@ -314,7 +320,7 @@ export function Inbox({ fa, onUnread }) {
       })}
       {more && (
         <button className="btn secondary" disabled={busy} onClick={() => load(true)}>
-          {fa ? 'بارگیری پیام‌های قدیمی‌تر' : 'Load earlier messages'}
+          {ui.t('Load earlier messages', 'بارگیری پیام‌های قدیمی‌تر')}
         </button>
       )}
     </div>

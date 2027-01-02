@@ -82,7 +82,7 @@ test('Reject invalid events, references, recipients and insecure action origins'
     { kind: 'test' },
     { role: 'visitor' },
     { role: 'constructor' },
-    { language: 'fr' },
+    { language: 'xx' },
     { ref: '42' },
     { ref: -1 },
     { ref: 0 },
@@ -116,4 +116,37 @@ test('Mail never incorporates order contents, provider URLs or user-submitted me
   assert.ok(html.includes('Nava &amp; &lt;img&gt;'))
   assert.doesNotMatch(html, /<img>/)
   assert.doesNotMatch(renderMail({ ...base, brand: 'https://provider.test' }).text, /provider\.test/)
+})
+
+import { siteCodes, localeTag, localized, isRtl, message } from '../shared/locale.js'
+
+test('Each locale covers every event for both audiences with a single private localized action', () => {
+  for (const language of siteCodes) {
+    for (const kind of mailKinds) {
+      const responses = []
+      for (const role of kind === 'test' ? ['admin'] : ['customer', 'admin']) {
+        const { subject, text, html } = renderMail({
+          ...sample,
+          kind,
+          role,
+          language,
+          certificate: true,
+        })
+        assert.ok(
+          html.includes(
+            'lang="' + localeTag(language) + '" dir="' + (isRtl(language) ? 'rtl' : 'ltr') + '"',
+          ),
+        )
+        assert.doesNotMatch(subject, /undefined|\bnull\b|[\r\n]/)
+        assert.doesNotMatch(text, /undefined|\bnull\b|https?:\/\//)
+        const target = sample.origin + localized('/', language) + '#account/'
+        assert.equal(html.match(/href="/g).length, 1)
+        assert.ok(html.includes('href="' + target + (role === 'admin' ? 'admin' : '')))
+        if (!['en', 'fa'].includes(language) && kind === 'order.delivered')
+          assert.ok(text.includes(message(language, 'Includes a Nava Certificate of Translation')))
+        responses.push(text)
+      }
+      assert.equal(new Set(responses).size, responses.length)
+    }
+  }
 })

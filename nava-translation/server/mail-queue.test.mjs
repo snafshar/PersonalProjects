@@ -340,3 +340,26 @@ test('revised translation terms require current owner consent before exact payme
   assert.equal(count('payment.quote_accepted', 'sent'), 2)
   assert.doesNotMatch(JSON.stringify(messages), /private instruction|Restricted AI|pay.example.org/)
 })
+
+test('Email locale is independent for each account and can revert to the original en/fa column', async (t) => {
+  const { buyer, staff, patch, worker, messages, db } = await setup(t)
+  await patch(enable)
+  for (const mailLanguage of ['fr', 'it', 'es', 'ar', 'ru', 'zh', 'ja', 'hi', 'de', 'fa', 'en', 'ja']) {
+    const { user } = await buyer('me', { mailLanguage }, 200, 'PATCH')
+    assert.equal(user.mailLanguage, mailLanguage)
+    const row = db.prepare('SELECT mailLanguage,preferredLocale FROM users WHERE id=1').get()
+    assert.equal(row.mailLanguage, mailLanguage === 'fa' ? 'fa' : 'en')
+    assert.equal(row.preferredLocale, ['en', 'fa'].includes(mailLanguage) ? null : mailLanguage)
+  }
+  await buyer('me', { mailLanguage: ['ja'] }, 400, 'PATCH')
+  await staff('me', { mailLanguage: 'ar' }, 200, 'PATCH')
+  await staff('admin/mail/preview/test/admin/zz', undefined, 404)
+  const preview = await staff('admin/mail/preview/payment.paid/customer/zh')
+  assert.match(preview.html, /zh-Hans/)
+  await buyer('orders', order, 201)
+  await worker.flush()
+  assert.equal(messages.length, 2)
+  assert.match(messages[0].html, /lang="ja" dir="ltr"/)
+  assert.match(messages[1].html, /lang="ar" dir="rtl"/)
+  assert.match(messages[1].html, /\/ar#account\/admin/)
+})

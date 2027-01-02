@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeftRight,
@@ -8,7 +9,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { languages, languageName, parsePair, nameLimit } from '../shared/languages'
+import { languages, parsePair, nameLimit } from '../shared/languages'
 
 const byCode = new Map(languages.map((item) => [item.code, item]))
 const featured = ['en', 'fa', 'es', 'fr', 'de', 'ar', 'zh', 'ja', 'hi', 'pt', 'it', 'tr', 'ko', 'ru']
@@ -21,8 +22,10 @@ const normalize = (value) =>
     .replace(/ك/g, 'ک')
     .toLowerCase()
     .trim()
-function matches(item, query) {
-  return [item.code, item.native, item.en, item.fa].some((label) => normalize(label).includes(query))
+function matches(item, query, ui) {
+  return [item.code, item.native, item.en, item.fa, ui.language(item.code)].some((label) =>
+    normalize(label).includes(query),
+  )
 }
 function available(settings) {
   const disabled = new Set(settings.disabledLanguages)
@@ -31,23 +34,28 @@ function available(settings) {
 export { initialPair } from '../shared/languages'
 
 function LanguagePicker({ fa, source, draft, settings, setPair, close }) {
+  const ui = useSite()
   const panel = useRef(null)
   const [query, search] = useState('')
   const [other, custom] = useState('')
   const [error, setError] = useState('')
-  const t = (a, b) => (fa ? b : a)
+  const t = ui.t
   const [from, to] = draft.direction.split('-')
   const current = source ? from : to
   const otherSide = source ? to : from
   const q = normalize(query)
   const enabled = available(settings)
   const filtered = enabled
-    .filter((item) => matches(item, q))
+    .filter((item) => matches(item, q, ui))
     .sort((a, b) => {
       const score = (item) =>
-        [item.code, item.native, item.en, item.fa].some((v) => normalize(v) === q)
+        [item.code, item.native, item.en, item.fa, ui.language(item.code)].some(
+          (v) => normalize(v) === q,
+        )
           ? -2
-          : [item.en, item.fa, item.native].some((v) => normalize(v).startsWith(q))
+          : [item.en, item.fa, item.native, ui.language(item.code)].some((v) =>
+                normalize(v).startsWith(q),
+              )
             ? -1
             : 0
       return score(a) - score(b)
@@ -84,7 +92,11 @@ function LanguagePicker({ fa, source, draft, settings, setPair, close }) {
         'Enter a language name without links, line breaks or symbols.':
           'نام زبان را بدون لینک، علامت یا سطر جدید وارد کنید.',
       }
-      setError(fa ? message[err.message] || 'نام معتبر حداکثر ۴۰ نویسه‌ای وارد کنید.' : err.message)
+      setError(
+        fa
+          ? message[err.message] || 'نام معتبر حداکثر ۴۰ نویسه‌ای وارد کنید.'
+          : ui.error(err, 'Enter a name without links, line breaks or symbols.'),
+      )
     }
   }
   return (
@@ -131,7 +143,7 @@ function LanguagePicker({ fa, source, draft, settings, setPair, close }) {
         </label>
         <div className="lang-options" key={q}>
           {!q && <small>{t('Popular languages', 'زبان‌های پرکاربرد')}</small>}
-          {results.map(({ code, native, en, fa: persian }, index) => (
+          {results.map(({ code, native }, index) => (
             <React.Fragment key={code}>
               {!q && index === common.length && <small>{t('More languages', 'زبان‌های دیگر')}</small>}
               <button
@@ -140,8 +152,8 @@ function LanguagePicker({ fa, source, draft, settings, setPair, close }) {
                 aria-pressed={current === code}
                 onClick={() => select(code)}
               >
-                <bdi>{fa ? persian : en}</bdi>
-                {native !== (fa ? persian : en) && <bdi>{native}</bdi>}
+                <bdi>{ui.language(code)}</bdi>
+                {native !== ui.language(code) && <bdi>{native}</bdi>}
                 {current === code ? (
                   <Check size={17} />
                 ) : code === otherSide ? (
@@ -200,12 +212,13 @@ function LanguagePicker({ fa, source, draft, settings, setPair, close }) {
 }
 
 export function LanguagePair({ draft, fa, settings, busy, onChange }) {
+  const ui = useSite()
   const [picker, setPicker] = useState('')
   const [from, to] = draft.direction.split('-')
-  const t = (a, b) => (fa ? b : a)
+  const t = ui.t
   function control(source) {
     const code = source ? from : to
-    const name = languageName(code, fa, source ? draft.sourceName : draft.targetName)
+    const name = ui.language(code, source ? draft.sourceName : draft.targetName)
     const label = source ? t('Source language', 'زبان مبدأ') : t('Target language', 'زبان مقصد')
     return (
       <button
@@ -256,10 +269,11 @@ export function LanguagePair({ draft, fa, settings, busy, onChange }) {
 }
 
 export function LanguageSettings({ fa, draft, update }) {
-  const t = (a, b) => (fa ? b : a)
+  const ui = useSite()
+  const t = ui.t
   const [search, query] = useState('')
   const off = new Set(draft.disabledLanguages)
-  const options = languages.filter((item) => matches(item, normalize(search)))
+  const options = languages.filter((item) => matches(item, normalize(search), ui))
   return (
     <section className="lang-admin">
       <h2>
@@ -304,7 +318,7 @@ export function LanguageSettings({ fa, draft, update }) {
         </button>
       </div>
       <div className="lang-checks">
-        {options.map(({ code, fa: persian, en }) => (
+        {options.map(({ code }) => (
           <label key={code}>
             <input
               type="checkbox"
@@ -317,7 +331,7 @@ export function LanguageSettings({ fa, draft, update }) {
                 update('disabledLanguages', [...off].sort())
               }}
             />
-            <bdi>{fa ? persian : en}</bdi>
+            <bdi>{ui.language(code)}</bdi>
             <small>{code}</small>
           </label>
         ))}

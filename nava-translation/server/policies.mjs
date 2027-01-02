@@ -1,0 +1,10 @@
+import * as fr from '../shared/policies/fr.js'
+import * as it from '../shared/policies/it.js'
+import * as es from '../shared/policies/es.js'
+import * as zh from '../shared/policies/zh.js'
+import * as ja from '../shared/policies/ja.js'
+import * as hi from '../shared/policies/hi.js'
+import * as ar from '../shared/policies/ar.js'
+import * as ru from '../shared/policies/ru.js'
+import * as de from '../shared/policies/de.js'
+export const policyCopies = { fr, it, es, zh, ja, hi, ar, ru, de }

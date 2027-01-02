@@ -1,9 +1,11 @@
+import { siteUi, localeTag } from '../shared/locale'
+import { useSite, LocaleContext } from './Locale'
 import React, { useState, useEffect, useLayoutEffect } from 'react'
-import { localized } from '../shared/routes'
+import { localized, searchSnippet } from '../shared/routes'
 import { Footer, PublicPage } from './PublicPages'
 import Contact from './Contact'
 import SiteLanguage from './SiteLanguage'
-import { Menu, X, LogOut, UserRound } from 'lucide-react'
+import { Menu, X, LogOut, LogIn, UserRound } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/source-serif-4/standard.css'
 import '@fontsource-variable/source-serif-4/standard-italic.css'
@@ -23,18 +25,19 @@ const Payment = React.lazy(() => import('./Payment'))
 const Control = React.lazy(() => import('./Control'))
 
 function Header({ fa, toggle, user, dashboard, open, signout, settings, route }) {
+  const ui = useSite()
   const [menu, setMenu] = useState(false)
-  const home = localized('/', fa)
+  const home = ui.href('/')
   const links = [
-    [home + '#how', fa ? 'نحوه سفارش' : 'How it works'],
-    ...(settings.showPrices ? [[home + '#pricing', fa ? 'تعرفه‌ها' : 'Pricing']] : []),
-    [localized('/blog', fa), fa ? 'وبلاگ' : 'Blog'],
-    [localized('/about', fa), fa ? 'درباره ما' : 'About us'],
-    [localized('/contact', fa), fa ? 'تماس با ما' : 'Contact us'],
+    [home + '#how', ui.t('How it works', 'نحوه سفارش')],
+    ...(settings.showPrices ? [[home + '#pricing', ui.t('Pricing', 'تعرفه‌ها')]] : []),
+    [ui.href('/blog'), ui.t('Blog', 'وبلاگ')],
+    [ui.href('/about'), ui.t('About us', 'درباره ما')],
+    [ui.href('/contact'), ui.t('Contact us', 'تماس با ما')],
   ]
   return (
     <header id="top">
-      <div className="nav-wrap">
+      <div className={ui.expanded ? 'nav-wrap international' : 'nav-wrap'}>
         <a className="brand" dir="ltr" href={home + '#top'} onClick={() => setMenu(false)}>
           <img src="/nava.svg" alt="" width="42" />
           <span dir="auto">{settings.brand}</span>
@@ -42,11 +45,7 @@ function Header({ fa, toggle, user, dashboard, open, signout, settings, route })
         {!dashboard && (
           <nav className={menu ? 'visible' : ''} onClick={() => setMenu(false)}>
             {links.map(([href, label]) => (
-              <a
-                href={href}
-                key={href}
-                aria-current={href === localized(route, fa) ? 'page' : undefined}
-              >
+              <a href={href} key={href} aria-current={href === ui.href(route) ? 'page' : undefined}>
                 {label}
               </a>
             ))}
@@ -54,7 +53,7 @@ function Header({ fa, toggle, user, dashboard, open, signout, settings, route })
         )}
         <div className="actions">
           <SiteLanguage
-            locale={fa ? 'fa' : 'en'}
+            locale={ui.lang}
             onChange={(code) => {
               setMenu(false)
               toggle(code)
@@ -63,7 +62,7 @@ function Header({ fa, toggle, user, dashboard, open, signout, settings, route })
           {dashboard ? (
             <button className="logout" onClick={signout}>
               <LogOut size={18} />
-              {fa ? 'خروج' : 'Sign out'}
+              {ui.t('Sign out', 'خروج')}
             </button>
           ) : user ? (
             <button
@@ -74,17 +73,20 @@ function Header({ fa, toggle, user, dashboard, open, signout, settings, route })
               }}
             >
               <UserRound size={17} />
-              {fa ? 'حساب من' : 'My account'}
+              {ui.t('My account', 'حساب من')}
             </button>
           ) : (
             <>
               <button
+                className="access-signin"
+                aria-label={ui.t('Sign in', 'ورود')}
                 onClick={() => {
                   setMenu(false)
                   open('orders')
                 }}
               >
-                {fa ? 'ورود' : 'Sign in'}
+                <LogIn size={19} aria-hidden="true" />
+                <span>{ui.t('Sign in', 'ورود')}</span>
               </button>
               <button
                 className="btn compact"
@@ -93,7 +95,7 @@ function Header({ fa, toggle, user, dashboard, open, signout, settings, route })
                   open('orders', 'signup')
                 }}
               >
-                {fa ? 'ثبت نام' : 'Sign up'}
+                {ui.t('Sign up', 'ثبت نام')}
               </button>
             </>
           )}
@@ -101,7 +103,7 @@ function Header({ fa, toggle, user, dashboard, open, signout, settings, route })
             <button
               className="menu-toggle"
               onClick={() => setMenu(!menu)}
-              aria-label={fa ? 'منو' : 'Menu'}
+              aria-label={ui.t('Menu', 'منو')}
               aria-expanded={menu}
             >
               {menu ? <X /> : <Menu />}
@@ -116,7 +118,12 @@ function Header({ fa, toggle, user, dashboard, open, signout, settings, route })
 const current = () => location.hash.slice(1)
 export default function App({ initial }) {
   const { route, posts, post } = initial
-  const [fa, setFa] = useState(initial.fa)
+  const [lang, setLang] = useState(initial.lang || (initial.fa ? 'fa' : 'en'))
+  const fa = lang === 'fa'
+  const ui = React.useMemo(
+    () => ({ ...siteUi(lang), reference: initial.lang === lang ? initial.reference : null }),
+    [lang, initial],
+  )
   const [page, setPage] = useState('')
   const [auth, setAuth] = useState(null)
   const [user, setUser] = useState(undefined)
@@ -175,9 +182,14 @@ export default function App({ initial }) {
     }
   }, [])
   useLayoutEffect(() => {
-    document.documentElement.lang = fa ? 'fa' : 'en'
-    document.documentElement.dir = fa ? 'rtl' : 'ltr'
-  }, [fa])
+    document.documentElement.lang = localeTag(lang)
+    document.documentElement.dir = ui.rtl ? 'rtl' : 'ltr'
+    if (settings) {
+      const snippet = searchSnippet({ fa, lang, route, post, settings })
+      document.title = snippet.title
+      document.querySelector('meta[name="description"]')?.setAttribute('content', snippet.description)
+    }
+  }, [lang, settings, route, post])
   useEffect(() => {
     if (tab && user === null) setAuth({ target: page.slice('account/'.length), mode: 'signin' })
     if (tab || page === 'top') window.scrollTo(0, 0)
@@ -197,7 +209,7 @@ export default function App({ initial }) {
       setNotice('')
       location.hash = 'top'
     } catch {
-      setNotice(fa ? 'خروج ناموفق بود. دوباره تلاش کنید.' : 'Could not sign out. Please try again.')
+      setNotice(ui.t('Could not sign out. Please try again.', 'خروج ناموفق بود. دوباره تلاش کنید.'))
     }
   }
   function choose(plan) {
@@ -222,12 +234,24 @@ export default function App({ initial }) {
     onProposal: (proposal) => {
       resetDraft()
       go('proposals')
-      setNotice(fa ? 'درخواست سفارشی ثبت شد' : 'Proposal #' + proposal.id + ' submitted')
+      setNotice(
+        ui.expanded
+          ? ui.t('Proposal submitted') + ' #' + proposal.id
+          : fa
+            ? 'درخواست سفارشی ثبت شد'
+            : 'Proposal #' + proposal.id + ' submitted',
+      )
     },
     onSubmit: (order) => {
       resetDraft()
       go('payment/' + order.id)
-      setNotice(fa ? 'سفارش ثبت شد' : 'Order #' + order.id + ' submitted')
+      setNotice(
+        ui.expanded
+          ? ui.t('Order submitted') + ' #' + order.id
+          : fa
+            ? 'سفارش ثبت شد'
+            : 'Order #' + order.id + ' submitted',
+      )
     },
   }
   if (!settings)
@@ -235,7 +259,7 @@ export default function App({ initial }) {
       <main className="app-load">
         {loadError ? (
           <button className="btn" onClick={refresh}>
-            {fa ? 'تلاش مجدد' : 'Retry connection'}
+            {ui.t('Retry connection', 'تلاش مجدد')}
           </button>
         ) : (
           <img src="/nava.svg" width="56" alt="Nava" />
@@ -244,19 +268,25 @@ export default function App({ initial }) {
     )
   const banner = fa ? settings.bannerFa : settings.bannerEn
   return (
-    <>
-      {banner && !tab && <p className="site-banner">{banner}</p>}
+    <LocaleContext.Provider value={ui}>
+      {banner && !tab && (
+        <p className="site-banner" lang={fa ? 'fa' : 'en'} dir="auto">
+          {banner}
+        </p>
+      )}
       <Header
         settings={settings}
         route={route}
         {...{ fa, user, open, signout }}
         dashboard={user && tab}
         toggle={(code) => {
-          const nextFa = code === 'fa'
           setNotice('')
-          const dest = localized(route, nextFa) + location.hash
+          const dest = localized(route, code) + location.search + location.hash
           if (
             tab ||
+            auth ||
+            route === '/contact' ||
+            document.querySelector('#estimate fieldset:disabled') ||
             (draft.paymentCurrency && draft.paymentCurrency !== 'EUR') ||
             draft.doc ||
             draft.chosen ||
@@ -264,7 +294,7 @@ export default function App({ initial }) {
             draft.direction !== initialPair(settings, route)
           ) {
             history.replaceState(null, '', dest)
-            setFa(nextFa)
+            setLang(code)
           } else location.assign(dest)
         }}
       />
@@ -275,7 +305,7 @@ export default function App({ initial }) {
           ) : (
             <main className="app-load">
               <a href="#account/orders">
-                {fa ? 'بازگشت به حساب کاربری' : 'Administrator access required · My account'}
+                {ui.t('Administrator access required · My account', 'بازگشت به حساب کاربری')}
               </a>
             </main>
           )
@@ -288,7 +318,13 @@ export default function App({ initial }) {
             onCustom={() => choose('custom')}
             onAccepted={(order) => {
               go('payment/' + order.id)
-              setNotice(fa ? 'پیشنهاد پذیرفته شد' : 'Quote accepted · Order #' + order.id)
+              setNotice(
+                ui.expanded
+                  ? ui.t('Quote accepted') + ' #' + order.id
+                  : fa
+                    ? 'پیشنهاد پذیرفته شد'
+                    : 'Quote accepted · Order #' + order.id,
+              )
             }}
           >
             {tab === 'pricing' ? (
@@ -332,6 +368,6 @@ export default function App({ initial }) {
           {notice}
         </div>
       )}
-    </>
+    </LocaleContext.Provider>
   )
 }

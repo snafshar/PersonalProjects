@@ -1,13 +1,16 @@
+import { useSite } from './Locale'
 import React from 'react'
 import { localized, searchSnippet } from '../shared/routes'
 
 export default function SearchPreview({ settings, post, language, fa }) {
+  const ui = useSite()
+
   const persian = language === 'Fa'
   const route = post ? '/blog/' + post.slug : '/'
   const { title, description } = searchSnippet({ settings, post, fa: persian, route })
   return (
     <section className="search-preview">
-      <strong>{fa ? 'پیش‌نمایش نتیجه جستجو' : 'Search result preview'}</strong>
+      <strong>{ui.t('Search result preview', 'پیش‌نمایش نتیجه جستجو')}</strong>
       <div lang={language.toLowerCase()} dir={persian ? 'rtl' : 'ltr'}>
         <div>
           <img src="/nava.svg" width="24" height="22" alt="" />
@@ -20,9 +23,10 @@ export default function SearchPreview({ settings, post, language, fa }) {
         <p>{description}</p>
       </div>
       <small>
-        {fa
-          ? 'موتور جستجو ممکن است عنوان یا توضیحات دیگری نشان دهد.'
-          : 'Search engines may choose a different title or description.'}
+        {ui.t(
+          'Search engines may choose a different title or description.',
+          'موتور جستجو ممکن است عنوان یا توضیحات دیگری نشان دهد.',
+        )}
       </small>
     </section>
   )

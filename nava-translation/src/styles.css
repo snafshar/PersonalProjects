@@ -696,18 +696,18 @@ body:has(dialog[open]) {
   display: grid;
   place-items: center;
 }
-:lang(fa):is(h1, h2, h3),
-.hero:lang(fa) h1 em {
+:is(:lang(fa), :lang(ar)):is(h1, h2, h3),
+.hero:is(:lang(fa), :lang(ar)) h1 em {
   letter-spacing: 0;
   font-family: 'Vazirmatn Variable', sans-serif;
   font-weight: 600;
   font-style: normal;
   line-height: 1.45;
 }
-.hero:lang(fa) h1 {
+.hero:is(:lang(fa), :lang(ar)) h1 {
   font-size: clamp(52px, 5vw, 84px);
 }
-.hero:lang(fa) .arrows {
+.hero:is(:lang(fa), :lang(ar)) .arrows {
   top: 0;
 }
 .account-body .plans {
@@ -809,7 +809,7 @@ body:has(dialog[open]) {
   .hero h1 {
     font-size: min(12.4vw, 72px);
   }
-  .hero:lang(fa) h1 {
+  .hero:is(:lang(fa), :lang(ar)) h1 {
     font-size: min(9vw, 56px);
   }
   .tagline {

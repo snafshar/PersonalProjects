@@ -1,9 +1,19 @@
+import { aboutEn, rulesEn } from '../shared/content.js'
+import { policyCopies } from './policies.mjs'
+import {
+  siteUi,
+  siteCodes,
+  localeTag,
+  localePath,
+  routeLanguages,
+  isRtl,
+  localFaq,
+} from '../shared/locale.js'
 import { customerFaq } from '../shared/home.js'
-import { initialPair, pairLabel } from '../shared/languages.js'
-import { allPlans, planName, priceDetails } from '../shared/rates.js'
+import { initialPair } from '../shared/languages.js'
+import { allPlans, priceDetails } from '../shared/rates.js'
 import {
   englishPath,
-  isFarsi,
   localized,
   pages,
   publicPaths,
@@ -27,9 +37,23 @@ const xml = (value) =>
     )
 const json = (value) =>
   JSON.stringify(value).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
-const languages = ['en', 'fa', 'x-default']
+const socialLocale = {
+  en: 'en_US',
+  fa: 'fa_IR',
+  fr: 'fr_FR',
+  it: 'it_IT',
+  es: 'es_ES',
+  de: 'de_DE',
+  ar: 'ar_EG',
+  hi: 'hi_IN',
+  zh: 'zh_CN',
+  ja: 'ja_JP',
+  ru: 'ru_RU',
+}
 const alternatives = (origin, path, tag) =>
-  languages.map((code) => tag(code, origin + localized(path, code === 'fa'))).join('\n')
+  [...routeLanguages(path), 'x-default']
+    .map((code) => tag(localeTag(code), origin + localized(path, code)))
+    .join('\n')
 const postPath = (post) => '/blog/' + post.slug
 
 function sitemap(origin, posts) {
@@ -41,10 +65,10 @@ function sitemap(origin, posts) {
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
     paths
       .flatMap(({ route, modified }) =>
-        [false, true].map(
-          (fa) =>
+        routeLanguages(route).map(
+          (lang) =>
             '<url><loc>' +
-            xml(origin + localized(route, fa)) +
+            xml(origin + localized(route, lang)) +
             '</loc>' +
             (modified ? '<lastmod>' + xml(modified) + '</lastmod>' : '') +
             alternatives(
@@ -97,8 +121,11 @@ function feed(origin, posts, fa, brand) {
   )
 }
 
-function schema({ settings, fa, route, posts, post }, origin, url, title, description, image) {
-  const lang = fa ? 'fa' : 'en'
+function schema({ settings, route, posts, post }, origin, url, title, description, image, code) {
+  const fa = code === 'fa'
+  const lang = localeTag(code)
+  const ui = siteUi(code)
+  const serviceName = ui.expanded ? ui.t('Document translation in any language') : pages['/'][fa ? 1 : 0]
   const key = fa ? 'Fa' : 'En'
   const direction = initialPair(settings)
   const org = { '@id': origin + '/#organization' }
@@ -115,7 +142,7 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer support',
-      url: origin + localized('/contact', fa),
+      url: origin + ui.href('/contact'),
       email: settings.contactEmail || undefined,
       availableLanguage: ['English', 'Persian'],
     },
@@ -136,7 +163,7 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
       ...site,
       url: origin + '/',
       name: settings.brand,
-      inLanguage: ['en', 'fa'],
+      inLanguage: siteCodes.map(localeTag),
       publisher: org,
     },
     page,
@@ -144,7 +171,7 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
   if (route !== '/') {
     const crumbs = [[settings.brand, '/']]
     if (post) crumbs.push([pages['/blog'][fa ? 1 : 0], '/blog'])
-    crumbs.push([post ? post['title' + key] : pages[route][fa ? 1 : 0], route])
+    crumbs.push([post ? post['title' + key] : ui.t(pages[route][0], pages[route][1]), route])
     page.breadcrumb = { '@id': url + '#breadcrumbs' }
     graph.push({
       '@type': 'BreadcrumbList',
@@ -153,12 +180,13 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
         '@type': 'ListItem',
         position: i + 1,
         name,
-        item: origin + localized(path, fa),
+        item: origin + ui.href(path),
       })),
     })
   }
   if (post) {
     page.mainEntity = { '@id': url + '#article' }
+    if (posts.length) page.relatedLink = posts.map((p) => origin + ui.href(postPath(p)))
     graph.push({
       '@type': 'BlogPosting',
       ...page.mainEntity,
@@ -206,22 +234,28 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
     page.mainEntity = {
       '@type': 'Service',
       provider: org,
-      name: pages[route][fa ? 1 : 0],
-      serviceType: fa ? 'ترجمه اسناد' : 'Document translation',
+      name: route === '/' ? serviceName : pages[route][fa ? 1 : 0],
+      serviceType: ui.expanded ? serviceName : fa ? 'ترجمه اسناد' : 'Document translation',
       url,
       description,
-      availableChannel: { '@type': 'ServiceChannel', serviceUrl: url, availableLanguage: ['en', 'fa'] },
+      availableChannel: {
+        '@type': 'ServiceChannel',
+        serviceUrl: url,
+        availableLanguage: siteCodes.map(localeTag),
+      },
     }
     if (route === '/' && settings.showPrices)
       page.mainEntity.offers = allPlans.map((name) => ({
         '@type': 'Offer',
-        name: planName(name, fa),
+        name: ui.plan(name),
         description:
           name === 'custom'
-            ? fa
-              ? 'پیشنهاد قیمت و زمان برای درخواست فوری یا سازمانی'
-              : 'Request a price and turnaround for urgent or organizational work'
-            : pairLabel({ direction }, fa),
+            ? ui.expanded
+              ? ui.t('For urgent work or organizations, propose a budget and deadline for your project.')
+              : fa
+                ? 'پیشنهاد قیمت و زمان برای درخواست فوری یا سازمانی'
+                : 'Request a price and turnaround for urgent or organizational work'
+            : ui.pair({ direction }),
         url: url + '#pricing',
         priceSpecification:
           name === 'custom'
@@ -232,7 +266,7 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
                 price: priceDetails(settings, name, direction)
                   .unit.toFixed(6)
                   .replace(/(\.\d{2}\d*?)0+$/, '$1'),
-                unitText: fa ? 'کلمه مبدأ' : 'source word',
+                unitText: ui.expanded ? ui.t('Source words') : fa ? 'کلمه مبدأ' : 'source word',
               },
       }))
     if (route === '/')
@@ -240,7 +274,7 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
         '@type': 'FAQPage',
         '@id': url + '#faq',
         inLanguage: lang,
-        mainEntity: customerFaq(settings, fa).map(([q, a]) => ({
+        mainEntity: (ui.expanded ? localFaq(ui.t) : customerFaq(settings, fa)).map(([q, a]) => ({
           '@type': 'Question',
           name: q,
           acceptedAnswer: { '@type': 'Answer', text: a },
@@ -256,7 +290,11 @@ function headFor(data, origin, indexable) {
   const info = pages[route]
   const brand = settings.brand
   const { title, description } = searchSnippet(data)
-  const url = origin + localized(route, fa)
+  // Never claim translated versions of the original-language articles or full legal text.
+  const supported = routeLanguages(route)
+  const code = supported.includes(data.lang) ? data.lang : 'en'
+  const ui = siteUi(code)
+  const url = origin + localized(route, code)
   const journal = post || route === '/blog'
   const image =
     origin +
@@ -265,13 +303,15 @@ function headFor(data, origin, indexable) {
       : fa
         ? '/translation-fa.jpg'
         : '/translation.jpg')
-  const alt = journal
-    ? fa
-      ? 'تصویر دو سند برای ترجمه فارسی و انگلیسی'
-      : 'Two documents illustrating English and Persian translation'
-    : fa
-      ? 'سفارش ترجمه اسناد به هر زبان با نوا'
-      : 'Nava document translation in any language'
+  const alt = ui.expanded
+    ? ui.t('Document translation in any language')
+    : journal
+      ? fa
+        ? 'تصویر دو سند برای ترجمه فارسی و انگلیسی'
+        : 'Two documents illustrating English and Persian translation'
+      : fa
+        ? 'سفارش ترجمه اسناد به هر زبان با نوا'
+        : 'Nava document translation in any language'
   const robots = indexable
     ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'
     : 'noindex,nofollow'
@@ -310,8 +350,7 @@ function headFor(data, origin, indexable) {
     'og:title': title,
     'og:description': description,
     'og:url': url,
-    'og:locale': fa ? 'fa_IR' : 'en_US',
-    'og:locale:alternate': fa ? 'en_US' : 'fa_IR',
+    'og:locale': socialLocale[code],
     'og:image': image,
     'og:image:width': 1200,
     'og:image:height': 630,
@@ -336,9 +375,13 @@ function headFor(data, origin, indexable) {
           xml(value) +
           '">',
       )
+  for (const altCode of supported) {
+    if (altCode !== code)
+      tags.push('<meta property="og:locale:alternate" content="' + socialLocale[altCode] + '">')
+  }
   tags.push(
     '<script type="application/ld+json">' +
-      json(schema(data, origin, url, title, description, image)) +
+      json(schema(data, origin, url, title, description, image, code)) +
       '</script>',
   )
   return tags.join('\n')
@@ -360,7 +403,7 @@ function readTemplate(dist) {
 
 function pageHtml(template, data, origin, indexable) {
   const parts = {
-    'page-head': (data.fa ? template.fa : template.en) + headFor(data, origin, indexable),
+    'page-head': (isRtl(data.lang) ? template.fa : template.en) + headFor(data, origin, indexable),
     'page-html': render(data),
     'page-data': '<script id="page-data" type="application/json">' + json(data) + '</script>',
   }
@@ -369,7 +412,7 @@ function pageHtml(template, data, origin, indexable) {
     .replace(
       '<html lang="en" dir="ltr">',
       '<html ' +
-        (data.fa ? 'lang="fa" dir="rtl"' : 'lang="en" dir="ltr"') +
+        ('lang="' + localeTag(data.lang) + '" dir="' + (isRtl(data.lang) ? 'rtl' : 'ltr') + '"') +
         ' style="--blue:' +
         data.settings.accent +
         '">',
@@ -437,11 +480,13 @@ export function createPublicPages(db, dist) {
       cache.clear()
       stamp = version
     }
-    const { origin, indexable } = siteOrigin(req, settings)
-    const fa = isFarsi(path)
+    const { origin, indexable: production } = siteOrigin(req, settings)
+    const lang = localePath(path)
+    const fa = lang === 'fa'
     const route = englishPath(path)
+    const indexable = production && routeLanguages(route).includes(lang)
     const key = origin + '|' + indexable + '|' + path
-    res.setHeader('Content-Language', fa ? 'fa' : 'en')
+    res.setHeader('Content-Language', localeTag(lang))
     if (cache.has(key)) return send(req, res, cache.get(key), indexable)
     let result
     if (path === '/robots.txt') {
@@ -466,9 +511,16 @@ export function createPublicPages(db, dist) {
       const data = {
         settings,
         route: exists ? route : '/404',
+        lang,
         fa,
         post: article || null,
         posts: list.map(({ bodyFa, bodyEn, ...summary }) => summary),
+      }
+      if (Object.hasOwn(policyCopies, lang)) {
+        if (route === '/about' && settings.aboutEn === aboutEn)
+          data.reference = { kind: 'about', text: policyCopies[lang].about }
+        if (route === '/rules' && settings.rulesEn === rulesEn)
+          data.reference = { kind: 'rules', text: policyCopies[lang].rules }
       }
       template ??= readTemplate(dist)
       result = response(

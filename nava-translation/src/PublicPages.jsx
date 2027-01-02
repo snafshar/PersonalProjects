@@ -1,11 +1,14 @@
+import { localIntro } from '../shared/locale'
+import { useSite, LocalPolicy, useReference } from './Locale'
 import React from 'react'
 import { ArrowRight, ArrowUpRight, ArrowLeft, Rss, BookOpen, CalendarDays } from 'lucide-react'
-import { localized, pages, coverIndex } from '../shared/routes'
+import { pages, coverIndex } from '../shared/routes'
 import { Socials, PolicyParagraph } from './Policies'
 import { Estimator } from './Estimate'
 
 export function Footer({ fa, settings, route }) {
-  const to = (path) => localized(path, fa)
+  const ui = useSite()
+  const to = (path) => ui.href(path)
   return (
     <footer className="public-footer">
       <div className="footer-main">
@@ -14,10 +17,10 @@ export function Footer({ fa, settings, route }) {
           <span>{settings.brand}</span>
         </a>
         <div className="footer-links">
-          <a href={to('/blog')}>{fa ? 'وبلاگ' : 'Blog'}</a>
-          <a href={to('/about')}>{fa ? 'درباره ما' : 'About us'}</a>
-          <a href={to('/contact')}>{fa ? 'تماس با ما' : 'Contact us'}</a>
-          <a href={to('/rules')}>{fa ? 'قوانین وب‌سایت' : 'Website rules'}</a>
+          <a href={to('/blog')}>{ui.t('Blog', 'وبلاگ')}</a>
+          <a href={to('/about')}>{ui.t('About us', 'درباره ما')}</a>
+          <a href={to('/contact')}>{ui.t('Contact us', 'تماس با ما')}</a>
+          <a href={to('/rules')}>{ui.t('Website rules', 'قوانین وب‌سایت')}</a>
         </div>
         {route !== '/contact' && <Socials fa={fa} settings={settings} />}
       </div>
@@ -25,20 +28,30 @@ export function Footer({ fa, settings, route }) {
         <span>
           © {new Date().getUTCFullYear()} {settings.brand}
         </span>
-        <a href={to('/') + '#how'}>{fa ? 'مراحل سفارش' : 'How it works'}</a>
-        <a href={to('/') + '#faq'}>{fa ? 'پرسش‌های متداول' : 'FAQ'}</a>
-        <a href={to('/') + '#estimate'}>{fa ? 'برآورد هزینه و زمان' : 'Estimate price and time'}</a>
+        <a href={to('/') + '#how'}>{ui.t('How it works', 'مراحل سفارش')}</a>
+        <a href={to('/') + '#faq'}>{ui.t('FAQ', 'پرسش‌های متداول')}</a>
+        <a href={to('/') + '#estimate'}>{ui.t('Estimate price and time', 'برآورد هزینه و زمان')}</a>
       </div>
     </footer>
   )
 }
 
+function serviceTitle(ui, path) {
+  return ui.expanded
+    ? ui.t(
+        path === '/english-to-persian'
+          ? 'English to Persian translation'
+          : 'Persian to English translation',
+      )
+    : pages[path][ui.lang === 'fa' ? 1 : 0]
+}
 function ServiceLinks({ fa, article }) {
+  const ui = useSite()
   return (
     <div className="service-links">
       {(article ? [article] : ['/english-to-persian', '/persian-to-english']).map((path) => (
-        <a key={path} href={localized(path, fa)}>
-          {pages[path][fa ? 1 : 0]} <ArrowUpRight size={17} />
+        <a key={path} href={ui.href(path)}>
+          {serviceTitle(ui, path)} <ArrowUpRight size={17} />
         </a>
       ))}
     </div>
@@ -70,9 +83,10 @@ function Cover({ slug }) {
   )
 }
 function DateLine({ post, fa }) {
+  const ui = useSite()
   return (
     <time dateTime={post.publishedAt}>
-      {new Date(post.publishedAt).toLocaleDateString(fa ? 'fa-IR' : 'en-US', {
+      {new Date(post.publishedAt).toLocaleDateString(ui.format, {
         dateStyle: 'long',
         timeZone: 'UTC',
       })}
@@ -80,19 +94,20 @@ function DateLine({ post, fa }) {
   )
 }
 function PostCard({ post, fa, feature = false }) {
+  const ui = useSite()
   const lang = fa ? 'Fa' : 'En'
   const Heading = feature ? 'h2' : 'h3'
   return (
-    <a className={'post-card' + (feature ? ' feature' : '')} href={localized('/blog/' + post.slug, fa)}>
+    <a className={'post-card' + (feature ? ' feature' : '')} href={ui.href('/blog/' + post.slug)}>
       <Cover slug={post.slug} />
-      <div className="post-summary">
+      <div className="post-summary" lang={lang.toLowerCase()} dir={fa ? 'rtl' : 'ltr'}>
         <small>{post['topic' + lang]}</small>
         <Heading>{post['title' + lang]}</Heading>
         <p>{post['description' + lang]}</p>
-        <div className="post-end">
+        <div className="post-end" lang={ui.lang} dir={ui.rtl ? 'rtl' : 'ltr'}>
           <DateLine post={post} fa={fa} />
           <span>
-            {fa ? 'ادامه مطلب' : 'Read article'} <ArrowRight className="next-arrow" size={16} />
+            {ui.t('Read article', 'ادامه مطلب')} <ArrowRight className="next-arrow" size={16} />
           </span>
         </div>
       </div>
@@ -101,13 +116,14 @@ function PostCard({ post, fa, feature = false }) {
 }
 
 function Related({ posts, fa }) {
+  const ui = useSite()
   if (!posts.length) return null
   return (
     <section className="post-strip">
       <div className="post-section-head">
-        <h2>{fa ? 'مقالات مرتبط' : 'More to read'}</h2>
-        <a href={localized('/blog', fa)} className="link">
-          {fa ? 'همه مقاله‌ها' : 'All articles'} <ArrowRight size={17} className="next-arrow" />
+        <h2>{ui.t('More to read', 'مقالات مرتبط')}</h2>
+        <a href={ui.href('/blog')} className="link">
+          {ui.t('All articles', 'همه مقاله‌ها')} <ArrowRight size={17} className="next-arrow" />
         </a>
       </div>
       <div className="post-grid">
@@ -120,32 +136,35 @@ function Related({ posts, fa }) {
 }
 
 function Blog({ posts, fa }) {
+  const ui = useSite()
   return (
     <main className="journal">
       <div className="post-strip">
         <div className="journal-lead">
           <h1>
-            {fa ? 'وبلاگ ' : 'Translation '}
-            <em>{fa ? 'ترجمه' : 'blog'}</em>
+            {ui.t('Translation ', 'وبلاگ ')}
+            <em>{ui.t('blog', 'ترجمه')}</em>
           </h1>
           <p>
-            {fa
-              ? 'راهنماهای کاربردی ترجمه اسناد، ارزیابی ترجمه با هوش مصنوعی، گواهی ترجمه و انتشار محتوای چندزبانه'
-              : 'Practical guides to document translation, AI quality checks, certification and multilingual publishing.'}
+            {ui.t(
+              'Practical guides to document translation, AI quality checks, certification and multilingual publishing.',
+              'راهنماهای کاربردی ترجمه اسناد، ارزیابی ترجمه با هوش مصنوعی، گواهی ترجمه و انتشار محتوای چندزبانه',
+            )}
           </p>
         </div>
+        {ui.expanded && <h2>{ui.t('Articles in English')}</h2>}
         {posts.length > 0 ? (
           <PostCard fa={fa} post={posts[0]} feature />
         ) : (
           <p className="journal-lead">
-            {fa ? 'هنوز مقاله‌ای منتشر نشده است.' : 'No articles published yet.'}
+            {ui.t('No articles published yet.', 'هنوز مقاله‌ای منتشر نشده است.')}
           </p>
         )}
         {posts.length > 1 && (
           <>
             <div className="post-section-head">
-              <h2>{fa ? 'مقالات بیشتر' : 'More articles'}</h2>
-              <a href={localized('/feed.xml', fa)} className="link">
+              <h2>{ui.t('More articles', 'مقالات بیشتر')}</h2>
+              <a href={fa ? '/fa/feed.xml' : '/feed.xml'} className="link">
                 <Rss size={15} /> RSS
               </a>
             </div>
@@ -161,14 +180,19 @@ function Blog({ posts, fa }) {
   )
 }
 
-function Copy({ text, outline = false, fa }) {
+function Copy({ text, outline = false, fa, translated = false, rules = false, prefix = '' }) {
+  const ui = useSite()
   const parts = text.trim().split(/\r?\n\s*\r?\n/)
   const headings = parts.flatMap((part, i) => (part.startsWith('## ') ? [[i, part.slice(3)]] : []))
   return (
-    <div className="read-copy">
+    <div
+      className="read-copy"
+      lang={ui.expanded && !translated ? 'en' : undefined}
+      dir={ui.expanded && !translated ? 'ltr' : undefined}
+    >
       {outline && headings.length >= 3 && (
         <details className="article-outline">
-          <summary>{fa ? 'فهرست مطالب' : 'In this article'}</summary>
+          <summary>{ui.t('In this article', 'فهرست مطالب')}</summary>
           <ol>
             {headings.map(([id, label]) => (
               <li key={id}>
@@ -180,45 +204,52 @@ function Copy({ text, outline = false, fa }) {
       )}
       {parts.map((part, i) =>
         part.startsWith('## ') ? (
-          <h2 id={'section-' + i} key={i}>
+          <h2 id={prefix + 'section-' + i} key={i}>
             {part.slice(3)}
           </h2>
         ) : (
-          <PolicyParagraph key={i} text={part} />
+          <PolicyParagraph key={i} text={part} highlight={rules && translated && i === 1} />
         ),
       )}
     </div>
   )
 }
 function CTA({ fa }) {
+  const ui = useSite()
   return (
     <aside className="read-cta">
       <div>
-        <h2>{fa ? 'سند شما آماده است؟' : 'Ready to translate your document?'}</h2>
-        <a className="link" href={localized('/contact', fa)}>
-          {fa ? 'تماس با ما' : 'Contact us'}
+        <h2>{ui.t('Ready to translate your document?', 'سند شما آماده است؟')}</h2>
+        <a className="link" href={ui.href('/contact')}>
+          {ui.t('Contact us', 'تماس با ما')}
         </a>
       </div>
-      <a className="btn" href={localized('/', fa) + '#estimate'}>
-        {fa ? 'برآورد هزینه و زمان' : 'Estimate price and time'}
+      <a className="btn" href={ui.href('/') + '#estimate'}>
+        {ui.t('Estimate price and time', 'برآورد هزینه و زمان')}
         <ArrowRight className="next-arrow" size={16} />
       </a>
     </aside>
   )
 }
 function Article({ post, posts, fa, settings }) {
+  const ui = useSite()
   const lang = fa ? 'Fa' : 'En'
   const text = post['body' + lang]
   const minutes = Math.max(1, Math.ceil(text.split(/\s+/).length / 210))
   return (
     <main className="journal">
       <article className="reading">
-        <a className="back-blog" href={localized('/blog', fa)}>
+        <a className="back-blog" href={ui.href('/blog')}>
           <ArrowLeft className="next-arrow" size={17} />
-          {fa ? 'وبلاگ ترجمه' : 'Translation blog'}
+          {ui.t('Translation blog', 'وبلاگ ترجمه')}
         </a>
-        <h1>{post['title' + lang]}</h1>
-        <p className="standfirst">{post['description' + lang]}</p>
+        {ui.expanded && <p>{ui.t('This content is available in English.')}</p>}
+        <h1 lang={lang.toLowerCase()} dir="auto">
+          {post['title' + lang]}
+        </h1>
+        <p className="standfirst" lang={lang.toLowerCase()} dir="auto">
+          {post['description' + lang]}
+        </p>
         <div className="article-info">
           <b>{settings.brand}</b>
           <span>
@@ -227,7 +258,7 @@ function Article({ post, posts, fa, settings }) {
           </span>
           <span>
             <BookOpen size={15} />
-            {minutes.toLocaleString(fa ? 'fa' : 'en')} {fa ? 'دقیقه مطالعه' : 'min read'}
+            {minutes.toLocaleString(ui.format)} {ui.t('min read', 'دقیقه مطالعه')}
           </span>
         </div>
         <Copy text={text} outline fa={fa} />
@@ -293,7 +324,34 @@ Let the translator know if the reader expects British or American English. For o
 اگر مخاطب انگلیسی بریتانیایی یا آمریکایی را ترجیح می‌دهد، به مترجم اطلاع دهید. برای کاربردهای رسمی پیش از سفارش از نهاد دریافت‌کننده درباره نیاز به ترجمه رسمی یا تأییدشده بپرسید. گواهی ترجمه نوا خدمات ترجمه را ثبت می‌کند و اعتبار رسمی یا محضری ندارد.`,
   ],
 }
+function PublishedCopy({ kind, text }) {
+  const ui = useSite()
+  const reference = useReference(kind, text)
+  const rules = kind === 'rules'
+  if (!ui.expanded) return <Copy text={text} />
+  if (!reference)
+    return (
+      <>
+        {!rules && <p className="standfirst">{ui.t(localIntro)}</p>}
+        <LocalPolicy />
+        <Copy text={text} />
+      </>
+    )
+  return (
+    <>
+      {rules && <LocalPolicy translated={reference} />}
+      <Copy text={reference} translated rules={rules} />
+      {rules && (
+        <details className="policy-source">
+          <summary>{ui.t('Full terms in English')}</summary>
+          <Copy text={text} prefix="en-" />
+        </details>
+      )}
+    </>
+  )
+}
 export function PublicPage({ route, fa, post, posts, settings, estimateProps }) {
+  const ui = useSite()
   if (post) return <Article {...{ post, posts, fa, settings }} />
   if (route === '/blog') return <Blog {...{ posts, fa }} />
   const info = pages[route]
@@ -301,14 +359,26 @@ export function PublicPage({ route, fa, post, posts, settings, estimateProps }) 
   return (
     <main className="journal">
       <article className="reading">
-        <a className="back-blog" href={localized('/', fa)}>
+        <a className="back-blog" href={ui.href('/')}>
           <ArrowLeft className="next-arrow" size={17} />
-          {fa ? 'صفحه اصلی' : 'Home'}
+          {ui.t('Home', 'صفحه اصلی')}
         </a>
-        <h1>{info ? info[fa ? 1 : 0] : fa ? 'صفحه پیدا نشد' : 'Page not found'}</h1>
+        <h1>
+          {ui.expanded && route === '/about'
+            ? ui.t('About us')
+            : ui.expanded && route === '/rules'
+              ? ui.t('Website rules and disclaimer')
+              : service
+                ? serviceTitle(ui, route)
+                : info
+                  ? info[fa ? 1 : 0]
+                  : ui.t('Page not found', 'صفحه پیدا نشد')}
+        </h1>
         {service ? (
           <>
-            <p className="standfirst">{info[fa ? 3 : 2]}</p>
+            <p className="standfirst" dir="auto" lang={fa ? 'fa' : 'en'}>
+              {info[fa ? 3 : 2]}
+            </p>
             <Estimator {...estimateProps} />
             <Copy text={service[fa ? 1 : 0]} />
             <ServiceLinks fa={fa} />
@@ -318,11 +388,14 @@ export function PublicPage({ route, fa, post, posts, settings, estimateProps }) 
             <>
               {route === '/rules' && (
                 <small className="policy-version">
-                  {fa ? 'نسخه ' : 'Version '}
-                  {settings.rulesVersion.toLocaleString(fa ? 'fa' : 'en')}
+                  {ui.t('Version ', 'نسخه ')}
+                  {settings.rulesVersion.toLocaleString(ui.format)}
                 </small>
               )}
-              <Copy text={settings[route.slice(1) + (fa ? 'Fa' : 'En')]} />
+              <PublishedCopy
+                kind={route.slice(1)}
+                text={settings[route.slice(1) + (fa ? 'Fa' : 'En')]}
+              />
               <CTA fa={fa} />
             </>
           )

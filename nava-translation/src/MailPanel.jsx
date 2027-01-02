@@ -1,3 +1,5 @@
+import { useSite } from './Locale'
+import { siteLanguages, localeTag } from '../shared/locale'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -88,32 +90,33 @@ const diagnostics = {
   'Delivery failed. Check mail settings and recipient.':
     'ارسال انجام نشد. تنظیمات ایمیل و نشانی گیرنده را بررسی کنید.',
 }
-const translate = (fa) => (en, ir) => (fa ? ir : en)
-const label = (map, key, fa) => map[key]?.[fa ? 1 : 0] || key
-const roleLabel = (role, fa) =>
-  role === 'admin' ? translate(fa)('Admin', 'مدیر') : translate(fa)('Customer', 'مشتری')
+const label = (map, key, ui) => (map[key] ? ui.t(...map[key]) : key)
+const roleLabel = (role, ui) => (role === 'admin' ? ui.t('Admin', 'مدیر') : ui.t('Customer', 'مشتری'))
 
 function Language({ fa, language, setLanguage }) {
+  const ui = useSite()
+
   return (
     <label className="field">
-      {fa ? 'زبان ایمیل' : 'Email language'}
+      {ui.t('Email language', 'زبان ایمیل')}
       <select name="language" value={language} onChange={(e) => setLanguage(e.target.value)}>
-        <option value="en" lang="en">
-          English
-        </option>
-        <option value="fa" lang="fa">
-          فارسی
-        </option>
+        {Object.entries(siteLanguages).map(([code, label]) => (
+          <option key={code} value={code} lang={localeTag(code)} dir="auto">
+            {label}
+          </option>
+        ))}
       </select>
     </label>
   )
 }
 
 function Preview({ fa, kinds }) {
-  const t = translate(fa)
+  const ui = useSite()
+
+  const t = ui.t
   const [event, setEvent] = useState(kinds[0])
   const [role, setRole] = useState('customer')
-  const [language, setLanguage] = useState(fa ? 'fa' : 'en')
+  const [language, setLanguage] = useState(ui.lang)
   const [preview, setPreview] = useState(null)
   const [retry, setRetry] = useState(0)
   const recipient = event === 'test' ? 'admin' : role
@@ -140,7 +143,7 @@ function Preview({ fa, kinds }) {
           <select name="event" value={event} onChange={(e) => setEvent(e.target.value)}>
             {kinds.map((key) => (
               <option key={key} value={key}>
-                {label(events, key, fa)}
+                {label(events, key, ui)}
               </option>
             ))}
           </select>
@@ -155,7 +158,7 @@ function Preview({ fa, kinds }) {
           >
             {['customer', 'admin'].map((key) => (
               <option key={key} value={key}>
-                {roleLabel(key, fa)}
+                {roleLabel(key, ui)}
               </option>
             ))}
           </select>
@@ -190,11 +193,13 @@ function Preview({ fa, kinds }) {
 }
 
 function History({ fa, data, busy, submit }) {
-  const t = translate(fa)
+  const ui = useSite()
+
+  const t = ui.t
   const [filter, setFilter] = useState('')
   const [limit, setLimit] = useState(10)
   const list = data.rows.filter((row) => !filter || row.status === filter)
-  const number = (n) => n.toLocaleString(fa ? 'fa' : 'en')
+  const number = (n) => n.toLocaleString(ui.format)
   return (
     <div className="mail-stack">
       <div className="mail-counts">
@@ -207,7 +212,7 @@ function History({ fa, data, busy, submit }) {
               setLimit(10)
             }}
           >
-            <span>{label(statuses, status, fa)}</span>
+            <span>{label(statuses, status, ui)}</span>
             <strong>{number(data.counts[status] || 0)}</strong>
           </button>
         ))}
@@ -239,14 +244,18 @@ function History({ fa, data, busy, submit }) {
             return (
               <article className="mail-record" key={row.id}>
                 <div>
-                  <strong dir="auto">{row.subject || label(events, row.kind, fa)}</strong>
+                  <strong dir="auto">{row.subject || label(events, row.kind, ui)}</strong>
                   <small>
-                    {roleLabel(row.role, fa)} · <bdi dir="ltr">{row.recipient}</bdi> ·{' '}
-                    {row.language === 'fa' ? t('Persian', 'فارسی') : t('English', 'انگلیسی')}
+                    {roleLabel(row.role, ui)} · <bdi dir="ltr">{row.recipient}</bdi> ·{' '}
+                    {row.language !== 'fa' && row.language !== 'en'
+                      ? siteLanguages[row.language]
+                      : row.language === 'fa'
+                        ? t('Persian', 'فارسی')
+                        : t('English', 'انگلیسی')}
                   </small>
                   <small>
                     <time dateTime={date}>
-                      {new Date(date).toLocaleString(fa ? 'fa-IR' : 'en-US', {
+                      {new Date(date).toLocaleString(ui.format, {
                         dateStyle: 'medium',
                         timeStyle: 'short',
                       })}
@@ -262,7 +271,7 @@ function History({ fa, data, busy, submit }) {
                 </div>
                 <div className="mail-line">
                   <span className={'ctl-badge mail-' + row.status}>
-                    {label(statuses, row.status, fa)}
+                    {label(statuses, row.status, ui)}
                   </span>
                   {canRetry && (
                     <button
@@ -290,12 +299,14 @@ function History({ fa, data, busy, submit }) {
 }
 
 export default function MailPanel({ fa }) {
-  const t = translate(fa)
+  const ui = useSite()
+
+  const t = ui.t
   const [data, setData] = useState(null)
   const [draft, setDraft] = useState(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState('settings')
-  const [language, setLanguage] = useState(fa ? 'fa' : 'en')
+  const [language, setLanguage] = useState(ui.lang)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const seq = useRef(0)
@@ -398,7 +409,7 @@ export default function MailPanel({ fa }) {
             </h2>
             <small>
               {t('Admins with alerts selected', 'مدیران متقاضی اعلان')} ·{' '}
-              {data.adminCount.toLocaleString(fa ? 'fa' : 'en')}
+              {data.adminCount.toLocaleString(ui.format)}
             </small>
           </div>
         </div>

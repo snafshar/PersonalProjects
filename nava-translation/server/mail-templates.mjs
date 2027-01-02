@@ -1,3 +1,5 @@
+import { message, localeTag, siteCodes, isRtl, localeNumber, localized } from '../shared/locale.js'
+import { localNotice } from './mail-locales.mjs'
 // Each audience gets a headline and one next step. Keep customer-entered text,
 // payment details and document metadata in the authenticated application.
 const messages = {
@@ -687,7 +689,7 @@ export function renderMail({ kind, role, language, ref, origin, brand, certifica
     !mailKinds.includes(kind) ||
     !['customer', 'admin'].includes(role) ||
     !messages[kind][role] ||
-    !['en', 'fa'].includes(language) ||
+    !siteCodes.includes(language) ||
     (kind !== 'test' && (!Number.isSafeInteger(ref) || ref <= 0))
   ) {
     throw new TypeError('Invalid notification')
@@ -705,15 +707,17 @@ export function renderMail({ kind, role, language, ref, origin, brand, certifica
   }
   const fa = language === 'fa'
   const t = (en, ir) => (fa ? ir : en)
+  const copy = fa || language === 'en' ? null : localNotice(language, kind, role)
   const name =
     typeof brand === 'string' ? brand.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ').trim() : ''
   const sender = name && name.length <= 80 && !/[:@/]|\.\w/.test(name) ? name : t('Nava', 'نوا')
-  const [headline, body] = messages[kind][role][fa ? 1 : 0]
+  const [headline, body] = copy ? [copy.headline, copy.body] : messages[kind][role][fa ? 1 : 0]
   const ticket = kind.startsWith('ticket.')
   const proposal = kind.startsWith('proposal.')
   const payment = kind.startsWith('payment.') || kind === 'order.accepted'
-  const context =
-    kind === 'test'
+  const context = copy
+    ? copy.context
+    : kind === 'test'
       ? t('Email test', 'آزمایش ایمیل')
       : ticket
         ? t('Ticket', 'تیکت')
@@ -723,8 +727,8 @@ export function renderMail({ kind, role, language, ref, origin, brand, certifica
   const reference =
     kind === 'test'
       ? context
-      : context + t(' #', ' شماره ') + ref.toLocaleString(fa ? 'fa-IR' : 'en-US', { useGrouping: false })
-  const [path, action] =
+      : context + t(' #', ' شماره ') + ref.toLocaleString(localeNumber(language), { useGrouping: false })
+  const [path, defaultAction] =
     role === 'admin'
       ? ['admin', t('Open control panel', 'ورود به پنل مدیریت')]
       : ticket
@@ -734,28 +738,33 @@ export function renderMail({ kind, role, language, ref, origin, brand, certifica
           : payment
             ? ['payment/' + ref, t('View payment details', 'مشاهده جزئیات پرداخت')]
             : ['orders', t('View my orders', 'مشاهده سفارش‌های من')]
-  const href = site.origin + (fa ? '/fa' : '/') + '#account/' + path
+  const action = copy?.action ?? defaultAction
+  const href = site.origin + localized('/', language) + '#account/' + path
   const note =
     certificate && ['order.delivered', 'order.replaced'].includes(kind)
-      ? t(
-          'The Nava Certificate of Translation is available with the delivery.',
-          'گواهی ترجمه نوا همراه با ترجمه در دسترس است.',
-        )
+      ? copy
+        ? message(language, 'Includes a Nava Certificate of Translation')
+        : t(
+            'The Nava Certificate of Translation is available with the delivery.',
+            'گواهی ترجمه نوا همراه با ترجمه در دسترس است.',
+          )
       : ''
-  const safety = t(
-    'Never send passwords or payment information by email. You can change email preferences in Personal information.',
-    'هرگز رمز عبور یا اطلاعات پرداخت را با ایمیل نفرستید. تنظیمات ایمیل را می‌توانید در بخش «اطلاعات شخصی» تغییر دهید.',
-  )
+  const safety =
+    copy?.safety ??
+    t(
+      'Never send passwords or payment information by email. You can change email preferences in Personal information.',
+      'هرگز رمز عبور یا اطلاعات پرداخت را با ایمیل نفرستید. تنظیمات ایمیل را می‌توانید در بخش «اطلاعات شخصی» تغییر دهید.',
+    )
   const subject = [headline, reference, sender].join(' · ')
   const text = [sender, reference, headline, body, note, action, safety].filter(Boolean).join('\n\n')
-  const dir = fa ? 'rtl' : 'ltr'
+  const dir = isRtl(language) ? 'rtl' : 'ltr'
   const html = `<!doctype html>
-<html lang="${language}" dir="${dir}">
+<html lang="${localeTag(language)}" dir="${dir}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
 <body dir="${dir}" style="margin:0;background:#f6f8fd;color:#101f43;font-family:Arial,Tahoma,sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 10px">
 <table dir="${dir}" role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:#fff;border:1px solid #dfe5f1;border-radius:18px">
-<tr><td align="${fa ? 'right' : 'left'}" style="padding:26px 6%;overflow-wrap:anywhere">
+<tr><td align="${isRtl(language) ? 'right' : 'left'}" style="padding:26px 6%;overflow-wrap:anywhere">
 <div style="color:#315eea;font-size:22px;font-weight:bold" dir="auto">${escapeHtml(sender)}</div>
 <p style="color:#50617b;font-size:14px;margin:24px 0 8px">${escapeHtml(reference)}</p>
 <h1 style="font-size:23px;line-height:1.45;margin:0 0 14px">${escapeHtml(headline)}</h1>

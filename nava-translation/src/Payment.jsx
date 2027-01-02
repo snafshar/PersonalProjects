@@ -1,5 +1,5 @@
+import { useSite } from './Locale'
 import { RespondToOffer, awaitingQuote } from './Requote'
-import { pairLabel } from '../shared/languages'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   Ticket,
 } from 'lucide-react'
-import { planName } from '../shared/rates'
 import { orderBaseCents, paymentRoute } from '../shared/currency'
 import { CurrencyEstimate, LocalAmount, MethodName, RateTerms } from './Currency'
 import OrderTerms, { orderName } from './OrderTerms'
@@ -36,19 +35,20 @@ const copy = {
   reopened: ['Order reopened', 'سفارش دوباره باز شد'],
 }
 export function PaymentHistory({ events, fa }) {
+  const ui = useSite()
   if (!events?.length) return null
   return (
     <details className="payment-history">
       <summary>
         <History size={17} />
-        {fa ? 'سوابق پرداخت' : 'Payment history'}
+        {ui.t('Payment history', 'سوابق پرداخت')}
       </summary>
       <ol>
         {events.map(({ kind, createdAt, currency, amountMinor, rate, baseCurrency }, i) => (
           <li key={i}>
-            <span>{copy[kind]?.[fa ? 1 : 0] || kind}</span>
+            <span>{copy[kind] ? ui.t(...copy[kind]) : kind}</span>
             <time dateTime={createdAt}>
-              {new Date(createdAt).toLocaleString(fa ? 'fa-IR' : 'en-US', {
+              {new Date(createdAt).toLocaleString(ui.format, {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               })}
@@ -76,31 +76,29 @@ export function PaymentHistory({ events, fa }) {
   )
 }
 export function PaymentStatus({ item, fa }) {
-  if (item.paymentStatus === 'paid') return fa ? 'پرداخت شده' : 'Paid'
-  if (item.paymentStatus === 'refunded') return fa ? 'بازپرداخت شده' : 'Refunded'
-  if (item.status === 'cancelled') return fa ? 'لغو شده' : 'Cancelled'
+  const ui = useSite()
+  if (item.paymentStatus === 'paid') return ui.t('Paid', 'پرداخت شده')
+  if (item.paymentStatus === 'refunded') return ui.t('Refunded', 'بازپرداخت شده')
+  if (item.status === 'cancelled') return ui.t('Cancelled', 'لغو شده')
   if (item.offerStatus === 'pending')
-    return fa ? 'در انتظار تأیید برآورد جدید' : 'Estimate needs approval'
-  if (item.offerStatus === 'declined') return fa ? 'برآورد رد شد' : 'Estimate declined'
-  if (item.paymentReportedAt) return fa ? 'در حال بررسی پرداخت' : 'Payment under review'
-  if (item.paymentNote) return fa ? 'نیاز به پیگیری' : 'Action required'
+    return ui.t('Estimate needs approval', 'در انتظار تأیید برآورد جدید')
+  if (item.offerStatus === 'declined') return ui.t('Estimate declined', 'برآورد رد شد')
+  if (item.paymentReportedAt) return ui.t('Payment under review', 'در حال بررسی پرداخت')
+  if (item.paymentNote) return ui.t('Action required', 'نیاز به پیگیری')
   if (
     !item.paymentHost &&
     !item.paymentUrl &&
     item.paymentCurrency &&
     item.paymentCurrency !== item.baseCurrency
   )
-    return fa ? 'در انتظار اعلام مبلغ' : 'Awaiting local quote'
+    return ui.t('Awaiting local quote', 'در انتظار اعلام مبلغ')
   return item.paymentHost || item.paymentUrl
-    ? fa
-      ? 'در انتظار پرداخت'
-      : 'Awaiting payment'
-    : fa
-      ? 'در انتظار لینک'
-      : 'Awaiting link'
+    ? ui.t('Awaiting payment', 'در انتظار پرداخت')
+    : ui.t('Awaiting link', 'در انتظار لینک')
 }
 
 function LockedTerms({ item, fa }) {
+  const ui = useSite()
   const currency = item.paymentCurrency || 'USD'
   return (
     <>
@@ -123,15 +121,16 @@ function LockedTerms({ item, fa }) {
 }
 
 function RequestPayment({ data, fa, busy, run, ticket }) {
+  const ui = useSite()
   const { order: item, currencies, ticketId } = data
-  const t = (en, ir) => (fa ? ir : en)
+  const t = ui.t
   const currency = item.paymentCurrency
   function request() {
     run(() =>
       api('/orders/' + item.id + '/currency', {
         currency,
         revision: item.revision,
-        language: fa ? 'fa' : 'en',
+        language: ui.lang,
       }),
     )
   }
@@ -179,8 +178,9 @@ function RequestPayment({ data, fa, busy, run, ticket }) {
 }
 
 function PaymentActions({ data, fa, busy, run }) {
+  const ui = useSite()
   const { order: item, ticketId } = data
-  const t = (en, ir) => (fa ? ir : en)
+  const t = ui.t
   const [reference, setReference] = useState('')
   const [report, setReport] = useState(false)
   const settled = item.paymentStatus !== 'unpaid'
@@ -235,7 +235,7 @@ function PaymentActions({ data, fa, busy, run }) {
             )}
             {date && (
               <time dateTime={date}>
-                {new Date(date).toLocaleString(fa ? 'fa-IR' : 'en-US', {
+                {new Date(date).toLocaleString(ui.format, {
                   dateStyle: 'medium',
                   timeStyle: 'short',
                 })}
@@ -312,7 +312,13 @@ function PaymentActions({ data, fa, busy, run }) {
                         className="btn"
                         target="_blank"
                         rel="noopener noreferrer"
-                        href={'/api' + path + '/pay/' + item.revision}
+                        href={
+                          '/api' +
+                          path +
+                          '/pay/' +
+                          item.revision +
+                          (ui.expanded ? '?lang=' + ui.lang : '')
+                        }
                       >
                         {t('Pay now', 'پرداخت')}
                         <ExternalLink size={17} />
@@ -390,12 +396,13 @@ function PaymentActions({ data, fa, busy, run }) {
 }
 
 export default function Payment({ id, fa, settings, refresh }) {
+  const ui = useSite()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const sequence = useRef(0)
-  const t = (en, ir) => (fa ? ir : en)
+  const t = ui.t
   const item = data?.order
   const path = '/orders/' + id + '/payment'
   async function run(task, silent = false) {
@@ -433,7 +440,16 @@ export default function Payment({ id, fa, settings, refresh }) {
                 : e.status === 404
                   ? 'سفارش یافت نشد.'
                   : 'درخواست انجام نشد. اطلاعات را بررسی و دوباره تلاش کنید.'
-            : e.message,
+            : ui.error(
+                e,
+                e.status === 409
+                  ? 'Your order has changed. Please review it again.'
+                  : e.status === 404
+                    ? 'Order not found.'
+                    : e.status === 400 && item?.paymentHost
+                      ? 'Use the reference on your payment receipt. Never enter card numbers, security codes or passwords.'
+                      : undefined,
+              ),
         )
     } finally {
       if (!silent) {
@@ -480,24 +496,25 @@ export default function Payment({ id, fa, settings, refresh }) {
               <div className="pay-summary">
                 <b>
                   <FileText size={19} />
-                  <bdi>{orderName(item, fa)}</bdi>
+                  <bdi>{orderName(item, fa, ui)}</bdi>
                 </b>
                 <div>
                   {t('Languages', 'زبان‌ها')}
                   <b>
-                    <bdi>{pairLabel(item, fa)}</bdi>
+                    <bdi>{ui.pair(item)}</bdi>
                   </b>
                 </div>
                 <div>
                   {t('Plan', 'طرح')}
-                  <b>{planName(item.plan, fa)}</b>
+                  <b>{ui.plan(item.plan)}</b>
                 </div>
                 <div>
                   {t('Base price', 'مبلغ پایه سفارش')}
                   <strong dir="ltr">
                     <span>
-                      {item.baseCurrency === 'EUR' ? '€' : '$'}
-                      {item.price.toFixed(2)}
+                      {ui.expanded
+                        ? ui.money(item.price, item.baseCurrency)
+                        : (item.baseCurrency === 'EUR' ? '€' : '$') + item.price.toFixed(2)}
                     </span>{' '}
                     {item.baseCurrency}
                   </strong>

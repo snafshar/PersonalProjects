@@ -30,3 +30,100 @@
     display: none;
   }
 }
+
+.access-signin svg {
+  display: none;
+}
+.international .actions,
+.international .actions > button {
+  min-width: 0;
+}
+.international .actions > button {
+  line-height: 1.25;
+}
+.international .brand {
+  flex-shrink: 0;
+}
+.international nav a {
+  text-wrap: balance;
+}
+html:not(:lang(en), :lang(fa))
+  :is(
+    .hero h1 em,
+    .plan button,
+    .privacy,
+    .custom-link button,
+    .account-menu button,
+    .actions button,
+    .estimate .language-field,
+    .btn
+  ) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html:is(:lang(hi), :lang(zh), :lang(ja)) body .hero h1,
+html:is(:lang(hi), :lang(zh), :lang(ja)) body .hero h1 em {
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+.policy-summary {
+  line-height: 1.65;
+  color: var(--ink);
+}
+.policy-summary h2 {
+  margin: 1em 0 0.5em;
+  font-size: 1.38em;
+}
+.policy-summary p {
+  margin: 0 0 1em;
+}
+@media (min-width: 961px) and (max-width: 1240px) {
+  .international nav {
+    margin-inline-start: 0;
+    gap: 16px;
+  }
+  .international .actions {
+    gap: 12px;
+  }
+  .international .actions .locale {
+    padding-inline-end: 10px;
+  }
+  .international .btn.compact {
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 550px) {
+  .international .actions {
+    gap: 8px;
+  }
+  .international .actions .compact {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .international .actions .access-signin {
+    font-size: 13px;
+  }
+}
+@media (max-width: 440px) {
+  .international .actions .access-signin span {
+    display: none;
+  }
+  .international .access-signin svg {
+    display: inline;
+  }
+  .international .access-signin {
+    display: grid;
+    place-items: center;
+    min-width: 31px;
+    height: 40px;
+  }
+  .international .actions {
+    gap: 5px;
+  }
+  .international .actions .compact {
+    padding-inline: 10px;
+  }
+  .international .actions .menu-toggle {
+    min-width: 24px;
+  }
+}

@@ -51,8 +51,8 @@ body .hero h1 em {
   white-space: nowrap;
   letter-spacing: -0.06em;
 }
-body .hero:lang(fa) h1,
-body .hero:lang(fa) h1 em {
+body .hero:is(:lang(fa), :lang(ar)) h1,
+body .hero:is(:lang(fa), :lang(ar)) h1 em {
   letter-spacing: 0;
   line-height: 1.45;
   font-weight: 650;
@@ -287,7 +287,7 @@ body .section h2 {
   letter-spacing: -0.045em;
   font-weight: 510;
 }
-body .section h2:lang(fa) {
+body .section h2:is(:lang(fa), :lang(ar)) {
   letter-spacing: 0;
 }
 body .step-icon {
@@ -536,8 +536,8 @@ body .ai-note {
     display: block;
     white-space: normal;
   }
-  body .hero:lang(fa) h1,
-  body .hero:lang(fa) h1 em {
+  body .hero:is(:lang(fa), :lang(ar)) h1,
+  body .hero:is(:lang(fa), :lang(ar)) h1 em {
     font-size: clamp(32px, 7vw, 48px);
   }
   body .hero .tagline {

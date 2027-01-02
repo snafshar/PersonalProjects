@@ -1,3 +1,4 @@
+import { languageNames, siteCodes } from './interfaces.js'
 // Frozen at build time so browsers and the server agree even with different ICU versions.
 // Columns are language ID, English, Persian and local name. IDs use ISO 639 codes
 // and BCP 47 subtags with underscores to keep the legacy 'en-fa' format unambiguous.
@@ -395,12 +396,21 @@ const key = (value) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]/gu, '')
 const labels = new Map()
-for (const { code, en, fa, native } of languages) {
-  for (const name of [code, en, fa, native]) {
-    const id = key(name)
-    if (!labels.has(id)) labels.set(id, new Set())
-    labels.get(id).add(code)
+let ready = false
+// An unlisted request must not bypass the price or disabled flag by using
+// a translated catalogue name. Only build the alias index for this path.
+function loadAliases() {
+  if (ready) return
+  const readers = siteCodes.map(languageNames)
+  for (const { code, en, fa, native } of languages) {
+    for (const name of [code, en, fa, native, ...readers.map((read) => read(code))]) {
+      if (!name) continue
+      const id = key(name)
+      if (!labels.has(id)) labels.set(id, new Set())
+      labels.get(id).add(code)
+    }
   }
+  ready = true
 }
 function unlistedName(value) {
   if (
@@ -429,6 +439,7 @@ export function parsePair(input, settings = {}) {
       if (settings.allowUnlisted === false)
         throw new RangeError('Requests for unlisted languages are unavailable.')
       const name = unlistedName(value)
+      loadAliases()
       const aliases = labels.get(key(name))
       if (aliases && [...aliases].some((alias) => disabled.has(alias)))
         throw new RangeError('This language is unavailable.')

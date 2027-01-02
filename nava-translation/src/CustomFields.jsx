@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import { parseMinor } from '../shared/currency.js'
 import React, { useState } from 'react'
 
@@ -41,36 +42,40 @@ function budgetCents(text) {
   }
 }
 
-export function proposalInput(draft, fa, available) {
+export function proposalInput(draft, fa, available, ui) {
   const form = draft.custom || defaultFields
   const deadline = deadlineUTC(form.deadline, form.timeZone)
   const max = new Date()
   max.setUTCFullYear(max.getUTCFullYear() + 5)
   if (!deadline || Date.parse(deadline) <= Date.now() || Date.parse(deadline) > max.getTime())
     throw new Error(
-      fa
-        ? 'یک تاریخ و ساعت معتبر در پنج سال آینده انتخاب کنید.'
-        : 'Choose a valid time within the next five years.',
+      ui.t(
+        'Choose a valid time within the next five years.',
+        'یک تاریخ و ساعت معتبر در پنج سال آینده انتخاب کنید.',
+      ),
     )
   if (!form.scope.trim())
-    throw new Error(fa ? 'شرح پروژه را بنویسید.' : 'Describe the scope of your project.')
+    throw new Error(ui.t('Describe the scope of your project.', 'شرح پروژه را بنویسید.'))
   const domestic = draft.paymentCurrency === 'IRR'
-  const cents = domestic ? undefined : budgetCents(form.budget)
+  const cents = domestic
+    ? undefined
+    : budgetCents(/^\s*\d+,\d{1,2}\s*$/.test(form.budget) ? form.budget.replace(',', '.') : form.budget)
   let rials
   if (domestic && form.budgetRials?.trim()) {
     try {
       rials = parseMinor(form.budgetRials, 'IRR')
     } catch {
       throw new Error(
-        fa ? 'بودجه را به ریال و بدون اعشار وارد کنید.' : 'Enter a positive budget in whole rials.',
+        ui.t('Enter a positive budget in whole rials.', 'بودجه را به ریال و بدون اعشار وارد کنید.'),
       )
     }
   }
   if (cents === null)
     throw new Error(
-      fa
-        ? 'بودجه‌ای بین ۰٫۰۱ و ۱٬۰۰۰٬۰۰۰ یورو با حداکثر دو رقم اعشار وارد کنید.'
-        : 'Enter a budget from €0.01 to €1,000,000 with up to two decimal places.',
+      ui.t(
+        'Enter a budget from €0.01 to €1,000,000 with up to two decimal places.',
+        'بودجه‌ای بین ۰٫۰۱ و ۱٬۰۰۰٬۰۰۰ یورو با حداکثر دو رقم اعشار وارد کنید.',
+      ),
     )
   return {
     requestType: form.requestType,
@@ -98,6 +103,7 @@ const defaultFields = {
 }
 
 export default function CustomFields({ fa, draft, change, available }) {
+  const ui = useSite()
   const [zones] = useState(() => {
     const device = localZone()
     const list = Intl.supportedValuesOf?.('timeZone') || [
@@ -136,40 +142,39 @@ export default function CustomFields({ fa, draft, change, available }) {
     <>
       <div className="proposal-pair">
         <label className="field">
-          {fa ? 'نوع درخواست' : 'Request type'}
+          {ui.t('Request type', 'نوع درخواست')}
           <select {...bind('requestType')}>
-            <option value="urgent">{fa ? 'ترجمه فوری' : 'Urgent translation'}</option>
-            <option value="organization">{fa ? 'همکاری سازمانی' : 'Organization'}</option>
-            <option value="other">{fa ? 'سایر درخواست‌ها' : 'Other project'}</option>
+            <option value="urgent">{ui.t('Urgent translation', 'ترجمه فوری')}</option>
+            <option value="organization">{ui.t('Organization', 'همکاری سازمانی')}</option>
+            <option value="other">{ui.t('Other project', 'سایر درخواست‌ها')}</option>
           </select>
         </label>
         <label className="field">
-          {fa ? 'نام سازمان (اختیاری)' : 'Organization (optional)'}
+          {ui.t('Organization (optional)', 'نام سازمان (اختیاری)')}
           <input {...bind('organization')} autoComplete="organization" maxLength={160} dir="auto" />
         </label>
       </div>
       <label className="field">
-        {fa ? 'شرح پروژه' : 'Project scope'}
+        {ui.t('Project scope', 'شرح پروژه')}
         <textarea
           {...bind('scope')}
           dir="auto"
           rows={3}
           required
           maxLength={3000}
-          placeholder={
-            fa
-              ? 'نوع سند، حجم تقریبی کار و قالب مورد نیاز را بنویسید.'
-              : 'Describe the documents, approximate length and output format.'
-          }
+          placeholder={ui.t(
+            'Describe the documents, approximate length and output format.',
+            'نوع سند، حجم تقریبی کار و قالب مورد نیاز را بنویسید.',
+          )}
         />
       </label>
       <div className="proposal-pair">
         <label className="field">
-          {fa ? 'مهلت درخواستی (میلادی)' : 'Requested deadline'}
+          {ui.t('Requested deadline', 'مهلت درخواستی (میلادی)')}
           <input type="datetime-local" required dir="ltr" {...bind('deadline')} />
         </label>
         <label className="field">
-          {fa ? 'منطقه زمانی' : 'Time zone'}
+          {ui.t('Time zone', 'منطقه زمانی')}
           <select {...bind('timeZone')} dir="ltr" required>
             {zoneOptions}
           </select>
@@ -179,11 +184,13 @@ export default function CustomFields({ fa, draft, change, available }) {
         <small className="proposal-zone" role="status">
           {utc ? (
             <>
-              {fa ? 'معادل' : 'Equivalent to'}{' '}
+              {ui.t('Equivalent to', 'معادل')}{' '}
               <bdi dir="ltr">{utc.slice(0, 16).replace('T', ' ')} UTC</bdi>
             </>
           ) : fa ? (
             'این ساعت در منطقه زمانی انتخابی معتبر نیست.'
+          ) : ui.expanded ? (
+            ui.t('The selected time does not exist in this time zone.')
           ) : (
             'This local time does not exist in the selected time zone.'
           )}
@@ -193,7 +200,7 @@ export default function CustomFields({ fa, draft, change, available }) {
         <label className="field">
           {draft.paymentCurrency === 'IRR' ? (
             <>
-              {fa ? 'بودجه پیشنهادی به ریال (اختیاری)' : 'Budget in IRR (optional)'}
+              {ui.t('Budget in IRR (optional)', 'بودجه پیشنهادی به ریال (اختیاری)')}
               <input
                 dir="ltr"
                 {...bind('budgetRials')}
@@ -204,7 +211,7 @@ export default function CustomFields({ fa, draft, change, available }) {
             </>
           ) : (
             <>
-              {fa ? 'بودجه پیشنهادی به یورو (اختیاری)' : 'Budget in EUR (optional)'}
+              {ui.t('Budget in EUR (optional)', 'بودجه پیشنهادی به یورو (اختیاری)')}
               <input
                 dir="ltr"
                 {...bind('budget')}
@@ -223,20 +230,21 @@ export default function CustomFields({ fa, draft, change, available }) {
               checked={form.certificate}
               onChange={(e) => update('certificate', e.target.checked)}
             />
-            {fa ? 'گواهی ترجمه نوا می‌خواهم' : 'Request a Nava Certificate of Translation'}
+            {ui.t('Request a Nava Certificate of Translation', 'گواهی ترجمه نوا می‌خواهم')}
           </label>
         )}
       </div>
       {draft.paymentCurrency === 'IRR' && (
         <small className="proposal-zone">
-          {fa
-            ? 'بودجه را به ریال بنویسید. پیش از پرداخت، مبلغ نهایی به ریال اعلام می‌شود'
-            : 'Enter your budget in whole rials. Check the final amount before paying'}{' '}
+          {ui.t(
+            'Enter your budget in whole rials. Check the final amount before paying',
+            'بودجه را به ریال بنویسید. پیش از پرداخت، مبلغ نهایی به ریال اعلام می‌شود',
+          )}{' '}
           (<bdi>{draft.paymentCurrency}</bdi>).
         </small>
       )}
       <label className="field">
-        {fa ? 'توضیحات تکمیلی (اختیاری)' : 'Special instructions (optional)'}
+        {ui.t('Special instructions (optional)', 'توضیحات تکمیلی (اختیاری)')}
         <textarea
           rows={2}
           name="notes"

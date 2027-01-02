@@ -217,7 +217,7 @@
   margin-top: 4px;
   font-weight: 640;
 }
-.estimate-numbers strong:lang(fa) {
+.estimate-numbers strong:is(:lang(fa), :lang(ar)) {
   letter-spacing: 0;
 }
 .estimate-summary p {

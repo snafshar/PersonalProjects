@@ -1,4 +1,5 @@
-import { pairLabel } from '../shared/languages'
+import { siteLanguages, localeTag } from '../shared/locale'
+import { useSite } from './Locale'
 import { LocalAmount } from './Currency'
 import React, { useEffect, useState } from 'react'
 import {
@@ -16,7 +17,6 @@ import {
   Ticket,
   UserRound,
 } from 'lucide-react'
-import { planName } from '../shared/rates'
 import Proposals from './Proposals'
 import OrderTerms, { orderName } from './OrderTerms'
 import { api } from './api.js'
@@ -47,13 +47,15 @@ export default function Account({
   onCustom,
   ticketRoute,
 }) {
+  const ui = useSite()
   const [unread, setUnread] = useTicketCount(tab)
   const [proposalId, setProposalId] = useState(null)
   function openProposal(id) {
     setProposalId(id)
     go('proposals')
   }
-  const title = tabs.find(([key]) => key === tab)?.[fa ? 3 : 2]
+  const selected = tabs.find(([key]) => key === tab)
+  const title = selected && ui.t(selected[2], selected[3])
   return (
     <main className="account">
       <div className="account-layout">
@@ -65,7 +67,7 @@ export default function Account({
               <small dir="ltr">{user.email}</small>
             </div>
           </div>
-          <nav aria-label={fa ? 'حساب کاربری' : 'Account'}>
+          <nav aria-label={ui.t('Account', 'حساب کاربری')}>
             {tabs.map(([key, Icon, en, ir, shortEn, shortFa]) => (
               <button
                 key={key}
@@ -79,25 +81,29 @@ export default function Account({
                   key === 'tickets' && unread > 0
                     ? fa
                       ? unread.toLocaleString('fa-IR') + ' تیکت خوانده نشده'
-                      : unread + ' unread'
+                      : ui.expanded
+                        ? ui.t('Unread') + ' ' + unread.toLocaleString(ui.format)
+                        : unread + ' unread'
                     : undefined
                 }
               >
                 <Icon size={19} />
                 {key === 'tickets' && unread > 0 && (
                   <b className="account-unread" aria-hidden="true">
-                    {unread > 99 ? '99+' : unread.toLocaleString(fa ? 'fa-IR' : 'en')}
+                    {unread > 99
+                      ? (99).toLocaleString(ui.format) + '+'
+                      : unread.toLocaleString(ui.format)}
                   </b>
                 )}
-                <span>{fa ? ir : en}</span>
-                <span>{fa ? shortFa : shortEn}</span>
+                <span>{ui.t(en, ir)}</span>
+                <span>{ui.t(shortEn, shortFa)}</span>
               </button>
             ))}
           </nav>
           {Boolean(user.admin) && (
             <a className="admin-access" href="#account/admin">
               <Settings2 size={18} />
-              {fa ? 'پنل مدیریت' : 'Control panel'}
+              {ui.t('Control panel', 'پنل مدیریت')}
             </a>
           )}
         </aside>
@@ -125,6 +131,7 @@ export default function Account({
 }
 
 function Orders({ title, go, fa, openProposal }) {
+  const ui = useSite()
   const [records, setRecords] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -138,7 +145,7 @@ function Orders({ title, go, fa, openProposal }) {
         if (!cancelled) setRecords(data.orders)
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message)
+        if (!cancelled) setError(ui.error(err))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -148,7 +155,7 @@ function Orders({ title, go, fa, openProposal }) {
     }
   }, [loading])
 
-  const refresh = fa ? 'به‌روزرسانی' : 'Refresh'
+  const refresh = ui.t('Refresh', 'به‌روزرسانی')
   return (
     <>
       <div className="account-heading">
@@ -163,7 +170,7 @@ function Orders({ title, go, fa, openProposal }) {
           <RefreshCw size={17} />
         </button>
         <button className="btn" onClick={() => go('new')}>
-          <Plus size={17} /> {fa ? 'سفارش جدید' : 'New order'}
+          <Plus size={17} /> {ui.t('New order', 'سفارش جدید')}
         </button>
       </div>
       {error && (
@@ -171,17 +178,18 @@ function Orders({ title, go, fa, openProposal }) {
           {fa ? 'اطلاعات بارگذاری نشد. دوباره تلاش کنید.' : error}
         </p>
       )}
-      {loading && !records && <p role="status">{fa ? 'در حال بارگذاری…' : 'Loading…'}</p>}
+      {loading && !records && <p role="status">{ui.t('Loading…', 'در حال بارگذاری…')}</p>}
       {records?.length === 0 && (
         <div className="account-card account-empty">
           <span>
             <Files size={30} strokeWidth={1.6} />
           </span>
-          <h2>{fa ? 'هنوز سفارشی ندارید' : 'No orders yet'}</h2>
+          <h2>{ui.t('No orders yet', 'هنوز سفارشی ندارید')}</h2>
           <p>
-            {fa
-              ? 'برای شروع، یک سفارش جدید ایجاد و فایل خود را بارگذاری کنید.'
-              : 'Start a new order to upload your document and get a quote.'}
+            {ui.t(
+              'Start a new order to upload your document and get a quote.',
+              'برای شروع، یک سفارش جدید ایجاد و فایل خود را بارگذاری کنید.',
+            )}
           </p>
         </div>
       )}
@@ -198,7 +206,7 @@ function Orders({ title, go, fa, openProposal }) {
                 <FileText size={22} />
               </span>
               <span className="account-name">
-                <strong dir="auto">{orderName(item, fa)}</strong>
+                <strong dir="auto">{orderName(item, fa, ui)}</strong>
                 <small>
                   <bdi>#{item.id}</bdi> · <DateLabel value={item.createdAt} fa={fa} />
                 </small>
@@ -207,7 +215,7 @@ function Orders({ title, go, fa, openProposal }) {
                 {item.paymentCurrency !== item.baseCurrency && item.paymentMinor ? (
                   <LocalAmount item={item} fa={fa} />
                 ) : (
-                  item.price.toLocaleString('en-US', { style: 'currency', currency: item.baseCurrency })
+                  ui.money(item.price, item.baseCurrency)
                 )}
               </bdi>
               <Status
@@ -235,7 +243,8 @@ function Orders({ title, go, fa, openProposal }) {
 }
 
 function DateLabel({ value, fa, time = false }) {
-  const date = new Date(value).toLocaleString(fa ? 'fa-IR' : 'en-US', {
+  const ui = useSite()
+  const date = new Date(value).toLocaleString(ui.format, {
     dateStyle: 'medium',
     ...(time && { timeStyle: 'short' }),
   })
@@ -243,33 +252,35 @@ function DateLabel({ value, fa, time = false }) {
 }
 
 function Status({ status, fa }) {
+  const ui = useSite()
   const labels = {
-    paused: fa ? 'متوقف شده' : 'Paused',
-    accepted: fa ? 'پذیرفته شده' : 'Accepted',
-    submitted: fa ? 'ثبت شده' : 'Submitted',
-    in_progress: fa ? 'در حال ترجمه' : 'In progress',
-    completed: fa ? 'تکمیل شده' : 'Completed',
-    cancelled: fa ? 'لغو شده' : 'Cancelled',
+    paused: ui.t('Paused', 'متوقف شده'),
+    accepted: ui.t('Accepted', 'پذیرفته شده'),
+    submitted: ui.t('Submitted', 'ثبت شده'),
+    in_progress: ui.t('In progress', 'در حال ترجمه'),
+    completed: ui.t('Completed', 'تکمیل شده'),
+    cancelled: ui.t('Cancelled', 'لغو شده'),
   }
   return <span className={'account-status ' + status}>{labels[status]}</span>
 }
 
 function Order({ item, fa, openProposal }) {
+  const ui = useSite()
   return (
     <>
       <dl className="account-specs">
         <div>
-          <dt>{fa ? 'زبان ترجمه' : 'Translation'}</dt>
-          <dd>{pairLabel(item, fa)}</dd>
+          <dt>{ui.t('Translation', 'زبان ترجمه')}</dt>
+          <dd>{ui.pair(item)}</dd>
         </div>
         <div>
-          <dt>{fa ? 'طرح' : 'Plan'}</dt>
-          <dd>{planName(item.plan, fa)}</dd>
+          <dt>{ui.t('Plan', 'طرح')}</dt>
+          <dd>{ui.plan(item.plan)}</dd>
         </div>
         {item.words > 0 && (
           <div>
-            <dt>{fa ? 'تعداد کلمات' : 'Words'}</dt>
-            <dd>{item.words.toLocaleString(fa ? 'fa-IR' : 'en-US')}</dd>
+            <dt>{ui.t('Words', 'تعداد کلمات')}</dt>
+            <dd>{item.words.toLocaleString(ui.format)}</dd>
           </div>
         )}
       </dl>
@@ -278,28 +289,29 @@ function Order({ item, fa, openProposal }) {
         <div className="account-notes">
           <strong>
             {item.proposalId
-              ? fa
-                ? 'شرح سفارش و شرایط'
-                : 'Scope and terms'
-              : fa
-                ? 'یادداشت شما'
-                : 'Your notes'}
+              ? ui.t('Scope and terms', 'شرح سفارش و شرایط')
+              : ui.t('Your notes', 'یادداشت شما')}
           </strong>
           <p dir="auto">{item.notes}</p>
         </div>
       )}
       {item.paymentCurrency !== item.baseCurrency && (
         <p>
-          {fa ? 'قیمت پایه' : 'Base price'} ·{' '}
+          {ui.t('Base price', 'قیمت پایه')} ·{' '}
           <bdi dir="ltr">
-            {item.price.toFixed(2)} {item.baseCurrency}
+            {item.price.toLocaleString(ui.expanded ? ui.format : 'en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+              useGrouping: false,
+            })}{' '}
+            {item.baseCurrency}
           </bdi>{' '}
           ·{' '}
           {item.paymentMinor ? (
             <LocalAmount item={item} fa={fa} />
           ) : (
             <>
-              {fa ? 'ارز پرداخت' : 'Payment currency'} <bdi>{item.paymentCurrency}</bdi>
+              {ui.t('Payment currency', 'ارز پرداخت')} <bdi>{item.paymentCurrency}</bdi>
             </>
           )}
         </p>
@@ -309,21 +321,21 @@ function Order({ item, fa, openProposal }) {
           <PaymentStatus item={item} fa={fa} />
         </span>
         <a className="link" href={'#account/payment/' + item.id}>
-          {fa ? 'جزئیات پرداخت' : 'Payment details'}
+          {ui.t('Payment details', 'جزئیات پرداخت')}
         </a>
         <a className="link" href={'#account/tickets/new/' + item.id}>
-          <MessageSquareText size={16} /> {fa ? 'پشتیبانی سفارش' : 'Get order support'}
+          <MessageSquareText size={16} /> {ui.t('Get order support', 'پشتیبانی سفارش')}
         </a>
       </div>
       <div className="account-actions">
         {!!item.hasSource && (
           <a className="btn secondary" href={'/api/orders/' + item.id + '/file'} download>
-            <Download size={17} /> {fa ? 'دانلود فایل اصلی' : 'Download original'}
+            <Download size={17} /> {ui.t('Download original', 'دانلود فایل اصلی')}
           </a>
         )}
         {!item.purgedAt && item.deliveryName && (
           <a className="btn" href={'/api/orders/' + item.id + '/delivery'} download>
-            <Download size={17} /> {fa ? 'دانلود ترجمه' : 'Download translation'}
+            <Download size={17} /> {ui.t('Download translation', 'دانلود ترجمه')}
           </a>
         )}
       </div>
@@ -332,6 +344,7 @@ function Order({ item, fa, openProposal }) {
 }
 
 function Profile({ user, setUser, fa }) {
+  const ui = useSite()
   const [name, setName] = useState(user.name)
   const [mailLanguage, setMailLanguage] = useState(user.mailLanguage)
   const [emailAlerts, setEmailAlerts] = useState(!!user.emailAlerts)
@@ -351,7 +364,7 @@ function Profile({ user, setUser, fa }) {
       setPhone(response.user.phone)
       setSaved(true)
     } catch (err) {
-      setError(err.message)
+      setError(ui.error(err))
     } finally {
       setBusy(false)
     }
@@ -363,7 +376,7 @@ function Profile({ user, setUser, fa }) {
       onChange={() => setSaved(false)}
     >
       <label className="field">
-        {fa ? 'نام و نام خانوادگی' : 'Full name'}
+        {ui.t('Full name', 'نام و نام خانوادگی')}
         <input
           dir="auto"
           required
@@ -375,11 +388,11 @@ function Profile({ user, setUser, fa }) {
         />
       </label>
       <label className="field">
-        {fa ? 'ایمیل' : 'Email address'}
+        {ui.t('Email address', 'ایمیل')}
         <input dir="ltr" readOnly type="email" autoComplete="email" value={user.email} />
       </label>
       <label className="field">
-        {fa ? 'شماره تماس (اختیاری)' : 'Phone number (optional)'}
+        {ui.t('Phone number (optional)', 'شماره تماس (اختیاری)')}
         <input
           dir="ltr"
           type="tel"
@@ -391,15 +404,18 @@ function Profile({ user, setUser, fa }) {
         />
       </label>
       <label className="field">
-        {fa ? 'زبان ایمیل' : 'Email language'}
+        {ui.t('Email language', 'زبان ایمیل')}
         <select
           name="mailLanguage"
           disabled={busy}
           value={mailLanguage}
           onChange={(e) => setMailLanguage(e.target.value)}
         >
-          <option value="en">English</option>
-          <option value="fa">فارسی</option>
+          {Object.entries(siteLanguages).map(([code, label]) => (
+            <option key={code} value={code} lang={localeTag(code)} dir="auto">
+              {label}
+            </option>
+          ))}
         </select>
       </label>
       <label className="account-alerts">
@@ -410,9 +426,10 @@ function Profile({ user, setUser, fa }) {
           checked={emailAlerts}
           onChange={(e) => setEmailAlerts(e.target.checked)}
         />
-        {fa
-          ? 'در صورت فعال بودن سرویس ایمیل، تغییرات سفارش، پرداخت، درخواست سفارشی و تیکت را به من اطلاع دهید.'
-          : 'Email me about orders, payments, proposals and tickets when email notifications are available.'}
+        {ui.t(
+          'Email me about orders, payments, proposals and tickets when email notifications are available.',
+          'در صورت فعال بودن سرویس ایمیل، تغییرات سفارش، پرداخت، درخواست سفارشی و تیکت را به من اطلاع دهید.',
+        )}
       </label>
       {error && (
         <p className="account-error" role="alert">
@@ -421,11 +438,11 @@ function Profile({ user, setUser, fa }) {
       )}
       <div className="account-actions">
         <button className="btn" disabled={busy || !name.trim()}>
-          {busy ? (fa ? 'در حال ذخیره…' : 'Saving…') : fa ? 'ذخیره تغییرات' : 'Save changes'}
+          {busy ? ui.t('Saving…', 'در حال ذخیره…') : ui.t('Save changes', 'ذخیره تغییرات')}
         </button>
         {saved && (
           <span role="status">
-            <Check size={17} /> {fa ? 'تغییرات ذخیره شد' : 'Changes saved'}
+            <Check size={17} /> {ui.t('Changes saved', 'تغییرات ذخیره شد')}
           </span>
         )}
       </div>

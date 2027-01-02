@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import React from 'react'
 import { convertBase } from '../shared/currency'
 import './CurrencySettings.css'
@@ -28,11 +29,13 @@ export function changedCurrencies(before, after) {
 }
 
 function RateField({ code, value, fa, update }) {
+  const ui = useSite()
+
   const valid = validRate(code, value)
   return (
     <label className="field fx-rate">
       <span>
-        <bdi>{code}</bdi> {fa ? 'به ازای یک یورو' : 'per 1 EUR'}
+        <bdi>{code}</bdi> {ui.t('per 1 EUR', 'به ازای یک یورو')}
       </span>
       <input
         name={'fx-' + code}
@@ -41,15 +44,16 @@ function RateField({ code, value, fa, update }) {
         autoComplete="off"
         maxLength={64}
         value={value ?? ''}
-        placeholder={fa ? 'قیمت‌گذاری هر سفارش' : 'Quote per order'}
+        placeholder={ui.t('Quote per order', 'قیمت‌گذاری هر سفارش')}
         aria-invalid={!valid}
         onChange={(event) => update(code, cleanRate(event.target.value))}
       />
       {!valid && (
         <span className="error">
-          {fa
-            ? 'حداکثر ۱۲ رقم اعشار مجاز است. معادل یک یورو باید پس از گرد کردن مثبت و در محدوده پرداخت باشد.'
-            : 'Use up to 12 decimal places. One EUR must round to a positive amount within payment limits.'}
+          {ui.t(
+            'Use up to 12 decimal places. One EUR must round to a positive amount within payment limits.',
+            'حداکثر ۱۲ رقم اعشار مجاز است. معادل یک یورو باید پس از گرد کردن مثبت و در محدوده پرداخت باشد.',
+          )}
         </span>
       )}
     </label>
@@ -57,7 +61,9 @@ function RateField({ code, value, fa, update }) {
 }
 
 export default function CurrencySettings({ fa, currencies, onChange }) {
-  const t = (en, ir) => (fa ? ir : en)
+  const ui = useSite()
+
+  const t = ui.t
   const domestic = 'IRR' in currencies
 
   function update(code, value) {

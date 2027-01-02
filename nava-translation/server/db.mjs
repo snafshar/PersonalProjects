@@ -20,7 +20,7 @@ export const siteSettings = (db) =>
   JSON.parse(db.prepare('SELECT data FROM settings WHERE id=1').get().data)
 export const maxFileSize = 10 * 1024 * 1024
 export const userFields =
-  'id, name, email, phone, admin, consentVersion, consentAt, mailLanguage, emailAlerts'
+  'id, name, email, phone, admin, consentVersion, consentAt, COALESCE(preferredLocale,mailLanguage) AS mailLanguage, emailAlerts'
 export const orderFields =
   'id, userId, createdAt, fileName, direction, plan, notes, words, price, status, deliveryName, paymentStatus, paymentUrl, consentVersion, consentAt, estimatedHours, certificate, certificateId, certificateAt, hasSource, proposalId, revision, paymentReportedAt, paymentReport, paymentReference, paidAt, refundReference, refundedAt, paymentNote, paymentCurrency, paymentMethod, paymentMinor, paymentRate, acceptedAt, pausedAt, sourceName, targetName, purgedAt, baseCurrency, pricingSnapshot'
 
@@ -57,6 +57,9 @@ function migrate(db) {
     users: {
       ...consent,
       mailLanguage: "TEXT NOT NULL DEFAULT 'en' CHECK(mailLanguage IN ('en','fa'))",
+      // Keep the old constrained column readable by earlier releases. NULL means
+      // that the original English or Persian preference is authoritative.
+      preferredLocale: 'TEXT',
       emailAlerts: 'INTEGER NOT NULL DEFAULT 1 CHECK(emailAlerts IN (0,1))',
       admin: 'INTEGER NOT NULL DEFAULT 0 CHECK(admin IN (0, 1))',
       suspended: 'INTEGER NOT NULL DEFAULT 0 CHECK(suspended IN (0, 1))',

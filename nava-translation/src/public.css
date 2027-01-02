@@ -393,27 +393,27 @@
 .reading .service-links {
   padding-inline: 0;
 }
-.journal:lang(fa) :is(h1, h2, h3),
-.post-strip:lang(fa) :is(h2, h3) {
+.journal:is(:lang(fa), :lang(ar)) :is(h1, h2, h3),
+.post-strip:is(:lang(fa), :lang(ar)) :is(h2, h3) {
   font-family: 'Vazirmatn Variable';
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.48;
 }
-.journal:lang(fa) h1 {
+.journal:is(:lang(fa), :lang(ar)) h1 {
   font-size: clamp(32px, 4vw, 55px);
 }
-.journal:lang(fa) em {
+.journal:is(:lang(fa), :lang(ar)) em {
   font-style: normal;
   font-weight: 650;
 }
-.post-card.feature:lang(fa) h2 {
+.post-card.feature:is(:lang(fa), :lang(ar)) h2 {
   font-size: clamp(27px, 2.4vw, 35px);
 }
-.read-copy:lang(fa) {
+.read-copy:is(:lang(fa), :lang(ar)) {
   line-height: 2.1;
 }
-.read-copy:lang(fa) h2 {
+.read-copy:is(:lang(fa), :lang(ar)) h2 {
   font-size: 26px;
 }
 @media (max-width: 960px) {
@@ -496,7 +496,7 @@
   .footer-low {
     font-size: 12px;
   }
-  .post-strip:lang(fa) .post-section-head h2 {
+  .post-strip:is(:lang(fa), :lang(ar)) .post-section-head h2 {
     font-size: 22px;
   }
 }

@@ -252,3 +252,26 @@ test('only an exact unanswered legacy payment link request can become the active
   assert.equal(ticketThread(db, 8).orderId, 9)
   for (const id of [7, 9, 10]) assert.equal(ticketThread(db, id).orderId, null)
 })
+
+test('payment requests and automatic closing messages retain the original interface language', async (t) => {
+  const { customer, other, db } = await fixture(t)
+  await customer('tickets', { category: 'payment_link', language: 'xx', orderId: 1 }, 400)
+  for (const [code, script] of [
+    ['fr', /paiement/],
+    ['ja', /支払/],
+    ['ar', /دفع/],
+    ['de', /Zahlung/],
+    ['hi', /भुगतान/],
+  ]) {
+    const input = { category: 'payment_link', language: code, orderId: 1 }
+    const { ticket } = await customer('tickets', input, 201)
+    await other('tickets/' + ticket.id, undefined, 404)
+    assert.match(ticket.subject, script)
+    assert.match(ticket.messages[0].body, script)
+    assert.equal((await customer('tickets', { ...input, language: 'en' })).ticket.id, ticket.id)
+    write(db, () => resolveLinkRequests(db, 1, 3, 'assigned'))
+    const reply = (await customer('tickets/' + ticket.id)).ticket.messages.at(-1).body
+    assert.match(reply, script)
+    assert.doesNotMatch(reply, /https?:/)
+  }
+})

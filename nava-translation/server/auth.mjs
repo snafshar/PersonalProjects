@@ -1,3 +1,4 @@
+import { siteCodes } from '../shared/locale.js'
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { userFields, write } from './db.mjs'
@@ -53,6 +54,12 @@ export function setSession(db, req, res, userId) {
   )
 }
 
+// Never drop or rebuild users just to widen its original en/fa CHECK.
+export function mailPreference(language) {
+  if (!siteCodes.includes(language)) throw new TypeError('Unsupported email language.')
+  return language === 'en' || language === 'fa' ? [language, null] : ['en', language]
+}
+
 export async function register(
   db,
   name,
@@ -68,7 +75,7 @@ export async function register(
     validate?.()
     return db
       .prepare(
-        `INSERT INTO users (name, email, salt, passwordHash, consentVersion, consentAt,mailLanguage) VALUES (?, ?, ?, ?, ?, ?,?)
+        `INSERT INTO users (name, email, salt, passwordHash, consentVersion, consentAt,mailLanguage,preferredLocale) VALUES (?, ?, ?, ?, ?, ?,?,?)
     ON CONFLICT(email) DO NOTHING RETURNING ${userFields}`,
       )
       .get(
@@ -78,7 +85,7 @@ export async function register(
         passwordHash,
         consentVersion,
         consentVersion == null ? null : new Date().toISOString(),
-        mailLanguage,
+        ...mailPreference(mailLanguage),
       )
   })
 }

@@ -1,12 +1,20 @@
-# Nava 2.2
+# Nava 2.3
 
-Nava accepts document translation requests between any two languages. Its English and Persian interfaces support both reading directions. Customers can estimate price and turnaround before registration, order a fixed plan or request a Custom quote, download their files and exchange support messages. The language switch changes the interface and reading direction independently of the selected translation direction.
+Nava accepts document translation requests between any two languages. The default interface is English. The globe offers English, French, Italian, Spanish, Arabic, Russian, Simplified Chinese, Japanese, Hindi, Persian and German. Arabic and Persian use a right-to-left layout. Customers can estimate price and turnaround before registration, order a fixed plan or request a Custom quote, download their files and exchange support messages. The language switch changes the interface and reading direction independently of the selected translation direction.
 
 ![Nava homepage with the document estimate form between illustrations of Rome and Barcelona](docs/homepage.png)
 
 [Mobile homepage preview](docs/homepage-mobile.png)
 
-Staff manage translations through the bilingual control panel. Customers pay through a link assigned by staff to their specific order. Staff verify the transaction with the payment provider and update its status manually. Nava can send transactional email through your SMTP provider. It does not collect card data, transfer funds, issue refunds or generate translations.
+Staff manage translations through the same multilingual control panel. Customers pay through a link assigned by staff to their specific order. Staff verify the transaction with the payment provider and update its status manually. Nava can send transactional email through your SMTP provider. It does not collect card data, transfer funds, issue refunds or generate translations.
+
+## Interface, documents and billing
+
+The page URL selects the interface. The two document selectors start at Italian → Spanish on the homepage. The billing selector starts in euros. Select IRR only for a domestic order from Iran. The document language never determines residency or payment eligibility. Changes to the interface keep in-progress uploads, notes, language choices, payment preference and account location. Review consent again after a language change. An unfinished draft lives in that browser tab and is lost on a full reload.
+
+English and Persian remain the publishing languages of the article editor and the two editable policy sources. The nine additional About and rules translations come from [shared/policies](shared/policies). The server and consent dialog only use these when the displayed source exactly matches the shipped wording. A changed policy immediately falls back to the new source. The English rules remain available below each reference translation. Have counsel review the wording and translations before relying on them for a jurisdiction. Publish updates to the applicable signed text through Site settings so version history and new-consent checks stay intact.
+
+Interface copy lives in [shared/messages.js](shared/messages.js) and the separately loaded [staff dictionary](src/adminMessages.js). The order of translation columns is defined by `messageLocales`. Preserve placeholders when editing. Keep server-side authored payment replies, recovery emails and lifecycle messages in sync with interface changes. Persisted ticket messages, provider references and original customer content stay in their original language. The additive migration uses `users.preferredLocale` and `tickets.interfaceLocale` for new choices while retaining the previous English and Persian columns. Existing preferences and past documents are preserved.
 
 ## Language-based pricing
 
@@ -25,16 +33,16 @@ These are editable starting prices. For 1,000 Standard words, English to Persian
 
 ## Version 2
 
-- Choose a source and target by English, Persian or local name, or by language code. The [catalogue](shared/languages.js) includes 346 languages and variants. Customers can type an unlisted language or dialect on either side. **Site settings → Languages** controls the catalogue and unlisted requests. Check actual availability before committing to a job. Existing orders keep their languages if the selection later changes.
+- Search by the current interface language, English, Persian, native name or language code. The [catalogue](shared/languages.js) includes 346 languages and variants. Customers can type an unlisted language or dialect on either side. **Site settings → Languages** controls the catalogue and unlisted requests. Check actual availability before committing to a job. Existing orders keep their languages if the selection later changes.
 - The cream homepage pairs the two languages with illustrated postage stamps. There are 32 landmark illustrations, some shared by regional variants. Other languages get a globe stamp with their name and initial. Blog articles stay in the standalone journal.
 - Document counts use Unicode word segmentation. Changing the source after upload refreshes the count, price and time. The server independently checks the file and terms when the customer submits.
-- The bilingual rules explain that AI may be used for up to 100% of translation unless the customer limits or prohibits it in the notes. Read those instructions before accepting work or assigning a payment link. The ordering application does not send documents to an AI service. The translation team is responsible for respecting the agreed limits.
+- The rules explain that AI may be used for up to 100% of translation unless the customer limits or prohibits it in the notes. Read those instructions before accepting work or assigning a payment link. The ordering application does not send documents to an AI service. The translation team is responsible for respecting the agreed limits.
 - If the scope, AI limits or language pair change the estimate, use **Orders → Propose a different price or delivery time**. Enter the full revised price in the displayed base currency, hours and reason. Customers review the latest offer in **Payment details**. An open or declined revision pauses checkout. Acceptance records the current rules version and updates the total. Only then can staff assign a payment link. For Custom, agree on the scope and price in **Custom proposals**.
 - **Control panel → Database** supports record search, record creation, protected editing and deletion, scoped CSV downloads and encrypted recovery copies. See [data management and recovery](docs/database.md).
 
 ### Upgrading from a previous version
 
-The `nava-v1` and `nava-v2` tags preserve earlier releases. Before upgrading, stop writes and take a verified SQLite snapshot with the SQLite backup API or the CLI's `.backup` command. Keep it outside the repository and web root. Try the upgrade on a private copy first. Install dependencies, run the build, then start with the correct `DATA_DIR`. The migration checks foreign keys before committing, expands language storage, preserves user roles, existing orders and historical consent, and adds a new bilingual rules version. Review any customized copy and confirm site settings, administrator access, order history and file downloads before opening to traffic.
+The `nava-v1`, `nava-v2`, `nava-v2.1` and `nava-v2.2` tags preserve earlier releases. Before upgrading, stop writes and take a verified SQLite snapshot with the SQLite backup API or the CLI's `.backup` command. Keep it outside the repository and web root. Try the upgrade on a private copy first. Install dependencies, run the build, then start with the correct `DATA_DIR`. The migration checks foreign keys before committing, expands language storage, preserves user roles, existing orders and historical consent, and adds a new bilingual rules version. Review any customized copy and confirm site settings, administrator access, order history and file downloads before opening to traffic.
 
 To roll back, stop the service, preserve the current database separately, then use the previous release with a copy of the pre-upgrade snapshot in a clean data directory. Reconcile any activity after the snapshot, including provider transactions and payment links. Use a matching snapshot for the older version.
 
@@ -111,7 +119,7 @@ This integration supports one full payment and one full refund in the assigned c
 
 ### Email notifications
 
-The application starts with sending switched off. **Control panel → Email notifications** provides bilingual customer and staff previews before connection. No API keys or SMTP credentials are stored in the control panel. Configure the server privately through its environment or secret manager and restart it.
+The application starts with sending switched off. **Control panel → Email notifications** provides customer and staff previews in all eleven interface languages before connection. No API keys or SMTP credentials are stored in the control panel. Configure the server privately through its environment or secret manager and restart it.
 
 | Variable | Required configuration |
 | --- | --- |
@@ -142,14 +150,14 @@ The server normalizes both chat links, removes query strings and rejects sharing
 
 ### Search visibility and launch
 
-English pages start at `/` and their right-to-left Persian equivalents at `/fa`. Each has its own server-rendered title, description, canonical URL, language alternatives, structured data and social link preview. Public routes include `/english-to-persian`, `/persian-to-english`, `/blog`, `/blog/<slug>`, `/contact`, `/about` and `/rules`. Readers can browse published articles with JavaScript disabled. Signing in, ordering and sending a message require JavaScript.
+English starts at `/`. The additional interface paths are `/fr`, `/it`, `/es`, `/ar`, `/ru`, `/zh`, `/ja`, `/hi`, `/fa` and `/de`. Chinese pages declare `zh-Hans`. Home, About and Contact have localized server-rendered titles, descriptions, canonical URLs, language alternatives, structured data and social previews. The journal and legacy language guides retain the languages of the published articles. Extra interface variants of these pages and the reference translations of the rules have an English canonical URL and stay out of the index. Public routes include `/english-to-persian`, `/persian-to-english`, `/blog`, `/blog/<slug>`, `/contact`, `/about` and `/rules`. Readers can browse published articles with JavaScript disabled. Signing in, ordering and sending a message require JavaScript.
 
 1. Deploy the application at the root of a public HTTPS domain with a persistent data volume. Serve the Node app for page requests. The Vite output alone is a template. Preserve the public Host header through the reverse proxy and redirect alternative hosts and plain HTTP to the preferred HTTPS domain.
 2. In **Site settings → SEO**, save the public HTTPS address. Customize the English and Persian homepage titles and descriptions or keep the defaults. The article editor uses each translation's own title and description. Search engines may rewrite these snippets.
 3. Check `/robots.txt` and `/sitemap.xml` on the public domain. The production hostname must match the saved domain. An empty domain, local requests, preview hosts and mismatched hosts keep indexing disabled. API responses and missing pages are also excluded. Crawling controls are separate from sign-in and data access controls.
 4. To use Google Search Console's HTML tag method for a URL-prefix property, paste the public verification tag's content value into the SEO field and publish. Verify ownership in Search Console, submit `/sitemap.xml` and inspect representative English and Persian URLs. Recheck coverage and Core Web Vitals after launch. A sitemap helps discovery but cannot guarantee inclusion or ranking.
 
-The sitemap contains both language versions of each public page and published article. The latest 30 articles appear in `/feed.xml` and `/fa/feed.xml`. Publication updates HTML, search metadata, feeds and the sitemap together. The server compresses public text responses, supports conditional requests, and caches versioned assets. Use `node tests/cards.mjs` after a build to recapture the bundled social preview artwork in Chromium if its design changes, then rebuild and restart.
+The sitemap lists all eleven versions of Home, About and Contact, plus the English and Persian articles, rules and language guides. The latest 30 articles appear in `/feed.xml` and `/fa/feed.xml`. Publication updates HTML, search metadata, feeds and the sitemap together. The server compresses public text responses, supports conditional requests, and caches versioned assets. Use `node tests/cards.mjs` after a build to recapture the bundled social preview artwork in Chromium if its design changes, then rebuild and restart.
 
 ### Authentication and consent
 
@@ -212,7 +220,7 @@ npm test
 CHROMIUM=/usr/bin/chromium npm run test:browser
 ```
 
-The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The browser suite uses Playwright Core with an installed Chromium executable. It covers all five plans, Persian uploads, price and time changes, proposal review and acceptance, private certificates, CAPTCHA, consent, account access, payment link assignment, private checkout redirects, EUR, IRR and historical settlement test cases, payment verification, full refunds, simulated email delivery and retries, delivery, profile updates, ticket replies and reopening, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server. Additional scenarios cover bilingual language search, unlisted pairs, source changes, language availability, customer approval of revised charges, stale terms, database actions and protected downloads. Test mailers and example payment links keep the suite independent of external providers.
+The tests use isolated temporary databases. `npm test` rebuilds both bundles and checks the public HTML, metadata, feeds, sitemap, draft privacy, indexing rules, chat validation, access controls and server workflows. The locale tests check message completeness, placeholder consistency, translated policy matches, and alternate language links. The browser suite uses Playwright Core with an installed Chromium executable. It covers all five plans, Persian uploads, price and time changes, proposal review and acceptance, private certificates, CAPTCHA, consent, account access, payment link assignment, private checkout redirects, EUR, IRR and historical settlement test cases, payment verification, full refunds, simulated email delivery and retries, delivery, profile updates, ticket replies and reopening, publication of bilingual homepage changes, guest inquiries, inbox actions, direct chat links, article navigation with and without JavaScript and responsive RTL layouts. The browser test injects deterministic CAPTCHA digits only into its own server. Additional scenarios cover all eleven interfaces on mobile, language switches during checkout, localized payment tickets, multilingual language search, unlisted pairs, source changes, language availability, customer approval of revised charges, stale terms, database actions and protected downloads. Test mailers and example payment links keep the suite independent of external providers.
 
 ## Before accepting customer documents
 

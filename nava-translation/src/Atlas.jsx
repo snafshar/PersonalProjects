@@ -1,5 +1,6 @@
 import React from 'react'
-import { languages, languageName } from '../shared/languages'
+import { useSite } from './Locale'
+import { languages } from '../shared/languages'
 const landmarks = [
   'en en_gb',
   'fa fa_ir',
@@ -70,7 +71,7 @@ function BookGlobe({ code, name }) {
 }
 function Stamp({ source, code, custom, fa }) {
   const index = landmarks.findIndex((row) => row.split(' ').includes(code))
-  const title = languageName(code, fa, custom)
+  const title = useSite().language(code, custom)
   const caption = native.get(code) || title
   return (
     <div className={'postage ' + (source ? 'origin' : 'destination')} data-banner={code}>

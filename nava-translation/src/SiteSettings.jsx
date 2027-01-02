@@ -1,3 +1,4 @@
+import { useSite } from './Locale'
 import LanguagePricing from './LanguagePricing'
 import { LanguageSettings } from './Languages'
 import CurrencySettings, { CurrencyReview, changedCurrencies, validRate } from './CurrencySettings'
@@ -11,9 +12,7 @@ import './SiteSettings.css'
 import {
   fixedPlans as plans,
   allPlans,
-  planName,
   estimateFor,
-  duration,
   defaultLanguagePricing,
   validateLanguagePricing,
 } from '../shared/rates'
@@ -105,7 +104,9 @@ function validTiming({ minimumHours, wordsPerDay }) {
 }
 
 function PlanSettings({ fa, draft, update }) {
-  const t = (en, ir) => (fa ? ir : en)
+  const ui = useSite()
+
+  const t = ui.t
   function setTiming(id, field, value) {
     update('turnaround', { ...draft.turnaround, [id]: { ...draft.turnaround[id], [field]: value } })
   }
@@ -122,7 +123,7 @@ function PlanSettings({ fa, draft, update }) {
       </div>
       {allPlans.map((id) => {
         const custom = id === 'custom'
-        const label = planName(id, fa)
+        const label = ui.plan(id)
         const sample =
           !custom &&
           validTiming(draft.turnaround[id]) &&
@@ -206,7 +207,7 @@ function PlanSettings({ fa, draft, update }) {
                 {sample && (
                   <small>
                     {t('Base estimate for 2,000 words', 'برآورد پایه برای ۲٬۰۰۰ کلمه')} ·{' '}
-                    <bdi dir="ltr">€{sample.price.toFixed(2)}</bdi> · {duration(sample.hours, fa)}
+                    <bdi dir="ltr">€{sample.price.toFixed(2)}</bdi> · {ui.time(sample.hours)}
                   </small>
                 )}
               </>
@@ -219,15 +220,17 @@ function PlanSettings({ fa, draft, update }) {
 }
 
 function HomepagePreview({ draft, fa, language }) {
+  const ui = useSite()
+
   const [small, setSmall] = useState(false)
   const persian = language === 'Fa'
   return (
     <div className="site-sample">
       <div className="site-sample-toolbar">
-        <strong>{fa ? 'پیش‌نمایش صفحه اصلی' : 'Homepage preview'}</strong>
+        <strong>{ui.t('Homepage preview', 'پیش‌نمایش صفحه اصلی')}</strong>
         {[
-          [false, Monitor, fa ? 'رایانه' : 'Desktop'],
-          [true, Smartphone, fa ? 'موبایل' : 'Mobile'],
+          [false, Monitor, ui.t('Desktop', 'رایانه')],
+          [true, Smartphone, ui.t('Mobile', 'موبایل')],
         ].map(([value, Icon, title]) => (
           <button
             type="button"
@@ -284,6 +287,8 @@ function HomepagePreview({ draft, fa, language }) {
 }
 
 function HomepageCopy({ fa, language, draft, update }) {
+  const ui = useSite()
+
   const languageDir = language === 'Fa' ? 'rtl' : 'ltr'
   const questionInputs = useRef([])
   const followAdd = useRef(false)
@@ -305,7 +310,7 @@ function HomepageCopy({ fa, language, draft, update }) {
     function remove(index) {
       if (
         entries[index].some((s) => s.trim()) &&
-        !window.confirm(fa ? 'این پرسش از پیش‌نویس حذف شود؟' : 'Remove this question from the draft?')
+        !window.confirm(ui.t('Remove this question from the draft?', 'این پرسش از پیش‌نویس حذف شود؟'))
       )
         return
       update(
@@ -318,31 +323,27 @@ function HomepageCopy({ fa, language, draft, update }) {
         <div className="site-tools">
           <h2>
             {faq
-              ? fa
-                ? 'سؤالات متداول'
-                : 'Frequently asked questions'
-              : fa
-                ? 'مراحل سفارش'
-                : 'How it works'}
+              ? ui.t('Frequently asked questions', 'سؤالات متداول')
+              : ui.t('How it works', 'مراحل سفارش')}
           </h2>
           {faq && <span>{entries.length} / 12</span>}
         </div>
         {entries.map(([title, body], i) => {
-          const number = (i + 1).toLocaleString(fa ? 'fa' : 'en')
+          const number = (i + 1).toLocaleString(ui.format)
           return (
             <div className="site-copy-item" key={key + i}>
               <div className="site-tools">
                 <label htmlFor={'title-' + key + i}>
-                  {faq ? (fa ? 'پرسش ' : 'Question ') : fa ? 'عنوان مرحله ' : 'Step title '}
+                  {faq ? ui.t('Question ', 'پرسش ') : ui.t('Step title ', 'عنوان مرحله ')}
                   {number}
                 </label>
                 {faq && entries.length > 1 && (
                   <button
                     type="button"
-                    aria-label={(fa ? 'حذف پرسش ' : 'Remove question ') + number}
+                    aria-label={ui.t('Remove question ', 'حذف پرسش ') + number}
                     onClick={() => remove(i)}
                   >
-                    <Trash2 size={16} /> {fa ? 'حذف' : 'Remove'}
+                    <Trash2 size={16} /> {ui.t('Remove', 'حذف')}
                   </button>
                 )}
               </div>
@@ -363,7 +364,7 @@ function HomepageCopy({ fa, language, draft, update }) {
                 onChange={(event) => change(i, 0, event.target.value)}
               />
               <label className="field">
-                {faq ? (fa ? 'پاسخ ' : 'Answer ') : fa ? 'توضیح مرحله ' : 'Step description '}
+                {faq ? ui.t('Answer ', 'پاسخ ') : ui.t('Step description ', 'توضیح مرحله ')}
                 {number}
                 <textarea
                   required
@@ -388,7 +389,7 @@ function HomepageCopy({ fa, language, draft, update }) {
             }}
           >
             <Plus size={16} />
-            {fa ? 'افزودن پرسش' : 'Add question'}
+            {ui.t('Add question', 'افزودن پرسش')}
           </button>
         )}
       </div>
@@ -403,6 +404,8 @@ function HomepageCopy({ fa, language, draft, update }) {
 }
 
 function Confirm({ fa, close, publish, topics, version, before, after }) {
+  const ui = useSite()
+
   const panel = useRef(null)
   useEffect(() => {
     const el = panel.current
@@ -411,11 +414,12 @@ function Confirm({ fa, close, publish, topics, version, before, after }) {
   }, [])
   return (
     <dialog className="site-confirm" ref={panel} onCancel={close} aria-labelledby="confirm-title">
-      <h2 id="confirm-title">{fa ? 'تغییرات منتشر شوند؟' : 'Publish changes?'}</h2>
+      <h2 id="confirm-title">{ui.t('Publish changes?', 'تغییرات منتشر شوند؟')}</h2>
       <p>
-        {fa
-          ? 'تغییرات این بخش‌ها برای کاربران اعمال می‌شود.'
-          : 'These sections will update for visitors.'}
+        {ui.t(
+          'These sections will update for visitors.',
+          'تغییرات این بخش‌ها برای کاربران اعمال می‌شود.',
+        )}
       </p>
       <ul>
         {topics.map((title) => (
@@ -427,15 +431,17 @@ function Confirm({ fa, close, publish, topics, version, before, after }) {
         <p>
           {fa
             ? 'نسخه جدید قوانین برای ثبت نام و سفارش‌های جدید اعمال خواهد شد.'
-            : 'New sign-ups and orders will require acceptance of rules version ' + version + '.'}
+            : ui
+                .t('New sign-ups and orders will require acceptance of rules version {version}.')
+                .replace('{version}', version)}
         </p>
       )}
       <div>
         <button type="button" className="btn secondary" onClick={close}>
-          {fa ? 'انصراف' : 'Cancel'}
+          {ui.t('Cancel', 'انصراف')}
         </button>
         <button type="button" className="btn" onClick={publish}>
-          {fa ? 'انتشار' : 'Publish'}
+          {ui.t('Publish', 'انتشار')}
         </button>
       </div>
     </dialog>
@@ -443,6 +449,8 @@ function Confirm({ fa, close, publish, topics, version, before, after }) {
 }
 
 export default function SiteSettings({ settings, fa, history = [], save, onDirtyChange }) {
+  const ui = useSite()
+
   const [base, setBase] = useState(settings)
   const [draft, setDraft] = useState(() => edit(settings))
   const [tab, setTab] = useState('style')
@@ -461,29 +469,29 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
   const copyDirection = persian ? 'rtl' : 'ltr'
   const about = tab === 'about'
   const tabs = [
-    ['style', fa ? 'ظاهر' : 'Appearance', ['brand', 'tagline', 'banner', 'accent']],
-    ['homepage', fa ? 'محتوای صفحه اصلی' : 'Homepage content', ['steps', 'faq']],
+    ['style', ui.t('Appearance', 'ظاهر'), ['brand', 'tagline', 'banner', 'accent']],
+    ['homepage', ui.t('Homepage content', 'محتوای صفحه اصلی'), ['steps', 'faq']],
     [
       'service',
-      fa ? 'خدمات و قیمت' : 'Service & pricing',
+      ui.t('Service & pricing', 'خدمات و قیمت'),
       ['ordersOpen', 'signupOpen', 'showPrices', 'cents', 'turnaround', 'certificates'],
     ],
-    ['languages', fa ? 'زبان‌های ترجمه' : 'Languages', ['disabledLanguages', 'allowUnlisted']],
-    ['language-pricing', fa ? 'قیمت‌گذاری زبان‌ها' : 'Language pricing', ['languagePricing']],
-    ['currencies', fa ? 'ارزها' : 'Currencies', ['currencies']],
+    ['languages', ui.t('Languages', 'زبان‌های ترجمه'), ['disabledLanguages', 'allowUnlisted']],
+    ['language-pricing', ui.t('Language pricing', 'قیمت‌گذاری زبان‌ها'), ['languagePricing']],
+    ['currencies', ui.t('Currencies', 'ارزها'), ['currencies']],
     [
       'social',
-      fa ? 'راه‌های ارتباطی' : 'Social links',
+      ui.t('Social links', 'راه‌های ارتباطی'),
       ['whatsapp', 'telegram', 'instagram', 'contactEmail'],
     ],
-    ['seo', fa ? 'سئو' : 'SEO', ['siteUrl', 'siteTitle', 'siteDescription', 'searchVerification']],
-    ['about', fa ? 'درباره ما' : 'About us', ['about']],
-    ['rules', fa ? 'قوانین' : 'Website rules', ['rules']],
+    ['seo', ui.t('SEO', 'سئو'), ['siteUrl', 'siteTitle', 'siteDescription', 'searchVerification']],
+    ['about', ui.t('About us', 'درباره ما'), ['about']],
+    ['rules', ui.t('Website rules', 'قوانین'), ['rules']],
   ]
   const changedTitles = tabs
     .filter(([, , fields]) => fields.some((f) => Object.keys(patch).some((k) => k.startsWith(f))))
     .map(([, name]) => name)
-  const discard = fa ? 'تغییرات ذخیره نشده کنار گذاشته شود؟' : 'Discard your unpublished changes?'
+  const discard = ui.t('Discard your unpublished changes?', 'تغییرات ذخیره نشده کنار گذاشته شود؟')
   function reset(next) {
     setBase(next)
     setDraft(edit(next))
@@ -535,7 +543,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
         setTab(key.startsWith('rules') ? 'rules' : key.startsWith('about') ? 'about' : 'style')
         if (key !== 'brand') setLanguage(key.slice(-2))
         return setError(
-          fa ? 'فیلدهای الزامی را تکمیل کنید.' : 'Fill in the required text before publishing.',
+          ui.t('Fill in the required text before publishing.', 'فیلدهای الزامی را تکمیل کنید.'),
         )
       }
     }
@@ -548,15 +556,16 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
         setTab('homepage')
         setLanguage(key.slice(-2))
         return setError(
-          fa
-            ? 'عنوان و متن همه مراحل و پرسش‌ها را کامل کنید.'
-            : 'Complete all titles, descriptions, questions and answers before publishing.',
+          ui.t(
+            'Complete all titles, descriptions, questions and answers before publishing.',
+            'عنوان و متن همه مراحل و پرسش‌ها را کامل کنید.',
+          ),
         )
       }
     }
     if (!hex.test(draft.accent)) {
       setTab('style')
-      return setError(fa ? 'کد رنگ شش‌رقمی وارد کنید.' : 'Enter a color like #315eea.')
+      return setError(ui.t('Enter a color like #315eea.', 'کد رنگ شش‌رقمی وارد کنید.'))
     }
     if (
       plans.some((k) => {
@@ -571,31 +580,34 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
     ) {
       setTab('service')
       return setError(
-        fa
-          ? 'نرخ با دو رقم اعشار، از ۰٫۰۱ تا ۱۰۰۰ یورو وارد کنید.'
-          : 'Use EUR rates from €0.01 to €1,000 with up to two decimals.',
+        ui.t(
+          'Use EUR rates from €0.01 to €1,000 with up to two decimals.',
+          'نرخ با دو رقم اعشار، از ۰٫۰۱ تا ۱۰۰۰ یورو وارد کنید.',
+        ),
       )
     }
     if (plans.some((k) => !validTiming(draft.turnaround[k]))) {
       setTab('service')
       return setError(
-        fa
-          ? 'حداقل ساعت را بین ۱ و ۸۷۶۰ و ظرفیت روزانه را بین ۱ و ۱٬۰۰۰٬۰۰۰ کلمه به صورت عدد صحیح وارد کنید.'
-          : 'Enter whole numbers from 1 to 8,760 for minimum hours and 1 to 1,000,000 for daily word capacity.',
+        ui.t(
+          'Enter whole numbers from 1 to 8,760 for minimum hours and 1 to 1,000,000 for daily word capacity.',
+          'حداقل ساعت را بین ۱ و ۸۷۶۰ و ظرفیت روزانه را بین ۱ و ۱٬۰۰۰٬۰۰۰ کلمه به صورت عدد صحیح وارد کنید.',
+        ),
       )
     }
     try {
       validateLanguagePricing(draft.languagePricing)
     } catch (e) {
       setTab('language-pricing')
-      return setError(fa ? 'برای هر نرخ زبان یک عدد صحیح از ۲۵ تا ۵۰۰ وارد کنید.' : e.message)
+      return setError(fa ? 'برای هر نرخ زبان یک عدد صحیح از ۲۵ تا ۵۰۰ وارد کنید.' : ui.error(e))
     }
     if (Object.entries(draft.currencies).some(([code, rate]) => !validRate(code, rate))) {
       setTab('currencies')
       return setError(
-        fa
-          ? 'نرخ‌های مشخص‌شده را اصلاح کنید یا برای قیمت‌گذاری هر سفارش خالی بگذارید.'
-          : 'Correct the highlighted rates or clear them to quote per order.',
+        ui.t(
+          'Correct the highlighted rates or clear them to quote per order.',
+          'نرخ‌های مشخص‌شده را اصلاح کنید یا برای قیمت‌گذاری هر سفارش خالی بگذارید.',
+        ),
       )
     }
     setConfirming(true)
@@ -610,7 +622,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
       reset(latest)
       setSaved(true)
     } catch (e) {
-      setError(fa ? 'ذخیره انجام نشد. ورودی‌ها و به‌روز بودن نسخه را بررسی کنید.' : e.message)
+      setError(fa ? 'ذخیره انجام نشد. ورودی‌ها و به‌روز بودن نسخه را بررسی کنید.' : ui.error(e))
     } finally {
       setBusy(false)
     }
@@ -622,7 +634,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
       const { rules } = await api('/admin/rules/' + version)
       setPreview({ kind: 'rules', settings: { ...draft, ...rules, rulesVersion: version } })
     } catch (e) {
-      setError(fa ? 'بازیابی این نسخه ممکن نیست.' : e.message)
+      setError(fa ? 'بازیابی این نسخه ممکن نیست.' : ui.error(e))
     } finally {
       setLoading(false)
     }
@@ -632,7 +644,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
     return { value: draft[key], onChange: (e) => update(key, e.target.value) }
   }
   const languages = (
-    <div className="site-language" role="group" aria-label={fa ? 'زبان محتوا' : 'Content language'}>
+    <div className="site-language" role="group" aria-label={ui.t('Content language', 'زبان محتوا')}>
       {['En', 'Fa'].map((lang) => (
         <button
           type="button"
@@ -661,24 +673,24 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
           <div className="site-style">
             <div className="site-stack">
               <label className="field">
-                {fa ? 'نام برند' : 'Brand name'}
+                {ui.t('Brand name', 'نام برند')}
                 <input dir="auto" required maxLength={60} {...control('brand')} />
               </label>
               <div className="site-accent">
                 <label className="field">
-                  {fa ? 'رنگ اصلی' : 'Accent color'}
+                  {ui.t('Accent color', 'رنگ اصلی')}
                   <input dir="ltr" maxLength={7} required {...control('accent')} />
                 </label>
                 <input
                   type="color"
-                  aria-label={fa ? 'انتخاب رنگ' : 'Pick a color'}
+                  aria-label={ui.t('Pick a color', 'انتخاب رنگ')}
                   value={hex.test(draft.accent) ? draft.accent : '#315eea'}
                   onChange={(e) => update('accent', e.target.value)}
                 />
               </div>
               {languages}
               <label className="field">
-                {fa ? 'توضیح کوتاه' : 'Tagline'}
+                {ui.t('Tagline', 'توضیح کوتاه')}
                 <textarea
                   rows={2}
                   dir={copyDirection}
@@ -688,7 +700,7 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
                 />
               </label>
               <label className="field">
-                {fa ? 'اطلاعیه (اختیاری)' : 'Announcement (optional)'}
+                {ui.t('Announcement (optional)', 'اطلاعیه (اختیاری)')}
                 <textarea
                   rows={2}
                   dir={copyDirection}
@@ -710,9 +722,9 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
           <div className="site-stack">
             <PlanSettings {...{ fa, draft, update }} />
             {[
-              ['ordersOpen', fa ? 'پذیرش سفارش جدید' : 'Accept new orders'],
-              ['signupOpen', fa ? 'امکان ثبت نام' : 'Allow new registrations'],
-              ['showPrices', fa ? 'نمایش طرح‌ها در صفحه اصلی' : 'Show pricing on the homepage'],
+              ['ordersOpen', ui.t('Accept new orders', 'پذیرش سفارش جدید')],
+              ['signupOpen', ui.t('Allow new registrations', 'امکان ثبت نام')],
+              ['showPrices', ui.t('Show pricing on the homepage', 'نمایش طرح‌ها در صفحه اصلی')],
             ].map(([key, title]) => (
               <label key={key} className="site-switch">
                 {title}
@@ -737,27 +749,28 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
         )}
         {tab === 'seo' && (
           <div className="site-stack site-seo">
-            <h2>{fa ? 'نمایش در موتورهای جستجو' : 'Search appearance'}</h2>
+            <h2>{ui.t('Search appearance', 'نمایش در موتورهای جستجو')}</h2>
             <label className="field">
-              {fa ? 'نشانی عمومی سایت' : 'Public website URL'}
+              {ui.t('Public website URL', 'نشانی عمومی سایت')}
               <input dir="ltr" type="url" placeholder="https://example.com" {...control('siteUrl')} />
               <small>
-                {fa
-                  ? 'دامنه عمومی HTTPS را وارد کنید. تا آن زمان صفحات پیش‌نمایش از نمایه‌سازی خارج می‌مانند.'
-                  : 'Enter the public HTTPS domain after deployment. Only requests on that domain are eligible for indexing. Private previews stay excluded.'}
+                {ui.t(
+                  'Enter the public HTTPS domain after deployment. Only requests on that domain are eligible for indexing. Private previews stay excluded.',
+                  'دامنه عمومی HTTPS را وارد کنید. تا آن زمان صفحات پیش‌نمایش از نمایه‌سازی خارج می‌مانند.',
+                )}
               </small>
             </label>
             {languages}
             <label className="field">
-              {fa ? 'عنوان صفحه اصلی' : 'Homepage title'}
+              {ui.t('Homepage title', 'عنوان صفحه اصلی')}
               <input dir={copyDirection} maxLength={100} {...control('siteTitle' + language)} />
               <small>
                 {draft['siteTitle' + language].length} ·{' '}
-                {fa ? 'خالی برای عنوان خودکار' : 'Leave empty for the default title'}
+                {ui.t('Leave empty for the default title', 'خالی برای عنوان خودکار')}
               </small>
             </label>
             <label className="field">
-              {fa ? 'توضیح صفحه اصلی' : 'Homepage search description'}
+              {ui.t('Homepage search description', 'توضیح صفحه اصلی')}
               <textarea
                 dir={copyDirection}
                 maxLength={250}
@@ -766,17 +779,18 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
               />
               <small>
                 {draft['siteDescription' + language].length} ·{' '}
-                {fa ? 'خالی برای توضیحات خودکار' : 'Leave empty for the default description'}
+                {ui.t('Leave empty for the default description', 'خالی برای توضیحات خودکار')}
               </small>
             </label>
             <SearchPreview fa={fa} settings={draft} language={language} />
             <label className="field">
-              {fa ? 'کد تأیید گوگل' : 'Google Search Console verification token'}
+              {ui.t('Google Search Console verification token', 'کد تأیید گوگل')}
               <input dir="ltr" maxLength={160} {...control('searchVerification')} />
               <small>
-                {fa
-                  ? 'فقط مقدار محتوای تگ تأیید را وارد کنید.'
-                  : 'Use the public verification tag’s content value. Never enter an API key.'}
+                {ui.t(
+                  'Use the public verification tag’s content value. Never enter an API key.',
+                  'فقط مقدار محتوای تگ تأیید را وارد کنید.',
+                )}
               </small>
             </label>
             <p>
@@ -794,17 +808,18 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
         )}
         {tab === 'social' && (
           <div className="site-stack">
-            <h2>{fa ? 'راه‌های ارتباطی صفحه اصلی' : 'Homepage contact links'}</h2>
+            <h2>{ui.t('Homepage contact links', 'راه‌های ارتباطی صفحه اصلی')}</h2>
             <p>
-              {fa
-                ? 'شماره واتس‌اپ همراه با کد کشور و نام کاربری تلگرام را وارد کنید. گفت‌وگوهای بدون مقصد نمایش داده نمی‌شوند.'
-                : 'Use a WhatsApp number with country code and a Telegram username, or paste direct chat URLs. Blank chat destinations are hidden.'}
+              {ui.t(
+                'Use a WhatsApp number with country code and a Telegram username, or paste direct chat URLs. Blank chat destinations are hidden.',
+                'شماره واتس‌اپ همراه با کد کشور و نام کاربری تلگرام را وارد کنید. گفت‌وگوهای بدون مقصد نمایش داده نمی‌شوند.',
+              )}
             </p>
             {[
-              ['contactEmail', fa ? 'ایمیل عمومی' : 'Public contact email', 'hello@example.com'],
-              ['whatsapp', fa ? 'واتس‌اپ' : 'WhatsApp', 'https://wa.me/15550123456'],
-              ['telegram', fa ? 'تلگرام' : 'Telegram', 'https://t.me/username'],
-              ['instagram', fa ? 'اینستاگرام' : 'Instagram', 'https://www.instagram.com/username/'],
+              ['contactEmail', ui.t('Public contact email', 'ایمیل عمومی'), 'hello@example.com'],
+              ['whatsapp', ui.t('WhatsApp', 'واتس‌اپ'), 'https://wa.me/15550123456'],
+              ['telegram', ui.t('Telegram', 'تلگرام'), 'https://t.me/username'],
+              ['instagram', ui.t('Instagram', 'اینستاگرام'), 'https://www.instagram.com/username/'],
             ].map(([key, label, placeholder]) => (
               <label className="field" key={key}>
                 {label}
@@ -835,11 +850,11 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
                 }
               >
                 <Eye size={16} />
-                {fa ? 'پیش‌نمایش' : 'Preview'}
+                {ui.t('Preview', 'پیش‌نمایش')}
               </button>
             </div>
             <label className="field">
-              {about ? (fa ? 'درباره ما' : 'About us') : fa ? 'قوانین وب‌سایت' : 'Rules of the website'}
+              {about ? ui.t('About us', 'درباره ما') : ui.t('Rules of the website', 'قوانین وب‌سایت')}
               <textarea
                 rows={14}
                 dir={copyDirection}
@@ -849,13 +864,14 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
               />
             </label>
             <p>
-              {fa
-                ? 'عنوان‌ها را با ## و یک فاصله شروع کنید. بین بندها یک سطر خالی بگذارید.'
-                : 'Start headings with ## and a space. Separate paragraphs with a blank line.'}
+              {ui.t(
+                'Start headings with ## and a space. Separate paragraphs with a blank line.',
+                'عنوان‌ها را با ## و یک فاصله شروع کنید. بین بندها یک سطر خالی بگذارید.',
+              )}
             </p>
             {!about && history.length > 0 && (
               <div className="site-history">
-                <h2>{fa ? 'نسخه‌های منتشر شده' : 'Published versions'}</h2>
+                <h2>{ui.t('Published versions', 'نسخه‌های منتشر شده')}</h2>
                 {history.map(({ version, createdAt }) => (
                   <button
                     key={version}
@@ -864,8 +880,8 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
                     onClick={() => oldRules(version)}
                   >
                     <span>
-                      {fa ? 'نسخه ' : 'Version '}
-                      {version} · {new Date(createdAt).toLocaleDateString(fa ? 'fa-IR' : 'en-US')}
+                      {ui.t('Version ', 'نسخه ')}
+                      {version} · {new Date(createdAt).toLocaleDateString(ui.format)}
                     </span>
                     <Eye size={17} />
                   </button>
@@ -877,9 +893,10 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
       </fieldset>
       {conflict && (
         <p role="alert" className="error">
-          {fa
-            ? 'تنظیمات تغییر کرده است. قبل از ادامه پیش‌نویس خود را کپی کرده و نسخه جدید را بارگیری کنید.'
-            : 'Settings changed elsewhere. Copy your edits before reloading the latest version.'}
+          {ui.t(
+            'Settings changed elsewhere. Copy your edits before reloading the latest version.',
+            'تنظیمات تغییر کرده است. قبل از ادامه پیش‌نویس خود را کپی کرده و نسخه جدید را بارگیری کنید.',
+          )}
         </p>
       )}
       {error && (
@@ -892,10 +909,10 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
           {saved && (
             <>
               <Check size={17} />
-              {fa ? 'منتشر شد' : 'Published'}
+              {ui.t('Published', 'منتشر شد')}
             </>
           )}
-          {dirty && !saved && (fa ? 'تغییرات ذخیره نشده' : 'Unpublished changes')}
+          {dirty && !saved && ui.t('Unpublished changes', 'تغییرات ذخیره نشده')}
         </div>
         <button
           type="button"
@@ -905,10 +922,10 @@ export default function SiteSettings({ settings, fa, history = [], save, onDirty
             if (window.confirm(discard)) reset(settings)
           }}
         >
-          {conflict ? (fa ? 'بارگیری مجدد' : 'Reload') : fa ? 'انصراف' : 'Discard'}
+          {conflict ? ui.t('Reload', 'بارگیری مجدد') : ui.t('Discard', 'انصراف')}
         </button>
         <button className="btn" disabled={!dirty || busy || conflict}>
-          {busy ? (fa ? 'در حال انتشار…' : 'Publishing…') : fa ? 'مرور تغییرات' : 'Review changes'}
+          {busy ? ui.t('Publishing…', 'در حال انتشار…') : ui.t('Review changes', 'مرور تغییرات')}
         </button>
       </div>
       {preview && <Policy {...preview} fa={persian} close={() => setPreview(null)} />}

@@ -231,3 +231,21 @@ test('too many recovery attempts are rate limited before credential processing',
   for (let i = 0; i < 20; i++) await reset('wrong', 400)
   await reset('wrong', 429)
 })
+
+test('Registration saves the selected Arabic locale for both private recovery messages', async (t) => {
+  const { api, challenge, request, reset, messages } = await setup(t)
+  const input = { email, password, name: 'Reader', acceptedRules: true, consentVersion: 1 }
+  await api('signup', { ...input, mailLanguage: 'xy', ...(await challenge()) }, 400)
+  const { data } = await api('signup', { ...input, mailLanguage: 'ar', ...(await challenge()) }, 201)
+  assert.equal(data.user.mailLanguage, 'ar')
+  await request()
+  const code = codeOf(messages[0])
+  await reset(code)
+  assert.equal(messages.length, 2)
+  for (const message of messages) {
+    assert.match(message.html, /lang="ar" dir="rtl"/)
+    assert.match(message.html, /https:\/\/nava.example.org\/ar/)
+    assert.match(message.subject, /\p{Script=Arabic}/u)
+  }
+  assert.ok(!messages[1].text.includes(code))
+})

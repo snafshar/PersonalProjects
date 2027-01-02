@@ -1,21 +1,17 @@
-import { pairLabel } from '../shared/languages'
+import { useSite } from './Locale'
 import { parseMinor, decimalMinor, orderBaseCents, ratesForOrder } from '../shared/currency.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, ClipboardList, Download, Plus, RefreshCw } from 'lucide-react'
 import { api } from './api'
 import { Consent } from './Policies'
 import { CurrencyEstimate, MethodName, LocalAmount } from './Currency'
-import { duration } from '../shared/rates'
 import { timingNote } from './OrderTerms'
 import './Proposals.css'
 
-const translate = (fa) => (en, ir) => (fa ? ir : en)
-const money = (cents, currency) => (
-  <bdi dir="ltr">{(cents / 100).toLocaleString('en-US', { style: 'currency', currency })}</bdi>
-)
-const when = (value, fa, timeZone) => (
+const money = (ui, cents, currency) => <bdi dir="ltr">{ui.money(cents / 100, currency)}</bdi>
+const when = (value, ui, timeZone) => (
   <time dateTime={value}>
-    {new Date(value).toLocaleString(fa ? 'fa-IR' : 'en-US', {
+    {new Date(value).toLocaleString(ui.format, {
       dateStyle: 'medium',
       timeStyle: 'short',
       timeZone,
@@ -23,8 +19,16 @@ const when = (value, fa, timeZone) => (
   </time>
 )
 const proposalBase = (admin) => (admin ? '/admin' : '') + '/proposals'
-const quoteError = (err, fa) => {
-  if (!fa) return err.message
+const quoteError = (err, ui) => {
+  if (ui.lang !== 'fa')
+    return ui.error(
+      err,
+      err.status === 409
+        ? 'The terms changed. Review the latest estimate and rules.'
+        : err.status === 403
+          ? 'New orders are paused.'
+          : undefined,
+    )
   if (err.status === 409)
     return 'اطلاعات تغییر کرده است. درخواست‌ها را به‌روز و شرایط جدید را بررسی کنید.'
   if (err.status === 400) return 'اطلاعات درخواست را بررسی کنید.'
@@ -33,7 +37,8 @@ const quoteError = (err, fa) => {
 }
 
 function Review({ proposal: p, fa, save, settings, busy }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   const quoted = p.status === 'quoted'
   const certificateAvailable = !!(settings.certificates.custom || p.certificate || p.quoteCertificate)
   function submit(event) {
@@ -146,7 +151,8 @@ function Review({ proposal: p, fa, save, settings, busy }) {
 }
 
 function Quote({ proposal: p, fa, admin, settings, busy, save, openOrder }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   const [accepted, setAccepted] = useState(false)
   return (
     <div className="proposal-quote">
@@ -156,11 +162,11 @@ function Quote({ proposal: p, fa, admin, settings, busy, save, openOrder }) {
           <dt>
             {t('Total', 'مبلغ کل')} (<bdi>{p.baseCurrency}</bdi>)
           </dt>
-          <dd>{money(p.quoteCents, p.baseCurrency)}</dd>
+          <dd>{money(ui, p.quoteCents, p.baseCurrency)}</dd>
         </div>
         <div>
           <dt>{t('Estimated turnaround', 'زمان تقریبی تحویل')}</dt>
-          <dd>{duration(p.quoteHours, fa)}</dd>
+          <dd>{ui.time(p.quoteHours)}</dd>
         </div>
         <div>
           <dt>{t('Nava Certificate of Translation', 'گواهی ترجمه نوا')}</dt>
@@ -182,10 +188,10 @@ function Quote({ proposal: p, fa, admin, settings, busy, save, openOrder }) {
           {t('This quote excludes the requested certificate.', 'این پیشنهاد شامل گواهی درخواستی نیست.')}
         </strong>
       )}
-      <small>{timingNote(fa)}</small>
+      <small>{timingNote(fa, ui)}</small>
       {!!p.acceptedAt && (
         <small>
-          {t('Accepted on', 'تاریخ پذیرش')} {when(p.acceptedAt, fa)}
+          {t('Accepted on', 'تاریخ پذیرش')} {when(p.acceptedAt, ui)}
         </small>
       )}
       {p.status === 'accepted' ? (
@@ -237,7 +243,8 @@ function Quote({ proposal: p, fa, admin, settings, busy, save, openOrder }) {
 }
 
 function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, save, openOrder }) {
-  const t = translate(fa)
+  const ui = useSite()
+  const t = ui.t
   const user = customers?.[p.userId]
   return (
     <div className="proposal-details">
@@ -273,13 +280,13 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
         <div>
           <dt>{t('Translation', 'ترجمه')}</dt>
           <dd>
-            <bdi>{pairLabel(p, fa)}</bdi>
+            <bdi>{ui.pair(p)}</bdi>
           </dd>
         </div>
         <div>
           <dt>{t('Requested deadline', 'مهلت درخواستی')}</dt>
           <dd>
-            {when(p.deadline, fa, p.timeZone)} · <bdi>{p.timeZone}</bdi>
+            {when(p.deadline, ui, p.timeZone)} · <bdi>{p.timeZone}</bdi>
           </dd>
         </div>
         <div>
@@ -291,7 +298,7 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
             {p.budgetRials ? (
               <LocalAmount item={{ paymentCurrency: 'IRR', paymentMinor: p.budgetRials }} fa={fa} />
             ) : p.budgetCents ? (
-              money(p.budgetCents, p.baseCurrency)
+              money(ui, p.budgetCents, p.baseCurrency)
             ) : (
               t('Unspecified', 'مشخص نشده')
             )}
@@ -311,15 +318,15 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
           <div>
             <dt>{t('Standard estimate at submission', 'برآورد استاندارد هنگام ثبت')}</dt>
             <dd>
-              {money(orderBaseCents(p.referencePrice, p.baseCurrency), p.baseCurrency)} ·{' '}
-              {duration(p.referenceHours, fa)}
+              {money(ui, orderBaseCents(p.referencePrice, p.baseCurrency), p.baseCurrency)} ·{' '}
+              {ui.time(p.referenceHours)}
             </dd>
           </div>
         )}
         {p.fileName && (
           <div>
             <dt>
-              {t('Source document', 'فایل اصلی')} · {p.words.toLocaleString(fa ? 'fa' : 'en')}{' '}
+              {t('Source document', 'فایل اصلی')} · {p.words.toLocaleString(ui.format)}{' '}
               {t('words', 'کلمه')}
             </dt>
             <dd>
@@ -336,7 +343,7 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
             <dd>
               {p.consentAt ? (
                 <>
-                  <bdi>v{p.consentVersion}</bdi> · {when(p.consentAt, fa)}
+                  <bdi>v{p.consentVersion}</bdi> · {when(p.consentAt, ui)}
                 </>
               ) : p.acceptedAt ? (
                 t('See the accepted order', 'سفارش پذیرفته‌شده را ببینید')
@@ -401,6 +408,7 @@ export default function Proposals({
   onCustom,
   openOrder,
 }) {
+  const ui = useSite()
   const [items, setItems] = useState([])
   const [active, setActive] = useState(initialId)
   const initialRow = useRef(null)
@@ -416,7 +424,7 @@ export default function Proposals({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const t = translate(fa)
+  const t = ui.t
   const statuses = {
     pending: t('Pending review', 'در انتظار بررسی'),
     quoted: t('Quoted', 'پیشنهاد ارسال شد'),
@@ -437,7 +445,7 @@ export default function Proposals({
         if (current) setItems(data.proposals)
       })
       .catch((err) => {
-        if (current) setError(quoteError(err, fa))
+        if (current) setError(quoteError(err, ui))
       })
       .finally(() => {
         if (current) setLoading(false)
@@ -445,7 +453,7 @@ export default function Proposals({
     return () => {
       current = false
     }
-  }, [endpoint, loading, fa])
+  }, [endpoint, loading, ui.lang])
 
   async function save(p, payload) {
     if (busy || loading) return
@@ -468,7 +476,7 @@ export default function Proposals({
         )
       } else onAccepted(result.order)
     } catch (err) {
-      setError(quoteError(err, fa))
+      setError(quoteError(err, ui))
       if (!admin && err.status === 409) refresh()
     } finally {
       setBusy(false)
@@ -554,7 +562,7 @@ export default function Proposals({
                 <small>
                   <bdi>{who || p.organization || p.fileName}</bdi>
                   {(who || p.organization || p.fileName) && ' · '}
-                  {when(p.createdAt, fa)}
+                  {when(p.createdAt, ui)}
                 </small>
               </span>
               <span className={'proposal-state ' + p.status}>{statuses[p.status]}</span>
