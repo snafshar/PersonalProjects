@@ -1,3 +1,4 @@
+import { switchInterface } from './site-language.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -96,7 +97,7 @@ try {
   assert.equal(await frame.locator('html').getAttribute('dir'), 'ltr')
   assert.equal(await panel.locator('iframe').getAttribute('sandbox'), '')
   await layout(staff, 'preview-en')
-  await staff.locator('.locale').click()
+  await switchInterface(staff)
   await staff.setViewportSize({ width: 390, height: 830 })
   await panel.locator('[name=language]').selectOption('fa')
   await frame.getByText('لینک پرداخت شما آماده است').waitFor()

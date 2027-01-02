@@ -1,3 +1,4 @@
+import { createRecovery } from './recovery.mjs'
 import { ratesForOrder } from '../shared/currency.js'
 import { randomUUID, createHash } from 'node:crypto'
 import { audit, write, siteSettings } from './db.mjs'
@@ -127,8 +128,9 @@ const backoff = [60_000, 300_000, 1800_000, 7200_000]
 
 export function createMailService(
   db,
-  { mailer = createMailer(), origin = process.env.MAIL_SITE_URL, pollMs = 5000 } = {},
+  { mailer = createMailer(), origin = process.env.MAIL_SITE_URL, pollMs = 5000, adminEmails } = {},
 ) {
+  const recovery = createRecovery(db, { mailer, origin: siteOrigin(origin), adminEmails })
   function config() {
     const site = siteSettings(db)
     const url = siteOrigin(origin || site.siteUrl)
@@ -158,6 +160,7 @@ export function createMailService(
       .all()
     return {
       ...cfg,
+      recoveryConfigured: recovery.configured,
       ...preferences(db),
       kinds: mailKinds,
       counts,
@@ -328,7 +331,8 @@ export function createMailService(
     stopped = true
     clearInterval(timer)
     await working
+    await recovery.drain()
     mailer.close()
   }
-  return { start, stop, flush, api }
+  return { start, stop, flush, api, recovery }
 }

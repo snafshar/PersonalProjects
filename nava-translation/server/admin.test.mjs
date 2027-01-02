@@ -229,6 +229,8 @@ test('existing accounts, sessions and documents survive the upgrade without retr
     "INSERT INTO orders (userId,fileName,source,direction,plan,words,price,notes) VALUES (?,'sample.txt',?,'en-fa','standard',1,0.05,'')",
   ).run(id, Buffer.from('Hello'))
   db.exec(`
+    DROP TRIGGER clearRecovery;
+    DROP TABLE passwordResets;
     ALTER TABLE users DROP COLUMN consentAt;
     ALTER TABLE users DROP COLUMN consentVersion;
     ALTER TABLE users DROP COLUMN admin;

@@ -54,7 +54,18 @@ export function proposalInput(draft, fa, available) {
     )
   if (!form.scope.trim())
     throw new Error(fa ? 'شرح پروژه را بنویسید.' : 'Describe the scope of your project.')
-  const cents = budgetCents(form.budget)
+  const domestic = draft.paymentCurrency === 'IRR'
+  const cents = domestic ? undefined : budgetCents(form.budget)
+  let rials
+  if (domestic && form.budgetRials?.trim()) {
+    try {
+      rials = parseMinor(form.budgetRials, 'IRR')
+    } catch {
+      throw new Error(
+        fa ? 'بودجه را به ریال و بدون اعشار وارد کنید.' : 'Enter a positive budget in whole rials.',
+      )
+    }
+  }
   if (cents === null)
     throw new Error(
       fa
@@ -68,6 +79,7 @@ export function proposalInput(draft, fa, available) {
     deadline,
     timeZone: form.timeZone,
     budgetCents: cents,
+    budgetRials: rials,
     certificate: available && form.certificate,
   }
 }
@@ -81,6 +93,7 @@ const defaultFields = {
   scope: '',
   deadline: '',
   budget: '',
+  budgetRials: '',
   certificate: false,
 }
 
@@ -101,7 +114,11 @@ export default function CustomFields({ fa, draft, change, available }) {
   })
   const form = draft.custom || { ...defaultFields, timeZone: zones[0] }
   const update = (name, value) => change({ custom: { ...form, [name]: value } })
-  const bind = (name) => ({ name, value: form[name], onChange: (e) => update(name, e.target.value) })
+  const bind = (name) => ({
+    name,
+    value: form[name] ?? '',
+    onChange: (e) => update(name, e.target.value),
+  })
   const utc = React.useMemo(
     () => deadlineUTC(form.deadline, form.timeZone),
     [form.deadline, form.timeZone],
@@ -174,8 +191,29 @@ export default function CustomFields({ fa, draft, change, available }) {
       )}
       <div className="proposal-pair">
         <label className="field">
-          {fa ? 'بودجه پیشنهادی به یورو (اختیاری)' : 'Budget in EUR (optional)'}
-          <input dir="ltr" {...bind('budget')} inputMode="decimal" maxLength={10} placeholder="0.00" />
+          {draft.paymentCurrency === 'IRR' ? (
+            <>
+              {fa ? 'بودجه پیشنهادی به ریال (اختیاری)' : 'Budget in IRR (optional)'}
+              <input
+                dir="ltr"
+                {...bind('budgetRials')}
+                inputMode="numeric"
+                maxLength={16}
+                placeholder="0"
+              />
+            </>
+          ) : (
+            <>
+              {fa ? 'بودجه پیشنهادی به یورو (اختیاری)' : 'Budget in EUR (optional)'}
+              <input
+                dir="ltr"
+                {...bind('budget')}
+                inputMode="decimal"
+                maxLength={10}
+                placeholder="0.00"
+              />
+            </>
+          )}
         </label>
         {available && (
           <label className="proposal-certificate-request">
@@ -192,8 +230,8 @@ export default function CustomFields({ fa, draft, change, available }) {
       {draft.paymentCurrency === 'IRR' && (
         <small className="proposal-zone">
           {fa
-            ? 'بودجه و پیشنهاد نوا به یورو ثبت می‌شود. برای سفارش از ایران، پرداخت به ریال است'
-            : 'Budget and quote in euros. For orders from Iran, you pay in Iranian rials'}{' '}
+            ? 'بودجه را به ریال بنویسید. پیش از پرداخت، مبلغ نهایی به ریال اعلام می‌شود'
+            : 'Enter your budget in whole rials. Check the final amount before paying'}{' '}
           (<bdi>{draft.paymentCurrency}</bdi>).
         </small>
       )}

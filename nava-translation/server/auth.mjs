@@ -8,6 +8,11 @@ const hashToken = (token) => createHash('sha256').update(token).digest('hex')
 const hashPassword = (password, salt) =>
   deriveKey(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
 
+export async function passwordRecord(password) {
+  const salt = randomBytes(16)
+  return { salt, passwordHash: await hashPassword(password, salt) }
+}
+
 function currentSession(req) {
   const match = req.headers.cookie?.match(/(?:^|;\s*)nava_session=([\da-f]{64})(?:;|$)/)
   return match && hashToken(match[1])
@@ -57,8 +62,7 @@ export async function register(
   validate,
   mailLanguage = 'en',
 ) {
-  const salt = randomBytes(16)
-  const passwordHash = await hashPassword(password, salt)
+  const { salt, passwordHash } = await passwordRecord(password)
   // The policy may change during password hashing. Validate under the write lock.
   return write(db, () => {
     validate?.()
@@ -85,11 +89,18 @@ export async function authenticate(db, email, password) {
     .get(email)
   // Run scrypt even on an unknown address to avoid an obvious timing difference.
   const key = await hashPassword(password, account?.salt || randomBytes(16))
-  if (!account || !timingSafeEqual(key, account.passwordHash)) return null
-  // Re-read privileges after the asynchronous password derivation.
+  if (
+    !account ||
+    key.length !== account.passwordHash.length ||
+    !timingSafeEqual(key, account.passwordHash)
+  )
+    return null
+  // Recheck credentials and permissions in case a reset completed during scrypt.
   return (
     db
-      .prepare(`SELECT ${userFields} FROM users WHERE id = ? AND email = ? AND suspended = 0`)
-      .get(account.id, email) ?? null
+      .prepare(
+        `SELECT ${userFields} FROM users WHERE id = ? AND email = ? AND suspended = 0 AND passwordHash = ?`,
+      )
+      .get(account.id, email, account.passwordHash) ?? null
   )
 }

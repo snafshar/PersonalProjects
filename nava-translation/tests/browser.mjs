@@ -1,3 +1,4 @@
+import { switchInterface } from './site-language.mjs'
 import { openDatabase, write } from '../server/db.mjs'
 import { updateOrder } from '../server/payments.mjs'
 import { chromium } from 'playwright-core'
@@ -56,7 +57,7 @@ try {
   await link('Home').click()
   await page.waitForURL(origin + '/')
   await click('Swap languages')
-  assert.equal(await page.getByRole('button', { name: 'Source language' }).getAttribute('value'), 'fa')
+  assert.equal(await page.getByRole('button', { name: 'Source language' }).getAttribute('value'), 'es')
   await page.locator('input[type=file]').setInputFiles({
     name: 'نامه.txt',
     mimeType: 'text/plain',
@@ -108,7 +109,7 @@ try {
   await check('Submitted')
   assert.equal(await page.locator('.admin-access').count(), 0)
   await page.locator('.account-summary').click()
-  await check('Persian to English')
+  await check('Spanish to Italian')
   await check('Friendly tone')
   await check('€0.32')
   await capture('submitted')
@@ -168,13 +169,13 @@ try {
   await capture('admin-mobile')
   await page.setViewportSize({ width: 1366, height: 900 })
   await capture('admin')
-  await page.locator('.locale').click()
+  await switchInterface(page)
   await page.waitForSelector('html[dir=rtl]')
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await capture('admin-fa' + width)
   }
-  await page.locator('.locale').click()
+  await switchInterface(page)
   await page.waitForSelector('html[dir=ltr]')
   for (const section of [
     'Customers',
@@ -257,7 +258,7 @@ try {
   await chapter.click()
   assert.equal(await visitor.locator('article h2:target').textContent(), await chapter.textContent())
   await visitor.evaluate(() => history.replaceState(null, '', location.pathname))
-  await visitor.locator('.locale').click()
+  await switchInterface(visitor)
   await visitor.waitForURL(origin + '/fa' + slugPath)
   await visitor.locator('html[dir=rtl]').waitFor()
   await visitor.setViewportSize({ width: 320, height: 740 })
@@ -275,7 +276,7 @@ try {
     await visitor.locator('.contact-email').getAttribute('href'),
     'mailto:contact@example.org',
   )
-  await visitor.locator('.locale').click()
+  await switchInterface(visitor)
   await visitor.waitForURL(origin + '/contact')
   await visitor.setViewportSize({ width: 1366, height: 900 })
   const inquiry = visitor.locator('.contact-form')
@@ -300,7 +301,7 @@ try {
   await send.click()
   await visitor.getByRole('heading', { name: 'Message received' }).waitFor()
   await visitor.locator('header .brand').click()
-  await visitor.locator('.locale').click()
+  await switchInterface(visitor)
   await visitor.getByText('بارگذاری فایل', { exact: true }).waitFor()
   await visitor.close()
   // The article and direct links must also be readable without client JavaScript.
@@ -355,7 +356,7 @@ try {
   await capture('orders')
   await click('Profile')
   assert.equal(await page.getByLabel('Phone number').inputValue(), '+123456789')
-  await page.locator('.locale').click()
+  await switchInterface(page)
   await page.waitForSelector('html[dir=rtl]')
   await capture('profile')
   await page.locator('.account-menu button').nth(1).click()

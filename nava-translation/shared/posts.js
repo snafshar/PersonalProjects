@@ -1,5 +1,8 @@
+import { guides } from './guides.js'
+
 // Initial articles. After setup the editor and public site use the stored versions.
 export const posts = [
+  ...guides,
   {
     slug: 'prepare-persian-documents-for-english-translation',
     topicEn: 'Document preparation',

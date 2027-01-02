@@ -203,6 +203,12 @@ test('public URLs render unique bilingual HTML, canonical links, social metadata
       if (post) {
         const article = find('BlogPosting')
         assert.equal(article.headline, post['title' + key])
+        assert.ok(article.wordCount > 0)
+        assert.equal(article.isAccessibleForFree, true)
+        assert.equal(article.isPartOf.url, origin + (fa ? '/fa/blog' : '/blog'))
+        assert.ok(article.hasPart.length >= 1)
+        for (const section of article.hasPart)
+          assert.ok(text.includes('id="' + new URL(section.url).hash.slice(1) + '"'))
         assert.equal(article.description, post['description' + key])
         assert.equal(article.mainEntityOfPage['@id'], page['@id'])
         assert.ok(Date.parse(article.datePublished) <= Date.parse(article.dateModified))
@@ -257,7 +263,7 @@ test('saving settings updates cached home metadata, schema and safe hydration da
   )
   assert.equal(offers[3].priceSpecification.price, '0.16')
   assert.equal(offers[3].priceSpecification.priceCurrency, 'EUR')
-  await admin('settings', { languagePricing: { source: {}, target: {}, pairs: { 'en-fa': 125 } } })
+  await admin('settings', { languagePricing: { source: {}, target: {}, pairs: { 'it-es': 125 } } })
   const rates = structured((await get('/')).text)('WebPage').mainEntity.offers
   assert.equal(rates[0].priceSpecification.price, '0.0625')
   assert.equal(rates[3].priceSpecification.price, '0.20')

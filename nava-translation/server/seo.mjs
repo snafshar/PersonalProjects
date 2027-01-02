@@ -1,3 +1,4 @@
+import { customerFaq } from '../shared/home.js'
 import { initialPair, pairLabel } from '../shared/languages.js'
 import { allPlans, planName, priceDetails } from '../shared/rates.js'
 import {
@@ -10,7 +11,7 @@ import {
   coverIndex,
 } from '../shared/routes.js'
 import { getSettings } from './admin.mjs'
-import { getPublished } from './blog.mjs'
+import { getPublished, relatedArticles } from './blog.mjs'
 import { render } from '../ssr-build/render.js'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -166,6 +167,24 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
       url,
       image,
       articleSection: post['topic' + key],
+      wordCount: post['body' + key]
+        .trim()
+        .split(/\s+/u)
+        .filter((word) => word !== '##').length,
+      isAccessibleForFree: true,
+      isPartOf: {
+        '@type': 'Blog',
+        url: origin + localized('/blog', fa),
+        name: pages['/blog'][fa ? 1 : 0],
+      },
+      hasPart: post['body' + key]
+        .trim()
+        .split(/\r?\n\s*\r?\n/)
+        .flatMap((part, index) =>
+          part.startsWith('## ')
+            ? [{ '@type': 'WebPageElement', name: part.slice(3), url: url + '#section-' + index }]
+            : [],
+        ),
       inLanguage: lang,
       mainEntityOfPage: { '@id': page['@id'] },
       author: org,
@@ -221,7 +240,7 @@ function schema({ settings, fa, route, posts, post }, origin, url, title, descri
         '@type': 'FAQPage',
         '@id': url + '#faq',
         inLanguage: lang,
-        mainEntity: settings['faq' + key].map(([q, a]) => ({
+        mainEntity: customerFaq(settings, fa).map(([q, a]) => ({
           '@type': 'Question',
           name: q,
           acceptedAnswer: { '@type': 'Answer', text: a },
@@ -438,10 +457,12 @@ export function createPublicPages(db, dist) {
     else {
       const article = route.startsWith('/blog/') ? posts.find((p) => postPath(p) === route) : null
       const exists = publicPaths.includes(route) || !!article
-      const showPosts = route.includes('-to-') || article || route === '/blog'
-      const list = showPosts
-        ? posts.filter((p) => p !== article).slice(0, route === '/blog' ? undefined : 3)
-        : []
+      const list =
+        route === '/blog'
+          ? posts
+          : article || route.includes('-to-')
+            ? relatedArticles(posts, article)
+            : []
       const data = {
         settings,
         route: exists ? route : '/404',

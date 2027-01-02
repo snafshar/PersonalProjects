@@ -1,3 +1,4 @@
+import { switchInterface } from './site-language.mjs'
 // The server, database, users, downloads and browser context are disposable.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -186,7 +187,7 @@ try {
   await save('revoke 2')
   await summary('Account #2').waitFor({ state: 'hidden' })
   assert.equal((await buyer.request.get(url + '/api/orders/1/payment')).status(), 401)
-  await staff.locator('.locale').click()
+  await switchInterface(staff)
   await staff.locator('html[dir=rtl]').waitFor()
   await panel.getByText('رکوردها و پشتیبان‌گیری').waitFor()
   await layout()

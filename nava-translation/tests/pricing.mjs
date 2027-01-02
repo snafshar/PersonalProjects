@@ -1,3 +1,4 @@
+import { switchInterface } from './site-language.mjs'
 // An isolated customer and coordinator use the same order. No email or provider
 // is contacted. Session setup follows tests/currencies.mjs.
 import { chromium } from 'playwright-core'
@@ -103,7 +104,7 @@ try {
   assert.equal(JSON.parse(order().pricingSnapshot).pairPercent, 135)
   await buyer.goto(url, { waitUntil: 'networkidle' })
   await text(standard, '€0.0675')
-  await text(buyer.locator('.plan-languages'), 'English to Persian')
+  await text(buyer.locator('.plan-languages'), 'Italian to Spanish')
   await upload()
   await text(summary, '€6.75')
   await click(estimate, 'Swap languages')
@@ -117,8 +118,8 @@ try {
   await text(summary, '€7.20')
   await text(standard, '€0.072')
   await buyer.setViewportSize(mobile)
-  await buyer.locator('.locale').click()
-  await text(buyer.locator('.plan-languages'), 'انگلیسی به ژاپنی')
+  await switchInterface(buyer)
+  await text(buyer.locator('.plan-languages'), 'ایتالیایی به ژاپنی')
   await text(summary, '€7.20')
   await estimate.scrollIntoViewIfNeeded()
   await layout(buyer, 'customer-fa')
@@ -126,7 +127,7 @@ try {
   await text(controls, '€66.00')
   await publish()
   await staff.setViewportSize(mobile)
-  await staff.locator('.locale').click()
+  await switchInterface(staff)
   await controls.locator('[name=sourcePercent]').scrollIntoViewIfNeeded()
   await layout(staff, 'admin-fa')
   await buyer.goto(url, { waitUntil: 'networkidle' })

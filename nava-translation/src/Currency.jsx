@@ -4,7 +4,7 @@ import './Currency.css'
 
 const euroOnly = { EUR: '1' }
 
-// Customers declare where the order is placed. Neither the interface nor
+// The selected currency sets the payment route. Neither the interface nor
 // the language of a document determines its settlement currency.
 export function CurrencySelect({
   value = 'EUR',
@@ -21,8 +21,8 @@ export function CurrencySelect({
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
-      <option value="EUR">{fa ? 'خارج از ایران · یورو (EUR)' : 'Outside Iran · Euro (EUR)'}</option>
-      <option value="IRR">{fa ? 'ایران · ریال (IRR)' : 'Iran · Rial (IRR)'}</option>
+      <option value="EUR">{fa ? 'یورو (EUR)' : 'Euro (EUR)'}</option>
+      <option value="IRR">{fa ? 'ریال ایران (IRR)' : 'Iranian rial (IRR)'}</option>
     </select>
   )
 }
@@ -94,6 +94,7 @@ export function CurrencyEstimate({
   baseCents,
   fa,
   baseCurrency = 'EUR',
+  showTotal = true,
 }) {
   if (!currency || currency === baseCurrency) return null
   const enabled = Object.hasOwn(currencies, currency)
@@ -101,7 +102,7 @@ export function CurrencyEstimate({
   const minor = estimatedMinor(baseCents, currency, rate, baseCurrency)
   return (
     <div className="currency-estimate" aria-live="polite">
-      {minor && (
+      {minor && showTotal && (
         <div className="currency-preview">
           {fa ? 'برآورد به ارز انتخابی' : 'Local estimate'}
           <Amount currency={currency} minor={minor} fa={fa} />
@@ -139,19 +140,19 @@ export function CurrencyPreference({ value = 'EUR', onChange, currencies, baseCe
   return (
     <div className="currency-preference">
       <label className="field">
-        {fa ? 'محل ثبت سفارش' : 'Ordering from'}
+        {fa ? 'ارز پرداخت' : 'Payment currency'}
         <CurrencySelect {...{ value, onChange, fa, disabled }} />
       </label>
       <div className="currency-hint" aria-live="polite">
         {value === 'IRR'
           ? fa
-            ? 'پرداخت داخلی با کارت بانکی ایران و به ریال، در صورت دسترسی به درگاه. هر ۱۰ ریال برابر با ۱ تومان است.'
-            : 'Domestic payment in rials with an Iranian bank card, subject to provider availability. 10 rials equal 1 toman.'
+            ? 'فقط برای سفارش‌های داخل ایران، در صورت دسترسی به درگاه با کارت بانکی ایرانی پرداخت کنید. هر ۱۰ ریال برابر با ۱ تومان است.'
+            : 'For orders from Iran only. Pay with a domestic bank card where available. 10 rials equal 1 toman.'
           : fa
-            ? 'پرداخت سفارش‌های خارج از ایران به یورو است.'
-            : 'Orders from outside Iran are payable in euros.'}
+            ? 'لینک پرداخت سفارش شما به یورو خواهد بود.'
+            : 'Your order’s payment link will be in euros.'}
       </div>
-      <CurrencyEstimate {...{ currency: value, currencies, baseCents, fa }} />
+      <CurrencyEstimate {...{ currency: value, currencies, baseCents, fa, showTotal: false }} />
     </div>
   )
 }

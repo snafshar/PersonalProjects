@@ -65,3 +65,20 @@
   border-radius: 10px;
   padding: 10px 13px;
 }
+.estimate-numbers .domestic-price {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.domestic-price .local-amount {
+  color: inherit;
+  font-size: inherit;
+  gap: 2px 6px;
+}
+details.estimate-arithmetic summary {
+  cursor: pointer;
+  color: var(--blue);
+  width: fit-content;
+}
+details.estimate-arithmetic[open] summary {
+  margin-bottom: 6px;
+}

@@ -47,7 +47,7 @@ const tables = new Map(
    refundReference,paymentReportedAt,paymentNote,proposalId,consentAt,consentVersion,certificate,certificateId,
    certificateAt,hasSource,deliveryName,acceptedAt,pausedAt,purgedAt,revision`,
     proposals: `id,userId,staffOrigin,requestType,status,createdAt,organization,scope,direction,sourceName,targetName,
-   deadline,timeZone,budgetCents,baseCurrency,paymentCurrency,priorPaymentCurrency,certificate,notes,fileName,words,referencePrice,referenceHours,
+   deadline,timeZone,budgetCents,budgetRials,baseCurrency,paymentCurrency,priorPaymentCurrency,certificate,notes,fileName,words,referencePrice,referenceHours,
    consentVersion,consentAt,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewerId,reviewedAt,acceptedAt,revision`,
     tickets:
       'id,userId,subject,status,orderId,priority,category,language,createdAt,updatedAt,revision,customerUnread,adminUnread',

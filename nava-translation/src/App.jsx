@@ -2,7 +2,8 @@ import React, { useState, useEffect, useLayoutEffect } from 'react'
 import { localized } from '../shared/routes'
 import { Footer, PublicPage } from './PublicPages'
 import Contact from './Contact'
-import { Globe, Menu, X, LogOut, UserRound } from 'lucide-react'
+import SiteLanguage from './SiteLanguage'
+import { Menu, X, LogOut, UserRound } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/source-serif-4/standard.css'
 import '@fontsource-variable/source-serif-4/standard-italic.css'
@@ -52,15 +53,13 @@ function Header({ fa, toggle, user, dashboard, open, signout, settings, route })
           </nav>
         )}
         <div className="actions">
-          <button
-            className="locale"
-            aria-label={fa ? 'Switch to English' : 'تغییر زبان به فارسی'}
-            lang={fa ? 'en' : 'fa'}
-            onClick={toggle}
-          >
-            <Globe size={18} />
-            {fa ? 'English' : 'فارسی'}
-          </button>
+          <SiteLanguage
+            locale={fa ? 'fa' : 'en'}
+            onChange={(code) => {
+              setMenu(false)
+              toggle(code)
+            }}
+          />
           {dashboard ? (
             <button className="logout" onClick={signout}>
               <LogOut size={18} />
@@ -123,11 +122,11 @@ export default function App({ initial }) {
   const [user, setUser] = useState(undefined)
   const [draft, setDraft] = useState(() => ({
     ...emptyDraft,
-    direction: initialPair(initial.settings || {}, route === '/persian-to-english'),
+    direction: initialPair(initial.settings || {}, route),
   }))
   const [settings, setSettings] = useState(initial.settings)
   function resetDraft() {
-    setDraft({ ...emptyDraft, direction: initialPair(settings, route === '/persian-to-english') })
+    setDraft({ ...emptyDraft, direction: initialPair(settings, route) })
   }
   const [loadError, setLoadError] = useState(false)
   async function refresh() {
@@ -252,19 +251,20 @@ export default function App({ initial }) {
         route={route}
         {...{ fa, user, open, signout }}
         dashboard={user && tab}
-        toggle={() => {
+        toggle={(code) => {
+          const nextFa = code === 'fa'
           setNotice('')
-          const dest = localized(route, !fa) + location.hash
+          const dest = localized(route, nextFa) + location.hash
           if (
             tab ||
             (draft.paymentCurrency && draft.paymentCurrency !== 'EUR') ||
             draft.doc ||
             draft.chosen ||
             draft.custom ||
-            draft.direction !== initialPair(settings, route === '/persian-to-english')
+            draft.direction !== initialPair(settings, route)
           ) {
             history.replaceState(null, '', dest)
-            setFa(!fa)
+            setFa(nextFa)
           } else location.assign(dest)
         }}
       />

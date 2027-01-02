@@ -1,14 +1,16 @@
-# Nava 2.1
+# Nava 2.2
 
 Nava accepts document translation requests between any two languages. Its English and Persian interfaces support both reading directions. Customers can estimate price and turnaround before registration, order a fixed plan or request a Custom quote, download their files and exchange support messages. The language switch changes the interface and reading direction independently of the selected translation direction.
 
-![Nava homepage with the document estimate form between illustrations of London and Isfahan](docs/homepage.png)
+![Nava homepage with the document estimate form between illustrations of Rome and Barcelona](docs/homepage.png)
+
+[Mobile homepage preview](docs/homepage-mobile.png)
 
 Staff manage translations through the bilingual control panel. Customers pay through a link assigned by staff to their specific order. Staff verify the transaction with the payment provider and update its status manually. Nava can send transactional email through your SMTP provider. It does not collect card data, transfer funds, issue refunds or generate translations.
 
 ## Language-based pricing
 
-Every new plan, proposal budget and quote is denominated in **euros**. The Standard, Professional, Express and Premium base prices start at €0.05, €0.08, €0.12 and €0.16 per readable source word. These are new euro prices. The update carries forward the numerical plan settings without assuming a market exchange rate.
+New plan prices and staff quotes use a **euro** base. Customers can propose an optional budget in their selected payment currency. Euro budgets are stored as cents and domestic budgets as whole rials. The two fields are independent and only the active one is submitted. The Standard, Professional, Express and Premium base prices start at €0.05, €0.08, €0.12 and €0.16 per readable source word. These are new euro prices. The update carries forward the numerical plan settings without assuming a market exchange rate.
 
 In **Control panel → Site settings → Language pricing**, select the source and destination and adjust either percentage or set a special rate for just that direction. Use whole percentages from 25 to 500. A direction-specific override replaces both percentages, so 100% can be used to return one direction to the plan’s base rate. Editing the opposite direction is independent. A Custom project with a file shows the Standard reference for that pair while its actual quote is agreed separately.
 
@@ -79,13 +81,13 @@ The named volume persists the database. For console commands in a running contai
 - **Customers** manages profile data, roles, suspensions and session revocation. Administrator access includes all customer documents, links and tickets.
 - **Tickets** shows the shared staff inbox, priority, unread counts, related orders and conversations. Staff can answer, close or reopen a thread. Customers can close a resolved issue or reopen it with a new reply. Ticket content stays inside the account. A notification can direct recipients to the private thread.
 - **Activity** shows the last 500 audit entries. The searchable lists offer CSV export. Keep exported data private.
-- **Blog** starts with four English and Persian articles. Select an article or create one. Save a draft in either language, then complete both versions to publish. The last published version stays visible while you edit. Add section headings with `## ` and separate paragraphs with blank lines. Long articles have a linked contents list. Preview the page and the search snippet before publishing. The slug becomes permanent on first publication. Unpublish an article to remove it from public pages, the sitemap and both feeds. Only private articles can be deleted.
+- **Blog** starts with fourteen articles in English and Persian. The ten new guides cover ecommerce, AI translation checks, certification, app localization, OCR privacy, subtitles, word counting, academic transcripts, multilingual SEO and invoices. Installation preserves edited articles and existing drafts. Unpublishing or deleting an article also removes it from related reading suggestions. Select an article or create one. Save a draft in either language, then complete both versions to publish. The last published version stays visible while you edit. Add section headings with `## ` and separate paragraphs with blank lines. Long articles have a linked contents list. Preview the page and the search snippet before publishing. The slug becomes permanent on first publication. Unpublish an article to remove it from public pages, the sitemap and both feeds. Only private articles can be deleted.
 - **Contact inbox** receives messages from the public [Contact us page](http://localhost:3000/contact). Guests complete a one-use CAPTCHA. Mark messages new, read or resolved. **Reply by email** opens the staff member's mail app. Send the reply there. A visitor's email address is self-reported, so use an authenticated ticket to discuss order details.
 - **Site settings** manages branding, accent color, announcements, homepage copy, pricing, registration, ordering, contact details, search settings, About us and website rules. Edit both languages as needed and select **Review changes → Publish**. Desktop and mobile previews illustrate the homepage.
 
 ### Euro and Iran domestic checkout
 
-Customers declare whether they are ordering from Iran before submitting. Translation direction, website language and IP address do not choose a payment method. The choice is locked to the order. For an incorrect selection, contact support before payment, cancel the unpaid order and resubmit it with the correct location.
+The default payment currency is EUR. Customers ordering from Iran choose Iranian rial (IRR) in the payment currency selector. Estimates, plan comparisons, budget fields and payment help follow this choice. Translation direction, website language and IP address do not choose a payment method. The choice is locked to the order. For an incorrect selection, contact support before payment, cancel the unpaid order and resubmit it with the correct location.
 
 1. **Outside Iran** the full total is payable in EUR. Where supported, create a PayPal invoice billed in EUR for the exact order amount. Use a single-use HTTPS payment link that only the intended payer should receive. Another compatible euro payment provider can also be used. Never paste an account home page, personal transfer page or open-amount link.
 2. **Orders from Iran** use a compatible domestic provider in whole Iranian rials. Confirm availability, applicable requirements and domestic bank-card support before assigning a link. PayPal is excluded from this route. Review the unit carefully. Ten rials equal one toman. If the provider accepts only whole tomans, the rial total must divide by ten exactly.
@@ -151,6 +153,8 @@ The sitemap contains both language versions of each public page and published ar
 
 ### Authentication and consent
 
+[Password recovery](docs/password-recovery.md) uses one-time email codes that expire in ten minutes. Configure SMTP and an explicit `MAIL_SITE_URL` for security messages, independently of order notifications. Only allow independently verified administrator addresses in `RECOVERY_ADMIN_EMAILS`. Security codes are never sent through the notification queue. Successful resets revoke prior sessions.
+
 Sign-up and sign-in use a server-issued, single-use image CAPTCHA with an English audio alternative. Codes expire in five minutes and accept Latin, Persian and Arabic digits. Challenges and rate limits live in the server process. Use a shared challenge and rate-limiting store if scaling to multiple servers.
 
 Registration, fixed-plan orders, Custom proposals and quote acceptance each require explicit agreement to the current rules. The server records the accepted version and timestamp, retains previous rule text and rejects stale submissions. The upgrade preserves earlier consent records and leaves any missing historical consent blank. Review the initial bilingual terms, cancellation policy, privacy information and disclaimers with a qualified local adviser before launch.
@@ -169,7 +173,7 @@ Files must be at most 10 MiB. The reader accepts UTF-8 TXT, the main text of DOC
 | Premium | €0.16 | 48 | 1,200 | Specialist review and a project terminology glossary | Yes |
 | Custom | Per quote | Per quote | Per quote | Urgent or organizational requests | Per quote |
 
-The estimator starts on Standard. The price uses the readable word count and the rate for that plan and language pair. Estimated hours are the greater of the minimum and the word count multiplied by 24 and divided by daily capacity, rounded up. Time starts when payment is confirmed and all files and instructions have arrived. Confirm fixed deadlines separately. With an attachment, Custom shows a Standard reference while staff assess the project. A customer’s budget and requested deadline are proposals.
+The homepage starts with Italian to Spanish and the Standard plan. The globe changes the interface without changing the order, currency or translation languages. The two older service URLs still open their specific directions. The price uses the readable word count and the rate for that plan and language pair. Estimated hours are the greater of the minimum and the word count multiplied by 24 and divided by daily capacity, rounded up. Time starts when payment is confirmed and all files and instructions have arrived. Confirm fixed deadlines separately. With an attachment, Custom shows a Standard reference while staff assess the project. A customer’s budget and requested deadline are proposals.
 
 Use **Site settings → Service & pricing** to adjust rates, minimum hours, daily capacity and certificate availability. Defaults live in [shared/rates.js](shared/rates.js). Submitted orders retain their agreed terms. Back up the SQLite database before upgrading. The first start upgrades the three-plan schema in a transaction, retains existing rates and adds a version of both languages of the rules. Staff-edited rules receive the new clauses as an addendum. Review any earlier custom wording for consistency.
 
@@ -214,5 +218,5 @@ The tests use isolated temporary databases. `npm test` rebuilds both bundles and
 
 - Confirm prices, service commitments and your operator workflow. Establish a privacy policy, file retention schedule and secure deletion process.
 - Put the service behind HTTPS, set `SECURE_COOKIES=1`, configure request limits for base64 uploads (at least 15 MiB per request), and apply rate limits at the network edge. The built-in limiter uses the socket peer address so reverse proxies can group many customers together.
-- Passwords are salted and hashed with scrypt. Sessions use opaque HttpOnly, SameSite cookies and expire after 30 days. Email ownership verification and self-service password recovery are not included.
+- Passwords are salted and hashed with scrypt. Sessions use opaque HttpOnly, SameSite cookies and expire after 30 days. Email addresses are self-reported at registration. Follow the [password recovery setup](docs/password-recovery.md) to enable email reset codes.
 - Use encrypted storage and tested backups. The SQLite database does not encrypt documents itself. Keep document parsers updated and isolate untrusted file processing before public deployment.

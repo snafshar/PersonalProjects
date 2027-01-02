@@ -123,3 +123,37 @@ test('a blog emptied by its owner stays empty after startup', async (t) => {
   assert.equal((await call()).posts.length, 0)
   assert.deepEqual(getPublished(db), [])
 })
+
+test('the guide edition adds public content once, preserves edited and unpublished work, and respects deletion', (t) => {
+  const { db } = fixture(t)
+  const guides = posts.slice(0, 10)
+  assert.equal(new Set(guides.map((p) => p.slug)).size, 10)
+  for (const post of guides) {
+    for (const lang of ['En', 'Fa']) {
+      const body = post['body' + lang]
+      assert.ok(body.split(/\s+/).length > 300)
+      assert.ok(body.split('## ').length >= 4)
+    }
+  }
+  // Simulate an existing blog with a privately edited slug that coincides
+  // with a new guide. New material must never publish an editor's draft.
+  db.exec('DROP TABLE blogEditions')
+  for (const post of guides.slice(1)) db.prepare('DELETE FROM blogPosts WHERE slug=?').run(post.slug)
+  db.prepare('UPDATE blogPosts SET live=NULL, draft=?,revision=5 WHERE slug=?').run(
+    JSON.stringify(article),
+    guides[0].slug,
+  )
+  const rows = () => db.prepare('SELECT * FROM blogPosts ORDER BY id').all()
+  const prior = rows()
+  setupBlog(db)
+  assert.deepEqual(rows().slice(0, prior.length), prior)
+  assert.equal(rows().length, prior.length + 9)
+  assert.equal(
+    getPublished(db).some((p) => p.slug === guides[0].slug),
+    false,
+  )
+  db.prepare('DELETE FROM blogPosts WHERE slug=?').run(guides[1].slug)
+  const edited = rows()
+  setupBlog(db)
+  assert.deepEqual(rows(), edited)
+})

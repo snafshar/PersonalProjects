@@ -310,6 +310,11 @@ test('proposals and staff quotes validate scope, time zone, deadlines, budgets, 
     { budgetCents: 1.5 },
     { budgetCents: -1 },
     { budgetCents: 100000001 },
+    { budgetRials: 1000, budgetCents: null },
+    { paymentCurrency: 'IRR', budgetCents: 1, budgetRials: 2 },
+    { paymentCurrency: 'IRR', budgetCents: null, budgetRials: 1.5 },
+    { paymentCurrency: 'IRR', budgetCents: null, budgetRials: -1 },
+    { paymentCurrency: 'IRR', budgetCents: null, budgetRials: 1e17 },
     { certificate: 'true' },
     { fileName: 'sample.txt' },
     { ...file('test'), fileName: '../test.txt' },
@@ -538,7 +543,14 @@ test('language prices are directional, include Custom references and require fre
   )
   const { proposal: custom } = await customer(
     'proposals',
-    { ...proposal, ...file('word '.repeat(101)), direction: 'fr-ja', paymentCurrency: 'IRR' },
+    {
+      ...proposal,
+      ...file('word '.repeat(101)),
+      direction: 'fr-ja',
+      paymentCurrency: 'IRR',
+      budgetCents: null,
+      budgetRials: 321,
+    },
     201,
   )
   assert.equal(custom.referencePrice, 6.82)

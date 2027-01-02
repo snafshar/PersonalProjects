@@ -1,3 +1,4 @@
+import { switchInterface } from './site-language.mjs'
 // An isolated customer and coordinator use the same order. No email or provider
 // is contacted. Session setup follows tests/currencies.mjs.
 import { chromium } from 'playwright-core'
@@ -96,7 +97,7 @@ try {
   }
 
   await buyer.goto(url, { waitUntil: 'networkidle' })
-  await pair('en', 'fa')
+  await pair('it', 'es')
   await layout(buyer, 'home')
   await pick(source, 'français', 'fr')
   await pick(target, '日本語', 'ja')
@@ -112,7 +113,7 @@ try {
   await pair('ja', 'other')
   await buyer.setViewportSize(mobile)
   await layout(buyer, 'custom')
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await buyer.locator('html[dir=rtl]').waitFor()
   await pair('ja', 'other')
   await text(target, 'Upper Sorbian (Bautzen)')
@@ -135,7 +136,7 @@ try {
   await estimate.locator('.doc').waitFor()
   await pair('fr', 'ja')
   await layout(buyer, 'estimate-fa')
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await text(estimate, '4 words')
   for (const [from, to] of [
     ['ja', 'fr'],
@@ -157,12 +158,12 @@ try {
   await consent.check()
   await estimate.locator('[name=notes]').fill(notes)
   assert.equal(await consent.isChecked(), false)
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await text(estimate, aiDisclaimerFa)
   assert.equal(await estimate.locator('[name=notes]').inputValue(), notes)
   await pair('fr', 'ja', false)
   await layout(buyer, 'checkout-fa')
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await click(estimate, 'website rules and disclaimer')
   await text(buyer.locator('.nava-policy'), aiDisclaimerEn)
   await click(buyer.locator('.nava-policy'), 'Close')
@@ -247,7 +248,7 @@ try {
   await click(staff, 'Publish')
   await text(staff.locator('.site-actions'), 'Published')
   await buyer.reload({ waitUntil: 'networkidle' })
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await buyer.setViewportSize(mobile)
   await text(buyer.locator('.pay-summary'), 'فرانسوی به ژاپنی')
   assert.deepEqual(await pdf(buyer), certificate)
@@ -261,7 +262,7 @@ try {
   await text(picker, 'This language is unavailable.')
   await layout(buyer, 'disabled')
   await click(picker, 'Close')
-  await pair('en', 'fa')
+  await pair('it', 'es')
 
   // Two unlisted dialects keep distinct labels, even if a later site setting
   // prevents customers from requesting new translations in those dialects.
@@ -308,14 +309,14 @@ try {
   await stale.locator('[name=notes]').fill('No AI')
   await stale.locator('.nava-consent input').check()
   await staff.uncheck('[name=allowUnlisted]')
-  await staff.fill('[name=filterLanguages]', 'English')
-  await staff.uncheck('[name=enableLanguage-en]')
+  await staff.fill('[name=filterLanguages]', 'Italian')
+  await staff.uncheck('[name=enableLanguage-it]')
   await click(staff, 'Review changes')
   await click(staff, 'Publish')
   await text(staff.locator('.site-actions'), 'Published')
   await click(stale, 'Submit order')
   await click(stale, 'Reset languages')
-  await stale.locator('[name=sourceLanguage]:not([value=en])').waitFor()
+  await stale.locator('[name=sourceLanguage]:not([value=it])').waitFor()
   await text(stale, '2 words')
   assert.equal(await stale.locator('[name=notes]').inputValue(), 'No AI')
   assert.equal(await stale.locator('.nava-consent input').isChecked(), false)
@@ -326,10 +327,10 @@ try {
   await source.click()
   await picker.waitFor()
   assert.equal(await custom.count(), 0)
-  assert.equal(await option('en').count(), 0)
+  assert.equal(await option('it').count(), 0)
   await click(picker, 'Close')
   for (const control of [source, target]) {
-    assert.ok(!['en', 'ja', 'other'].includes(await control.getAttribute('value')))
+    assert.ok(!['it', 'ja', 'other'].includes(await control.getAttribute('value')))
   }
   assert.deepEqual(errors, [])
   console.log(

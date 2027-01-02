@@ -183,6 +183,9 @@ test('protected backup restores to a fresh path with mail paused and previous se
   await call('/backup', { ...body, passphrase: 'short' }, 400)
   await call('/backup', body, 403, 2)
   db.exec('UPDATE mailSettings SET enabled=1')
+  db.prepare(
+    'INSERT INTO passwordResets(userId,codeHash,expires,attempts,requested,windowStart,sends) VALUES(2,zeroblob(32),?,0,?,?,1)',
+  ).run(Date.now() + 600000, Date.now(), Date.now())
   const bytes = await call('/backup', body)
   assert.ok(bytes.length > 100)
   assert.ok(!bytes.toString().includes('buyer@example.org'))
@@ -197,6 +200,8 @@ test('protected backup restores to a fresh path with mail paused and previous se
   try {
     assert.equal(snapshot.prepare('SELECT COUNT(*) n FROM users').get().n, 2)
     assert.equal(snapshot.prepare('SELECT COUNT(*) n FROM sessions').get().n, 0)
+    assert.equal(snapshot.prepare('SELECT COUNT(*) n FROM passwordResets').get().n, 0)
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM passwordResets').get().n, 1)
     assert.equal(snapshot.prepare('SELECT enabled FROM mailSettings').get().enabled, 0)
     assert.equal(snapshot.prepare('SELECT length(source) bytes FROM orders').get().bytes, 1)
   } finally {

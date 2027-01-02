@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { X, Eye, EyeOff } from 'lucide-react'
 import Captcha from './Captcha'
+import PasswordRecovery from './PasswordRecovery'
 import { Consent } from './Policies'
 import { api } from './api'
 
 export default function Auth({ fa, mode, close, success, settings, refresh }) {
   const dialog = useRef()
+  const [recover, setRecover] = useState(false)
+  const [resetDone, setResetDone] = useState(false)
+  const [initialEmail, setInitialEmail] = useState('')
   const [signup, setSignup] = useState(mode === 'signup')
   const [challenge, setChallenge] = useState(0)
   const [accepted, setAccepted] = useState(false)
@@ -22,6 +26,7 @@ export default function Auth({ fa, mode, close, success, settings, refresh }) {
     e.preventDefault()
     if (busy) return
     setBusy(true)
+    setResetDone(false)
     setError('')
     try {
       const data = Object.fromEntries(new FormData(e.currentTarget))
@@ -68,82 +73,129 @@ export default function Auth({ fa, mode, close, success, settings, refresh }) {
           <X size={21} />
         </button>
         <img src="/nava.svg" width="48" alt={settings.brand} />
-        <h2 id="modal-title">
-          {signup
-            ? fa
-              ? 'ساخت حساب کاربری'
-              : 'Create your account'
-            : fa
-              ? 'خوش آمدید'
-              : 'Welcome back'}
-        </h2>
-        <form onSubmit={submit}>
-          {signup && (
-            <label className="field">
-              {fa ? 'نام و نام خانوادگی' : 'Full name'}
-              <input name="name" autoComplete="name" maxLength={100} required dir="auto" />
-            </label>
-          )}
-          <label className="field">
-            {fa ? 'ایمیل' : 'Email address'}
-            <input name="email" autoComplete="email" type="email" maxLength={254} required dir="ltr" />
-          </label>
-          <label className="field">
-            {fa ? 'رمز عبور' : 'Password'}
-            <div className="password">
-              <input
-                name="password"
-                dir="ltr"
-                minLength={8}
-                maxLength={128}
-                required
-                type={show ? 'text' : 'password'}
-                placeholder={signup ? (fa ? 'حداقل ۸ کاراکتر' : 'At least 8 characters') : ''}
-                autoComplete={signup ? 'new-password' : 'current-password'}
-              />
-              <button
-                type="button"
-                onClick={() => setShow(!show)}
-                aria-label={show ? (fa ? 'مخفی کردن' : 'Hide password') : fa ? 'نمایش' : 'Show password'}
-              >
-                {show ? <EyeOff size={19} /> : <Eye size={19} />}
-              </button>
-            </div>
-          </label>
-          <Captcha fa={fa} key={signup + '-' + challenge} />
-          {signup && <Consent fa={fa} settings={settings} checked={accepted} onChange={setAccepted} />}
-          {signup && !settings.signupOpen && (
-            <p>{fa ? 'ثبت نام موقتاً بسته است' : 'Registration is paused.'}</p>
-          )}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <button className="btn" disabled={busy || (signup && !settings.signupOpen)}>
-            {busy ? '…' : signup ? register : login}
-          </button>
-        </form>
-        <p>
-          {signup
-            ? fa
-              ? 'حساب دارید؟'
-              : 'Already have an account?'
-            : fa
-              ? 'حساب ندارید؟'
-              : 'New to Nava?'}{' '}
-          <button
-            className="link"
-            disabled={busy}
-            onClick={() => {
-              setShow(false)
-              setSignup(!signup)
+        {recover ? (
+          <PasswordRecovery
+            {...{ fa, initialEmail, busy, setBusy }}
+            back={(done) => {
               setError('')
+              setRecover(false)
+              setResetDone(done)
+              setChallenge((n) => n + 1)
             }}
-          >
-            {signup ? login : register}
-          </button>
-        </p>
+          />
+        ) : (
+          <>
+            <h2 id="modal-title">
+              {signup
+                ? fa
+                  ? 'ساخت حساب کاربری'
+                  : 'Create your account'
+                : fa
+                  ? 'خوش آمدید'
+                  : 'Welcome back'}
+            </h2>
+            {resetDone && (
+              <p role="status">
+                {fa
+                  ? 'رمز عبور تغییر کرد. با رمز عبور جدید وارد شوید.'
+                  : 'Password updated. Sign in with your new password.'}
+              </p>
+            )}
+            <form onSubmit={submit}>
+              {signup && (
+                <label className="field">
+                  {fa ? 'نام و نام خانوادگی' : 'Full name'}
+                  <input name="name" autoComplete="name" maxLength={100} required dir="auto" />
+                </label>
+              )}
+              <label className="field">
+                {fa ? 'ایمیل' : 'Email address'}
+                <input
+                  name="email"
+                  autoComplete="email"
+                  type="email"
+                  maxLength={254}
+                  required
+                  dir="ltr"
+                />
+              </label>
+              <label className="field">
+                {fa ? 'رمز عبور' : 'Password'}
+                <div className="password">
+                  <input
+                    name="password"
+                    dir="ltr"
+                    minLength={8}
+                    maxLength={128}
+                    required
+                    type={show ? 'text' : 'password'}
+                    placeholder={signup ? (fa ? 'حداقل ۸ کاراکتر' : 'At least 8 characters') : ''}
+                    autoComplete={signup ? 'new-password' : 'current-password'}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShow(!show)}
+                    aria-label={
+                      show ? (fa ? 'مخفی کردن' : 'Hide password') : fa ? 'نمایش' : 'Show password'
+                    }
+                  >
+                    {show ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
+              </label>
+              {!signup && (
+                <button
+                  type="button"
+                  className="link forgot-password"
+                  disabled={busy}
+                  onClick={(e) => {
+                    setInitialEmail(e.currentTarget.form.elements.namedItem('email').value)
+                    setShow(false)
+                    setRecover(true)
+                  }}
+                >
+                  {fa ? 'رمز عبور را فراموش کرده‌اید؟' : 'Forgot password?'}
+                </button>
+              )}
+              <Captcha fa={fa} key={signup + '-' + challenge} />
+              {signup && (
+                <Consent fa={fa} settings={settings} checked={accepted} onChange={setAccepted} />
+              )}
+              {signup && !settings.signupOpen && (
+                <p>{fa ? 'ثبت نام موقتاً بسته است' : 'Registration is paused.'}</p>
+              )}
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="btn" disabled={busy || (signup && !settings.signupOpen)}>
+                {busy ? '…' : signup ? register : login}
+              </button>
+            </form>
+            <p>
+              {signup
+                ? fa
+                  ? 'حساب دارید؟'
+                  : 'Already have an account?'
+                : fa
+                  ? 'حساب ندارید؟'
+                  : 'New to Nava?'}{' '}
+              <button
+                className="link"
+                disabled={busy}
+                onClick={() => {
+                  setShow(false)
+                  setSignup(!signup)
+                  setResetDone(false)
+                  setError('')
+                }}
+              >
+                {signup ? login : register}
+              </button>
+            </p>
+          </>
+        )}
       </div>
     </dialog>
   )

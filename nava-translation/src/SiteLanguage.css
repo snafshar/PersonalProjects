@@ -1,0 +1,32 @@
+.actions .locale {
+  min-height: 42px;
+  min-width: 38px;
+  justify-content: center;
+}
+.actions .locale > span {
+  font-weight: 650;
+  letter-spacing: 0.045em;
+  font-size: 13px;
+}
+.actions .locale select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  font-size: 16px;
+}
+.actions .locale:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.actions .locale:hover {
+  color: var(--blue);
+}
+@media (max-width: 550px) {
+  .actions .locale > span {
+    display: none;
+  }
+}

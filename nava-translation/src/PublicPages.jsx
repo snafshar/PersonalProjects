@@ -25,33 +25,18 @@ export function Footer({ fa, settings, route }) {
         <span>
           © {new Date().getUTCFullYear()} {settings.brand}
         </span>
-        {route === '/' ? (
-          <>
-            <a href="#how">{fa ? 'مراحل سفارش' : 'How it works'}</a>
-            <a href="#faq">{fa ? 'پرسش‌های متداول' : 'FAQ'}</a>
-          </>
-        ) : (
-          <>
-            <a href={to('/english-to-persian')}>
-              {fa ? 'ترجمه انگلیسی به فارسی' : 'English to Persian translation'}
-            </a>
-            <a href={to('/persian-to-english')}>
-              {fa ? 'ترجمه فارسی به انگلیسی' : 'Persian to English translation'}
-            </a>
-          </>
-        )}
-        <a href={localized(route, !fa)} hrefLang={fa ? 'en' : 'fa'} lang={fa ? 'en' : 'fa'}>
-          {fa ? 'English' : 'فارسی'}
-        </a>
+        <a href={to('/') + '#how'}>{fa ? 'مراحل سفارش' : 'How it works'}</a>
+        <a href={to('/') + '#faq'}>{fa ? 'پرسش‌های متداول' : 'FAQ'}</a>
+        <a href={to('/') + '#estimate'}>{fa ? 'برآورد هزینه و زمان' : 'Estimate price and time'}</a>
       </div>
     </footer>
   )
 }
 
-function ServiceLinks({ fa }) {
+function ServiceLinks({ fa, article }) {
   return (
     <div className="service-links">
-      {['/english-to-persian', '/persian-to-english'].map((path) => (
+      {(article ? [article] : ['/english-to-persian', '/persian-to-english']).map((path) => (
         <a key={path} href={localized(path, fa)}>
           {pages[path][fa ? 1 : 0]} <ArrowUpRight size={17} />
         </a>
@@ -145,8 +130,8 @@ function Blog({ posts, fa }) {
           </h1>
           <p>
             {fa
-              ? 'راهنماهای کاربردی برای آماده‌سازی فایل، انتخاب لحن و سفارش ترجمه'
-              : 'Practical guides to preparing documents, choosing a tone and ordering translations.'}
+              ? 'راهنماهای کاربردی ترجمه اسناد، ارزیابی ترجمه با هوش مصنوعی، گواهی ترجمه و انتشار محتوای چندزبانه'
+              : 'Practical guides to document translation, AI quality checks, certification and multilingual publishing.'}
           </p>
         </div>
         {posts.length > 0 ? (
@@ -246,6 +231,12 @@ function Article({ post, posts, fa, settings }) {
           </span>
         </div>
         <Copy text={text} outline fa={fa} />
+        {post.slug === 'prepare-persian-documents-for-english-translation' && (
+          <ServiceLinks fa={fa} article="/persian-to-english" />
+        )}
+        {['english-to-persian-tone', 'persian-rtl-document-formatting'].includes(post.slug) && (
+          <ServiceLinks fa={fa} article="/english-to-persian" />
+        )}
         <CTA fa={fa} />
       </article>
       <Related posts={posts} fa={fa} />

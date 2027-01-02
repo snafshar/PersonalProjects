@@ -255,6 +255,7 @@ function updateUser(db, actor, id, input) {
     changed.includes('email')
   ) {
     db.prepare('DELETE FROM sessions WHERE userId = ?').run(id)
+    db.prepare('DELETE FROM passwordResets WHERE userId = ?').run(id)
     changed.push('sessions revoked')
   }
   if (changed.length)

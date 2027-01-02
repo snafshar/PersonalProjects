@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, ClipboardList, Download, Plus, RefreshCw } from 'lucide-react'
 import { api } from './api'
 import { Consent } from './Policies'
-import { CurrencyEstimate, MethodName } from './Currency'
+import { CurrencyEstimate, MethodName, LocalAmount } from './Currency'
 import { duration } from '../shared/rates'
 import { timingNote } from './OrderTerms'
 import './Proposals.css'
@@ -284,9 +284,18 @@ function ProposalDetails({ proposal: p, fa, admin, customers, settings, busy, sa
         </div>
         <div>
           <dt>
-            {t('Proposed budget', 'بودجه پیشنهادی')} (<bdi>{p.baseCurrency}</bdi>)
+            {t('Proposed budget', 'بودجه پیشنهادی')} (
+            <bdi>{p.budgetRials ? 'IRR' : p.budgetCents ? p.baseCurrency : p.paymentCurrency}</bdi>)
           </dt>
-          <dd>{p.budgetCents ? money(p.budgetCents, p.baseCurrency) : t('Unspecified', 'مشخص نشده')}</dd>
+          <dd>
+            {p.budgetRials ? (
+              <LocalAmount item={{ paymentCurrency: 'IRR', paymentMinor: p.budgetRials }} fa={fa} />
+            ) : p.budgetCents ? (
+              money(p.budgetCents, p.baseCurrency)
+            ) : (
+              t('Unspecified', 'مشخص نشده')
+            )}
+          </dd>
         </div>
         <div>
           <dt>{t('Payment currency', 'ارز پرداخت')}</dt>

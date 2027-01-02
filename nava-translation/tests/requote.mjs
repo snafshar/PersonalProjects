@@ -1,3 +1,4 @@
+import { switchInterface } from './site-language.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -100,7 +101,7 @@ try {
 
   // Review the offer on a small Persian screen and decline without consenting.
   await buyer.setViewportSize({ width: 320, height: 820 })
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await text(customerOffer, 'برآورد جدید')
   await buyer.evaluate(() => document.fonts.ready)
   assert.equal(
@@ -113,7 +114,7 @@ try {
   assert.equal(offers()[0].consentVersion, null)
   assert.equal(order().price, 10.05)
   assert.equal(await pay.count(), 0)
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await text(buyer, 'Payment is paused. Contact support to discuss other options.')
   assert.equal(await buyer.locator('.pay-action a[href="#account/tickets/new/1"]').count(), 1)
   await click(staff, 'Refresh')

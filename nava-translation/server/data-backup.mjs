@@ -84,7 +84,9 @@ export async function recoverBackup(input, output, passphrase) {
     const restored = new DatabaseSync(output)
     try {
       check(restored)
-      // No previous session or queued send should silently go live after rollback.
+      // No previous session, recovery code or queued send should go live after rollback.
+      if (restored.prepare("SELECT 1 FROM sqlite_schema WHERE name='passwordResets'").get())
+        restored.exec('DELETE FROM passwordResets')
       restored.exec(`PRAGMA journal_mode=DELETE;
         DELETE FROM sessions;
         UPDATE mailSettings SET enabled=0,revision=revision+1;

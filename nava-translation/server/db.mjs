@@ -1,3 +1,4 @@
+import { setupRecovery } from './recovery.mjs'
 import { setupOffers } from './offers.mjs'
 import { setupData } from './data-admin.mjs'
 import { setupMail } from './mail-queue.mjs'
@@ -8,6 +9,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stepsFa, stepsEn, faqFa, faqEn } from '../shared/home.js'
+import { upgradeCurrencyCopy } from './currency-content.mjs'
 import { setupPlans } from './plan-schema.mjs'
 import { upgradeEuroContent, updatePricingArticle } from './euro-content.mjs'
 import { upgradeGlobalContent, upgradePaymentContent, upgradePlanContent } from './plan-content.mjs'
@@ -111,6 +113,10 @@ function migrate(db) {
       )
     if (!cols.has('priorPaymentCurrency'))
       db.exec('ALTER TABLE ' + table + ' ADD COLUMN priorPaymentCurrency TEXT')
+    if (table === 'proposals' && !cols.has('budgetRials'))
+      db.exec(
+        'ALTER TABLE proposals ADD COLUMN budgetRials INTEGER CHECK(budgetRials IS NULL OR (budgetRials BETWEEN 1 AND 9007199254740991 AND budgetCents IS NULL))',
+      )
     if (table === 'orders' && !cols.has('pricingSnapshot'))
       db.exec('ALTER TABLE orders ADD COLUMN pricingSnapshot TEXT')
   }
@@ -119,11 +125,13 @@ function migrate(db) {
   setupMail(db)
   setupOffers(db)
   setupData(db)
+  setupRecovery(db)
   const defaults = {
     globalVersion: 1,
     disabledLanguages: [],
     allowUnlisted: true,
     euroVersion: 1,
+    budgetVersion: 1,
     baseCurrency: 'EUR',
     languagePricing: defaultLanguagePricing,
     currencies: { EUR: '1', IRR: null },
@@ -171,7 +179,13 @@ function migrate(db) {
   } else {
     const saved = JSON.parse(row.data)
     const settings = { ...defaults, ...saved, cents: { ...cents, ...saved.cents } }
-    if (!saved.plansVersion || !saved.currencyVersion || !saved.globalVersion || !saved.euroVersion) {
+    if (
+      !saved.plansVersion ||
+      !saved.currencyVersion ||
+      !saved.globalVersion ||
+      !saved.euroVersion ||
+      !saved.budgetVersion
+    ) {
       if (!saved.plansVersion) upgradePlanContent(settings, defaults)
       if (!saved.currencyVersion) upgradePaymentContent(settings)
       if (!saved.globalVersion) upgradeGlobalContent(settings, defaults)
@@ -193,6 +207,7 @@ function migrate(db) {
           WHERE baseCurrency='USD' AND paymentCurrency NOT IN ('EUR','IRR') AND status IN ('pending','quoted');
         `)
       }
+      if (!saved.budgetVersion) upgradeCurrencyCopy(settings)
       settings.revision++
       settings.rulesVersion++
       db.prepare('INSERT INTO rulesHistory (version,rulesEn,rulesFa) VALUES (?,?,?)').run(
@@ -203,13 +218,15 @@ function migrate(db) {
       audit(
         db,
         null,
-        !saved.euroVersion
-          ? 'Euro checkout and language pricing upgrade'
-          : !saved.globalVersion
-            ? 'Multilingual service and AI policy upgrade'
-            : !saved.currencyVersion
-              ? 'Payment and notification policy upgrade'
-              : 'Plan and policy upgrade',
+        !saved.budgetVersion && saved.euroVersion
+          ? 'Currency and proposal budget policy upgrade'
+          : !saved.euroVersion
+            ? 'Euro checkout and language pricing upgrade'
+            : !saved.globalVersion
+              ? 'Multilingual service and AI policy upgrade'
+              : !saved.currencyVersion
+                ? 'Payment and notification policy upgrade'
+                : 'Plan and policy upgrade',
         'Rules v' + settings.rulesVersion,
       )
     }

@@ -149,6 +149,17 @@ export function createApi(db, captcha = createCaptcha(), mail = createMailServic
     if (key === 'GET /api/settings') return { settings: getSettings(db) }
     if (key === 'GET /api/captcha') return limit(req, 'writes', () => captcha.issue())
 
+    if (key === 'POST /api/recovery/request' || key === 'POST /api/recovery/reset') {
+      return limit(req, 'accounts', async () => {
+        const input = await readJson(req, 4 * KiB)
+        if (key === 'POST /api/recovery/reset') return mail.recovery.reset(input)
+        if (!captcha.verify(input.captchaId, input.captchaAnswer))
+          throw new HttpError(400, 'The security code is incorrect or expired.')
+        res.statusCode = 202
+        return mail.recovery.request(input)
+      })
+    }
+
     if (key === 'POST /api/contact')
       return limit(req, 'writes', async () => {
         const result = await submitContact(db, req, captcha)

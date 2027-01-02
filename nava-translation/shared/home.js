@@ -137,3 +137,39 @@ export const globalFaqFa = [
 ]
 faqEn.push(...paymentFaqEn, ...globalFaqEn)
 faqFa.push(...paymentFaqFa, ...globalFaqFa)
+
+// Keep the selected currency's checkout help and the server-rendered FAQ schema in sync.
+// Edited questions and answers belong to the publisher and are preserved verbatim.
+export function customerFaq(settings, fa, currency = 'EUR') {
+  const domestic = currency === 'IRR'
+  const published = fa ? settings.faqFa : settings.faqEn
+  const [payment, bank] = fa ? paymentFaqFa : paymentFaqEn
+  const pricing = (fa ? faqFa : faqEn)[1]
+  const same = ([q, a], original) => q === original[0] && a === original[1]
+  return published.flatMap((row) => {
+    if (same(row, bank)) return domestic ? [row] : []
+    if (same(row, payment))
+      return [
+        [
+          row[0],
+          domestic
+            ? fa
+              ? 'پس از ثبت سفارش، بخش جزئیات پرداخت را باز کنید. اگر مبلغ مشخص نیست، قیمت ریالی را درخواست کنید. پیش از پرداخت، مبلغ، واحد و دریافت‌کننده را بررسی کنید.'
+              : 'Open Payment details after submission. Request a rial quote if you need one. Confirm the amount, unit and payee before paying through your assigned link.'
+            : fa
+              ? 'در بخش جزئیات پرداخت، لینک اختصاصی سفارش را باز کنید. ممکن است صورت‌حساب پی‌پال یا لینک درگاه دیگری باشد. مبلغ به یورو و دریافت‌کننده را پیش از پرداخت بررسی کنید.'
+              : 'Open Payment details for the link assigned to your order. It may be a PayPal invoice or a link from another provider. Check the euro amount and payee before paying.',
+        ],
+      ]
+    if (domestic && same(row, pricing))
+      return [
+        [
+          row[0],
+          fa
+            ? 'هزینه با شمارش واژه‌های متن مبدأ و نرخ طرح برای زبان‌های انتخابی محاسبه می‌شود. در صورت وجود نرخ تبدیل، مبلغ به ریال برآورد می‌شود. در غیر این صورت نوا مبلغ ریالی جداگانه‌ای پیشنهاد می‌دهد.'
+            : 'The estimate uses the readable source words and the rate for your plan and languages. If a conversion rate is available, we show a rial estimate. Otherwise Nava will quote a rial amount after review.',
+        ],
+      ]
+    return [row]
+  })
+}

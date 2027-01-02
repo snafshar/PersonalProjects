@@ -436,6 +436,21 @@ export default function MailPanel({ fa }) {
       {tab === 'settings' ? (
         <>
           <div className="mail-stack">
+            <p>
+              {data.recoveryConfigured
+                ? t(
+                    'Password recovery is configured. Security emails are separate from routine alerts.',
+                    'بازیابی رمز عبور تنظیم شده است. ایمیل‌های امنیتی مستقل از اعلان‌ها هستند.',
+                  )
+                : t(
+                    'Password recovery needs SMTP and an explicit HTTPS address in MAIL_SITE_URL.',
+                    'برای بازیابی رمز عبور، SMTP و نشانی امن سایت را در MAIL_SITE_URL روی سرور تنظیم کنید.',
+                  )}{' '}
+              {t(
+                'Administrator recovery also requires a verified address in RECOVERY_ADMIN_EMAILS.',
+                'بازیابی حساب مدیر مستلزم ثبت ایمیل تأییدشده در RECOVERY_ADMIN_EMAILS است.',
+              )}
+            </p>
             {!data.configured && (
               <div className="mail-setup">
                 <h3>{t('Connect your mail service', 'اتصال سرویس ایمیل')}</h3>

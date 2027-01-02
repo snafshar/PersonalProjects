@@ -1,3 +1,4 @@
+import { switchInterface } from './site-language.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -77,10 +78,10 @@ try {
   await buyer.fill('textarea[name=body]', 'Thank you. Can you check this again?')
   await click(buyer, 'Reopen and reply')
   await text(buyer, 'Open')
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await buyer.setViewportSize({ width: 320, height: 820 })
   await shot(buyer, 'mobile-fa')
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await buyer.setViewportSize({ width: 390, height: 825 })
   await click(staff, 'Open order #1')
   await staff.fill('input[name=paymentUrl]', 'https://example.org/checkout/123')
@@ -121,7 +122,7 @@ try {
   await text(buyer, 'Refund record')
   await buyer.locator('.payment-history summary').click()
   await text(buyer, 'Full refund confirmed')
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await buyer.setViewportSize({ width: 320, height: 860 })
   await shot(buyer, 'refund-fa')
   assert.deepEqual(errors, [])

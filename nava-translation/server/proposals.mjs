@@ -18,7 +18,7 @@ import { estimateFor } from '../shared/rates.js'
 
 // Explicit projection for customer reads. Never include a BLOB or staff identity.
 const columns = `id,userId,staffOrigin,createdAt,direction,sourceName,targetName,requestType,organization,scope,deadline,timeZone,
- budgetCents,certificate,notes,fileName,words,referencePrice,referenceHours,consentVersion,consentAt,
+ budgetCents,budgetRials,certificate,notes,fileName,words,referencePrice,referenceHours,consentVersion,consentAt,
  status,revision,baseCurrency,paymentCurrency,quoteCents,quoteHours,quoteCertificate,quoteNotes,reviewedAt,acceptedAt,
  (SELECT id FROM orders WHERE proposalId=proposals.id) AS orderId`
 const cost = (value) => Number.isInteger(value) && value >= 1 && value <= 100000000
@@ -54,7 +54,14 @@ function details(input) {
     timestamp > latest.getTime()
   )
     throw new HttpError(400, 'Choose a deadline within the next five years.')
-  if (input.budgetCents != null && !cost(input.budgetCents))
+  if (
+    input.budgetRials != null &&
+    (input.paymentCurrency !== 'IRR' ||
+      !Number.isSafeInteger(input.budgetRials) ||
+      input.budgetRials < 1)
+  )
+    throw new HttpError(400, 'Enter a positive budget in whole rials for domestic checkout.')
+  if (input.budgetCents != null && (input.paymentCurrency === 'IRR' || !cost(input.budgetCents)))
     throw new HttpError(400, 'Enter a valid proposed budget.')
   if (typeof input.certificate !== 'boolean')
     throw new HttpError(400, 'Select your certificate preference.')
@@ -65,6 +72,7 @@ function details(input) {
     deadline,
     timeZone,
     input.budgetCents ?? null,
+    input.budgetRials ?? null,
     Number(input.certificate),
     field(input.notes, 'special instructions', 4000, false),
   ]
@@ -81,7 +89,7 @@ async function create(db, req, res, user) {
   const current = getSettings(db)
   requireConsent(input, current)
   if (input.baseCurrency !== undefined && input.baseCurrency !== 'EUR')
-    throw new HttpError(400, 'New proposals use EUR for budgets and quotes.')
+    throw new HttpError(400, 'New proposals use EUR for base quotes.')
   const paymentCurrency = requestedCurrency(input.paymentCurrency)
   checkedPair(input, current)
   const values = details(input)
@@ -99,9 +107,9 @@ async function create(db, req, res, user) {
     const result = db
       .prepare(
         `INSERT INTO proposals
-    (userId,createdAt,direction,sourceName,targetName,requestType,organization,scope,deadline,timeZone,budgetCents,
+    (userId,createdAt,direction,sourceName,targetName,requestType,organization,scope,deadline,timeZone,budgetCents,budgetRials,
     certificate,notes,fileName,source,words,referencePrice,referenceHours,consentVersion,consentAt,paymentCurrency,baseCurrency)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'EUR')`,
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'EUR')`,
       )
       .run(
         user.id,

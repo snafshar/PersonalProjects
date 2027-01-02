@@ -310,13 +310,15 @@ test('Custom keeps the chosen domestic route, staff quote exact rials, disabled 
       timeZone: 'Asia/Tehran',
       deadline: new Date(Date.now() + 7 * 86400000).toISOString(),
       direction: 'fa-en',
-      budgetCents: 2000,
+      budgetRials: 12345678901,
       certificate: true,
       paymentCurrency: 'IRR',
     },
     201,
   )
   assert.equal(proposal.paymentCurrency, 'IRR')
+  assert.equal(proposal.budgetRials, 12345678901)
+  assert.equal(proposal.budgetCents, null)
   const { proposal: reviewed } = await admin('admin/proposals/1', {
     revision: proposal.revision,
     action: 'quote',

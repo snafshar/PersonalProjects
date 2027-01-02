@@ -1,3 +1,4 @@
+import { switchInterface } from './site-language.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -76,15 +77,22 @@ try {
     await pricingRegion.locator('option').evaluateAll((options) => options.map((o) => o.value)),
     ['EUR', 'IRR'],
   )
+  const faq = buyer.locator('#faq')
+  assert.doesNotMatch(await faq.innerText(), /Iranian bank card|rial\b|IRR/)
   await pricingRegion.selectOption('IRR')
+  await text(faq, 'Can I use an Iranian bank card?')
+  assert.doesNotMatch(await buyer.locator('.plan.standard').innerText(), /€|EUR/)
+  await text(buyer.locator('.plan-languages'), 'Italian to Spanish')
   await text(buyer.locator('.plan.standard'), '5,000,050 IRR')
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await text(buyer.locator('.plan.standard'), '۵٬۰۰۰٬۰۵۰ IRR')
-  await buyer.locator('.locale').click()
+  await switchInterface(buyer)
   await buyer.setViewportSize({ width: 320, height: 880 })
   await buyer.locator('.plan-currency').scrollIntoViewIfNeeded()
   await shot(buyer, 'pricing')
   await pricingRegion.selectOption('EUR')
+  assert.doesNotMatch(await faq.textContent(), /Iranian bank card|rial\b|IRR/)
+  assert.doesNotMatch(await buyer.locator('.plan.standard').innerText(), /IRR|toman/)
   await buyer.setViewportSize({ width: 1366, height: 945 })
   await staff.fill('[name=fx-IRR]', '')
   await publish()
@@ -107,10 +115,10 @@ try {
     } else {
       await choice.selectOption('IRR')
       await text(buyer, 'Nava will quote the amount after review.')
-      await buyer.locator('.locale').click()
+      await switchInterface(buyer)
       await buyer.setViewportSize({ width: 320, height: 880 })
       await shot(buyer, 'estimate-fa')
-      await buyer.locator('.locale').click()
+      await switchInterface(buyer)
     }
     assert.equal(await choice.inputValue(), code)
     await buyer.locator('.nava-consent input').check()
@@ -178,11 +186,11 @@ try {
       await staff.locator('button.admin-row').filter({ hasText: 'IRR.txt' }).click()
       await text(record, 'Fixed quote from Nava')
       await text(record, '123,456.7 toman')
-      await buyer.locator('.locale').click()
+      await switchInterface(buyer)
       await text(record, '۱٬۲۳۴٬۵۶۷ IRR')
       await text(record, '۱۲۳٬۴۵۶٫۷ تومان')
       await shot(buyer, 'pay-fa')
-      await buyer.locator('.locale').click()
+      await switchInterface(buyer)
     }
     await click(buyer, 'I already paid')
     await buyer.fill('[name=reference]', 'reported-' + code)
@@ -210,9 +218,9 @@ try {
       assert.equal(order(id).paymentMinor, minor)
       if (code === 'IRR') {
         await text(record, '123,456.7 toman')
-        await buyer.locator('.locale').click()
+        await switchInterface(buyer)
         await shot(buyer, status + '-fa')
-        await buyer.locator('.locale').click()
+        await switchInterface(buyer)
       }
     }
     await buyer.locator('.payment-history summary').click()

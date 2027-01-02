@@ -59,7 +59,7 @@ Check the language direction, file, plan and total before submitting. Include sp
 
 ## 6. Prices and payment links
 
-New estimates and budgets are in euros (EUR). Submission does not itself charge your account. Use the payment link for your order and confirm the amount, currency and payee before authorizing payment. If the link is missing, the details differ or a payment appears to have failed, contact support before trying again. Do not send passwords, card details or one-time codes in messages.
+Plan prices and staff quotes use a euro (EUR) base. Enter your optional Custom budget in the selected payment currency. A proposed budget does not set the final price. Submission does not itself charge your account. Use the payment link for your order and confirm the amount, currency and payee before authorizing payment. If the link is missing, the details differ or a payment appears to have failed, contact support before trying again. Do not send passwords, card details or one-time codes in messages.
 
 An external payment provider may process the payment under its own terms and privacy policy. Your bank or provider may apply conversion charges or other fees. Keep the receipt and allow time for payment confirmation. A link or redirect alone is not proof of settlement.
 
@@ -117,7 +117,7 @@ const baseRulesFa = `این مقررات مربوط به حساب کاربری،
 
 ## ۶. قیمت و پیوند پرداخت
 
-برآوردها و بودجه سفارش‌های جدید به یورو (EUR) هستند. هنگام ثبت سفارش وجهی برداشت نمی‌شود. از پیوند پرداخت همان سفارش استفاده کنید و پیش از تأیید، مبلغ، واحد پول و دریافت‌کننده را بررسی کنید. اگر پیوند در دسترس نیست، مشخصات تفاوت دارد یا به نظر می‌رسد پرداخت ناموفق بوده، پیش از تلاش دوباره با پشتیبانی تماس بگیرید. هرگز رمز عبور، اطلاعات کارت یا کد یک‌بارمصرف را در پیام‌ها نفرستید.
+مبنای محاسبه قیمت طرح‌ها و پیشنهاد نوا یورو (EUR) است. بودجه اختیاری طرح سفارشی را با ارز انتخابی برای پرداخت وارد کنید. بودجه پیشنهادی تعیین‌کننده مبلغ نهایی نیست. هنگام ثبت سفارش وجهی برداشت نمی‌شود. از پیوند پرداخت همان سفارش استفاده کنید و پیش از تأیید، مبلغ، واحد پول و دریافت‌کننده را بررسی کنید. اگر پیوند در دسترس نیست، مشخصات تفاوت دارد یا به نظر می‌رسد پرداخت ناموفق بوده، پیش از تلاش دوباره با پشتیبانی تماس بگیرید. هرگز رمز عبور، اطلاعات کارت یا کد یک‌بارمصرف را در پیام‌ها نفرستید.
 
 ممکن است ارائه‌دهنده مستقلی پرداخت را طبق شرایط و سیاست حریم خصوصی خود پردازش کند. بانک یا ارائه‌دهنده پرداخت ممکن است بابت تبدیل ارز یا خدمات دیگر کارمزد بگیرد. رسید را نگه دارید و برای تأیید پرداخت فرصت دهید. مشاهده پیوند یا بازگشت از درگاه به‌تنهایی نشانه تسویه نیست.
 
@@ -185,26 +185,26 @@ export const planRulesFa = `## برآورد هزینه و زمان تحویل
 
 export const paymentRulesEn = `## Language pricing and euro payments
 
-For each fixed plan we apply the source and target language percentages to the base rate. A rate for a specific direction replaces both percentages. The price uses the readable source word count, with the total rounded once to the nearest euro cent, half up, and a one-cent minimum. Review the displayed rate and total when changing languages. Outside Iran, payment is in euros (EUR) through the link assigned to your order. This can be a PayPal invoice where available. Your bank may convert your funds. Select where you are ordering from before submission. For a correction, contact support before paying. Existing agreed prices and completed payments retain their original currency.
+For each fixed plan we apply the source and target language percentages to the base rate. A rate for a specific direction replaces both percentages. The price uses the readable source word count, with the total rounded once to the nearest euro cent, half up, and a one-cent minimum. Review the displayed rate and total when changing languages. Outside Iran, payment is in euros (EUR) through the link assigned to your order. This can be a PayPal invoice where available. Your bank may convert your funds. Select your payment currency before submission. For a correction, contact support before paying. Existing agreed prices and completed payments retain their original currency.
 
 Check Payment details for the method, currency, exact total and rate or individual quote assigned to this order. This total stays fixed while the link is active. A replacement quote requires a fresh link. Pay only once, through the current link in your account. Stop if the payee, method, currency or total differs. If you may have paid, report the provider reference and wait for staff verification before trying again. Your bank or provider may charge additional fees or convert funds independently. Any full refund is verified against the original amount and payment currency. Bank fees, timing and exchange differences are outside Nava’s control.
 
 ## Domestic payments in Iran
 
-For orders from Iran, select Iran when ordering. Payment is in Iranian rials (IRR) through a compatible domestic provider, subject to availability and applicable requirements. No Visa or Mastercard is needed for this route. The estimate uses the displayed rials per euro and rounds once to whole rials, half up. If no rate is shown, request an individual rial quote. The assigned rial total is binding. One toman equals ten rials. Check the unit and total on the provider page before paying.
+For orders from Iran, select Iranian rial (IRR) as your payment currency. Payment is in Iranian rials (IRR) through a compatible domestic provider, subject to availability and applicable requirements. No Visa or Mastercard is needed for this route. The estimate uses the displayed rials per euro and rounds once to whole rials, half up. If no rate is shown, request an individual rial quote. The assigned rial total is binding. One toman equals ten rials. Check the unit and total on the provider page before paying.
 
 ## Account notifications
 
 When enabled, Nava sends service updates about orders, quotes, payment checks, delivery and support to the account email and authorized staff. The mail provider processes the recipient address and message for delivery. We retain a delivery log to follow up on failed messages. Manage language and email alerts in Personal information. Delivery can be delayed or fail. Check your private account for the latest terms, payment link and documents. Never send payment credentials by email.`
 export const paymentRulesFa = `## نرخ زبان‌ها و پرداخت به یورو
 
-برای هر طرح با نرخ ثابت، ضریب زبان مبدأ و ضریب زبان مقصد در نرخ پایه ضرب می‌شوند. اگر برای جهت ترجمه نرخ اختصاصی تعیین شده باشد، همان نرخ جایگزین هر دو ضریب می‌شود. مبلغ کل بر پایه تعداد واژه‌های خوانای متن مبدأ محاسبه و یک‌بار به نزدیک‌ترین سنت یورو گرد می‌شود. نیم سنت به بالا گرد می‌شود و حداقل مبلغ یک سنت است. پس از تغییر زبان‌ها نرخ و مبلغ کل را بررسی کنید. خارج از ایران، پرداخت به یورو (EUR) با لینک اختصاصی سفارش انجام می‌شود. در صورت دسترسی ممکن است این لینک مربوط به صورت‌حساب پی‌پال باشد. بانک شما ممکن است وجه را تبدیل کند. محل ثبت سفارش را پیش از ارسال انتخاب کنید و برای اصلاح آن پیش از پرداخت با پشتیبانی تماس بگیرید. قیمت‌های توافق‌شده و پرداخت‌های قبلی با واحد پول اصلی خود ثبت می‌مانند.
+برای هر طرح با نرخ ثابت، ضریب زبان مبدأ و ضریب زبان مقصد در نرخ پایه ضرب می‌شوند. اگر برای جهت ترجمه نرخ اختصاصی تعیین شده باشد، همان نرخ جایگزین هر دو ضریب می‌شود. مبلغ کل بر پایه تعداد واژه‌های خوانای متن مبدأ محاسبه و یک‌بار به نزدیک‌ترین سنت یورو گرد می‌شود. نیم سنت به بالا گرد می‌شود و حداقل مبلغ یک سنت است. پس از تغییر زبان‌ها نرخ و مبلغ کل را بررسی کنید. خارج از ایران، پرداخت به یورو (EUR) با لینک اختصاصی سفارش انجام می‌شود. در صورت دسترسی ممکن است این لینک مربوط به صورت‌حساب پی‌پال باشد. بانک شما ممکن است وجه را تبدیل کند. ارز پرداخت را پیش از ارسال انتخاب کنید و برای اصلاح آن پیش از پرداخت با پشتیبانی تماس بگیرید. قیمت‌های توافق‌شده و پرداخت‌های قبلی با واحد پول اصلی خود ثبت می‌مانند.
 
 روش، ارز، مبلغ دقیق و نرخ یا پیشنهاد اختصاصی سفارش را در جزئیات پرداخت ببینید. مبلغ تا زمان اعتبار لینک ثابت می‌ماند. پیشنهاد جدید به لینک تازه نیاز دارد. فقط یک بار و از طریق لینک جاری در حساب خود پرداخت کنید. در صورت تفاوت دریافت‌کننده، روش، واحد پول یا مبلغ، پرداخت نکنید. اگر احتمال می‌دهید وجه کسر شده است، شناسه تراکنش را ثبت کنید و پیش از تلاش دوباره منتظر بررسی تیم نوا بمانید. بانک یا درگاه ممکن است کارمزد جداگانه دریافت کند یا وجه را تبدیل کند. بازپرداخت کامل با مبلغ و ارز پرداخت اولیه تطبیق داده می‌شود. کارمزد، زمان واریز بانکی و اختلاف نرخ تبدیل در اختیار نوا نیست.
 
 ## پرداخت داخلی ایران
 
-برای سفارش از ایران، هنگام ثبت سفارش گزینه ایران را انتخاب کنید. پرداخت به ریال ایران (IRR) از طریق درگاه داخلی سازگار و با رعایت الزامات مربوط و در صورت دسترسی انجام می‌شود. این روش نیازی به ویزا یا مسترکارت ندارد. برآورد با نرخ نمایش‌داده‌شده ریال به ازای یک یورو محاسبه و یک بار به نزدیک‌ترین ریال گرد می‌شود. نیم ریال به بالا گرد می‌شود. اگر نرخی نمایش داده نشد، مبلغ ریالی جداگانه درخواست کنید. ملاک پرداخت مبلغ نهایی به ریال است. هر تومان ده ریال است. پیش از پرداخت مبلغ و واحد پول درگاه را بررسی کنید.
+برای سفارش از ایران، ریال ایران (IRR) را به عنوان ارز پرداخت انتخاب کنید. پرداخت به ریال ایران (IRR) از طریق درگاه داخلی سازگار و با رعایت الزامات مربوط و در صورت دسترسی انجام می‌شود. این روش نیازی به ویزا یا مسترکارت ندارد. برآورد با نرخ نمایش‌داده‌شده ریال به ازای یک یورو محاسبه و یک بار به نزدیک‌ترین ریال گرد می‌شود. نیم ریال به بالا گرد می‌شود. اگر نرخی نمایش داده نشد، مبلغ ریالی جداگانه درخواست کنید. ملاک پرداخت مبلغ نهایی به ریال است. هر تومان ده ریال است. پیش از پرداخت مبلغ و واحد پول درگاه را بررسی کنید.
 
 ## اعلان‌های حساب
 

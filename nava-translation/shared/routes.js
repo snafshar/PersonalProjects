@@ -50,8 +50,8 @@ export const pages = {
   '/blog': [
     'Translation blog',
     'وبلاگ ترجمه',
-    'Practical translation guides for preparing files, checking word counts, selecting a tone and working with right-to-left documents.',
-    'راهنماهای کاربردی سفارش ترجمه، از آماده‌سازی سند و شمارش کلمات تا انتخاب لحن مناسب و صفحه‌آرایی.',
+    'Use worked examples to check AI translations, prepare transcripts, localize apps and online stores, and choose the right translation certificate.',
+    'با مثال‌های کاربردی، ترجمه هوش مصنوعی را ارزیابی کنید، ریزنمرات را آماده کنید، برنامه و فروشگاه اینترنتی را بومی‌سازی کنید و گواهی مناسب را بشناسید.',
   ],
 }
 

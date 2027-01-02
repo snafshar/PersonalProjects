@@ -1,3 +1,4 @@
+import { customerFaq } from '../shared/home'
 import React from 'react'
 import { FileUp, ListChecks, Download, Plus, LockKeyhole } from 'lucide-react'
 import { Atlas } from './Atlas'
@@ -26,8 +27,8 @@ function HowItWorks({ fa, settings }) {
   )
 }
 
-function FAQ({ fa, support, settings }) {
-  const items = fa ? settings.faqFa : settings.faqEn
+function FAQ({ fa, support, settings, currency }) {
+  const items = customerFaq(settings, fa, currency)
   return (
     <section className="section faq" id="faq">
       <h2>{fa ? 'پرسش‌های متداول' : 'Frequently asked questions'}</h2>
@@ -79,7 +80,7 @@ export default function Home({ fa, choose, support, settings, ...estimator }) {
             </section>
           </div>
         )}
-        <FAQ settings={settings} fa={fa} support={support} />
+        <FAQ currency={estimator.draft.paymentCurrency} settings={settings} fa={fa} support={support} />
       </main>
     </>
   )

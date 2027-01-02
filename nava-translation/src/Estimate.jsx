@@ -123,7 +123,8 @@ export function Pricing({ fa, choose, settings, estimator }) {
   const draft = estimator?.draft ?? { direction: initialPair(settings) }
   const { direction } = draft
   const currency = draft.paymentCurrency || 'EUR'
-  const rate = currency !== 'EUR' && settings.currencies?.[currency]
+  const domestic = currency === 'IRR'
+  const rate = domestic && settings.currencies?.[currency]
   const certificateName = fa ? 'گواهی ترجمه نوا' : 'Nava Certificate of Translation'
   return (
     <div className="plan-comparison">
@@ -131,7 +132,7 @@ export function Pricing({ fa, choose, settings, estimator }) {
         <div className="plan-currency">
           <LanguageTerms {...{ fa, settings, draft }} />
           <label className="field">
-            {fa ? 'محل ثبت سفارش' : 'Ordering from'}
+            {fa ? 'ارز پرداخت' : 'Payment currency'}
             <CurrencySelect
               value={currency}
               onChange={(paymentCurrency) => estimator.setDraft((old) => ({ ...old, paymentCurrency }))}
@@ -162,17 +163,18 @@ export function Pricing({ fa, choose, settings, estimator }) {
               </div>
               <h3>{name}</h3>
               <p>{description}</p>
-              <div className="rate">
-                <strong dir="ltr">{unitPrice(settings, id, direction)}</strong>{' '}
-                {fa ? 'یورو برای هر کلمه' : 'EUR per word'}
-              </div>
-              {rate && (
+              {!domestic ? (
+                <div className="rate">
+                  <strong dir="ltr">{unitPrice(settings, id, direction)}</strong>{' '}
+                  {fa ? 'برای هر کلمه' : 'per word'}
+                </div>
+              ) : (
                 <div className="plan-local">
                   <PlanEstimate
                     baseCents={priceDetails(settings, id, direction, 1000).cents}
                     {...{ currency, rate, fa }}
                   />
-                  <span>{fa ? 'برآورد برای ۱٬۰۰۰ کلمه' : 'Estimate for 1,000 words'}</span>
+                  {rate && <span>{fa ? 'برآورد برای ۱٬۰۰۰ کلمه' : 'Estimate for 1,000 words'}</span>}
                 </div>
               )}
               <div className="plan-time">
@@ -223,8 +225,8 @@ export function Pricing({ fa, choose, settings, estimator }) {
       </div>
       <p className="plan-disclaimer">
         {fa
-          ? 'نرخ هر کلمه بر اساس زبان‌ها و طرح محاسبه می‌شود. سفارش‌های خارج از ایران به یورو و سفارش‌های داخل ایران به ریال پرداخت می‌شوند.'
-          : 'Rates depend on the language pair and plan. Pay in euros outside Iran and in rials when ordering from Iran.'}
+          ? 'هزینه بر اساس زبان‌ها، طرح و تعداد واژه‌های متن مبدأ محاسبه می‌شود.'
+          : 'Prices depend on the language pair, plan and number of source words.'}
       </p>
       <p className="plan-disclaimer">
         {fa
@@ -252,7 +254,7 @@ function readFile(file) {
 }
 
 export const emptyDraft = {
-  direction: 'en-fa',
+  direction: 'it-es',
   sourceName: '',
   targetName: '',
   plan: 'standard',
@@ -261,7 +263,8 @@ export const emptyDraft = {
   paymentCurrency: 'EUR',
 }
 
-function EstimateSummary({ fa, custom, estimate, words, unit }) {
+function EstimateSummary({ fa, custom, estimate, words, unit, paymentCurrency, currencies, baseCents }) {
+  const domestic = paymentCurrency === 'IRR'
   const { price, hours, certificate } = estimate
   return (
     <div className="estimate-summary" aria-live="polite" aria-atomic="true">
@@ -272,20 +275,46 @@ function EstimateSummary({ fa, custom, estimate, words, unit }) {
       )}
       <div className="estimate-numbers">
         <div>
-          <span>{fa ? 'برآورد به یورو' : 'Estimated price (EUR)'}</span>
-          <strong dir="ltr">{money(price)}</strong>
+          <span>
+            {fa
+              ? domestic
+                ? 'برآورد ریالی'
+                : 'برآورد به یورو'
+              : 'Estimated price (' + paymentCurrency + ')'}
+          </span>
+          {domestic ? (
+            <strong className="domestic-price">
+              <PlanEstimate {...{ currency: paymentCurrency, baseCents, rate: currencies?.IRR, fa }} />
+            </strong>
+          ) : (
+            <strong dir="ltr">{money(price)}</strong>
+          )}
         </div>
         <div>
           <span>{fa ? 'زمان تقریبی تحویل' : 'Estimated turnaround'}</span>
           <strong>{duration(hours, fa)}</strong>
         </div>
       </div>
-      <div className="estimate-arithmetic">
-        <bdi dir="ltr">
-          {unit} × {words.toLocaleString(fa ? 'fa-IR' : 'en-US')}
-        </bdi>{' '}
-        {fa ? 'کلمه مبدأ' : 'source ' + (words === 1 ? 'word' : 'words')}
-      </div>
+      {domestic ? (
+        <details className="estimate-arithmetic">
+          <summary>{fa ? 'نحوه محاسبه قیمت پایه' : 'How the base price is calculated'}</summary>
+          <bdi dir="ltr">
+            {unit} × {words.toLocaleString(fa ? 'fa-IR' : 'en-US')} = {money(price)}
+          </bdi>
+          <p>
+            {fa
+              ? 'مبلغ نهایی قابل پرداخت به ریال پیش از پرداخت اعلام می‌شود.'
+              : 'Review your final rial total before paying.'}
+          </p>
+        </details>
+      ) : (
+        <div className="estimate-arithmetic">
+          <bdi dir="ltr">
+            {unit} × {words.toLocaleString(fa ? 'fa-IR' : 'en-US')}
+          </bdi>{' '}
+          {fa ? 'کلمه مبدأ' : 'source ' + (words === 1 ? 'word' : 'words')}
+        </div>
+      )}
       <p>
         {custom
           ? fa
@@ -380,6 +409,8 @@ export function Estimator({
     [
       pairAvailable,
       settings.rulesVersion,
+      settings.currencies?.[paymentCurrency],
+      draft.custom,
       estimate?.price,
       estimate?.hours,
       settings.certificates[plan],
@@ -592,8 +623,14 @@ export function Estimator({
             {drop}
             {chosen && (
               <p className="selected-plan" role="status">
-                {planName(plan, fa)} · <bdi dir="ltr">{unitPrice(settings, plan, direction)}</bdi>{' '}
-                {fa ? 'برای هر کلمه' : 'per word'} · {fa ? 'حداقل زمان تقریبی' : 'Estimated minimum'}{' '}
+                {planName(plan, fa)} ·{' '}
+                {paymentCurrency === 'EUR' && (
+                  <>
+                    <bdi dir="ltr">{unitPrice(settings, plan, direction)}</bdi>{' '}
+                    {fa ? 'برای هر کلمه' : 'per word'} ·{' '}
+                  </>
+                )}
+                {fa ? 'حداقل زمان تقریبی' : 'Estimated minimum'}{' '}
                 {duration(settings.turnaround[plan].minimumHours, fa)}
               </p>
             )}
@@ -636,12 +673,15 @@ export function Estimator({
               >
                 {allPlans.map((id) => (
                   <option key={id} value={id}>
-                    {planName(id, fa)} ·{' '}
-                    {id === 'custom'
-                      ? fa
-                        ? 'با پیشنهاد شما'
-                        : 'Request a quote'
-                      : unitPrice(settings, id, direction) + ' ' + (fa ? 'برای هر کلمه' : 'per word')}
+                    {planName(id, fa)}
+                    {paymentCurrency === 'IRR' ? '' : ' · '}
+                    {paymentCurrency === 'IRR'
+                      ? ''
+                      : id === 'custom'
+                        ? fa
+                          ? 'با پیشنهاد شما'
+                          : 'Request a quote'
+                        : unitPrice(settings, id, direction) + ' ' + (fa ? 'برای هر کلمه' : 'per word')}
                   </option>
                 ))}
               </select>
@@ -656,7 +696,9 @@ export function Estimator({
             {custom && !doc && drop}
             {doc && (
               <EstimateSummary
-                {...{ fa, custom, estimate }}
+                {...{ fa, custom, estimate, paymentCurrency }}
+                currencies={settings.currencies}
+                baseCents={priceDetails(settings, plan, direction, doc.words).cents}
                 words={doc.words}
                 unit={unitPrice(settings, plan, direction)}
               />

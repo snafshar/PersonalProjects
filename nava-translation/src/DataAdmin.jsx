@@ -144,6 +144,7 @@ const translations = {
   deadline: 'مهلت',
   timeZone: 'منطقه زمانی',
   budgetCents: 'بودجه به سنت',
+  budgetRials: 'بودجه به ریال',
   referencePrice: 'قیمت مرجع',
   referenceHours: 'ساعات مرجع',
   quoteCents: 'قیمت پیشنهادی به سنت',
@@ -289,10 +290,10 @@ function OfferFields({ fa, t, settings }) {
           <input name="deadline" type="datetime-local" required />
         </label>
         <label className="field">
-          {t('Ordering from', 'محل ثبت سفارش')}
+          {t('Payment currency', 'ارز پرداخت')}
           <select name="paymentCurrency" defaultValue="EUR">
-            <option value="EUR">{t('Outside Iran · EUR', 'خارج از ایران · یورو')}</option>
-            <option value="IRR">{t('Iran · IRR', 'ایران · ریال')}</option>
+            <option value="EUR">{t('Euro (EUR)', 'یورو (EUR)')}</option>
+            <option value="IRR">{t('Iranian rial (IRR)', 'ریال ایران (IRR)')}</option>
           </select>
         </label>
       </div>

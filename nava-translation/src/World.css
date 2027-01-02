@@ -530,9 +530,11 @@ body .ai-note {
   }
   body .hero h1 {
     font-size: clamp(42px, 8.5vw, 62px);
+    overflow-wrap: anywhere;
   }
   body .hero h1 em {
     display: block;
+    white-space: normal;
   }
   body .hero:lang(fa) h1,
   body .hero:lang(fa) h1 em {
@@ -543,42 +545,57 @@ body .ai-note {
     font-size: 15px;
     max-width: min(90%, 420px);
   }
-  .airmail {
-    padding-top: 79px;
+  /* Let the two stamps set their own height so the caption always
+     clears the language controls, even in a tall script. */
+  .atlas {
+    position: relative;
+    display: flex;
+    direction: ltr;
+    justify-content: center;
+    align-items: flex-end;
+    gap: min(8vw, 40px);
+    margin-block: 4px 3px;
   }
   .postage {
-    --width: 80px;
-    top: 0;
-    filter: drop-shadow(0 1px 3px #31291733);
+    --width: min(35vw, 176px);
+    position: relative;
+    top: auto;
+    filter: drop-shadow(0 6px 6px #61482c13) drop-shadow(0 1px 2px #61482c32);
   }
   .postage.origin {
-    left: calc(50% - 97px);
-    transform: rotate(-11deg);
+    left: auto;
+    transform: rotate(-8deg);
   }
   .postage.destination {
-    right: calc(50% - 97px);
-    transform: rotate(11deg);
+    right: auto;
+    transform: rotate(8deg);
   }
   .postage .stamp-paper {
-    mask: none;
-    border-radius: 3px;
+    --edge: radial-gradient(circle at center, transparent 2px, black 2.45px);
+    mask:
+      var(--edge) top -4px left 0 / 8px 8px repeat-x,
+      var(--edge) bottom -4px left 0 / 8px 8px repeat-x,
+      var(--edge) top 0 left -4px / 8px 8px repeat-y,
+      var(--edge) top 0 right -4px / 8px 8px repeat-y,
+      linear-gradient(black 0 0) center / calc(100% - 7px) calc(100% - 7px) no-repeat;
   }
   .stamp-frame {
-    outline-offset: 1px;
+    outline-offset: 2px;
     border-width: 1px;
   }
-  .postmark {
-    width: 86%;
-    left: -46%;
-    top: 12%;
+  .postage .postmark,
+  [dir='rtl'] .postage .postmark {
+    width: 57%;
+    left: -22%;
+    top: 16%;
+    transform: rotate(-12deg);
   }
-  .destination .postmark {
-    top: 12%;
+  .destination .postmark,
+  [dir='rtl'] .destination .postmark {
+    top: 33%;
     left: auto;
-    right: -47%;
-  }
-  body .hero .estimate {
-    position: relative;
+    right: -22%;
+    transform: rotate(190deg);
   }
   body .estimate {
     padding-inline: 12px;
@@ -604,23 +621,58 @@ body .ai-note {
     width: 33px;
     height: 33px;
   }
+  body .hero .estimate {
+    position: relative;
+    padding-bottom: 10px;
+    box-shadow:
+      0 -2px 6px #31291708,
+      0 14px 36px #47301c0e;
+  }
+  body .hero .estimate .language-row {
+    padding-block: 9px;
+  }
+  body .hero .swap {
+    width: 44px;
+    height: 44px;
+  }
+  body .hero .estimate .drop-zone:not(.optional-file) {
+    padding: 18px 8px;
+    min-height: 0;
+  }
+  body .hero .drag-label {
+    display: none;
+  }
+  body .hero .upload {
+    width: min(86%, 264px);
+    min-height: 46px;
+    margin: 14px 0 10px;
+  }
+  body .hero .custom-link {
+    margin: 6px 0 -4px;
+  }
+  body .hero .custom-link button {
+    min-height: 44px;
+  }
   body .hero .privacy {
+    margin-top: 16px;
     font-size: 12px;
     max-width: 92%;
+    text-wrap: balance;
   }
 }
 @media (max-width: 480px) {
   body .hero {
-    padding-top: 27px;
+    padding-top: 22px;
   }
   body .nav-wrap {
     width: 93%;
   }
   body .hero h1 {
-    font-size: clamp(35px, 9.6vw, 44px);
+    font-size: clamp(36px, 10.8vw, 48px);
   }
   body .hero .tagline {
-    max-width: 88%;
+    max-width: 90%;
+    margin-block: 10px 16px;
     font-size: 14px;
   }
   .lang-inside {
@@ -656,6 +708,26 @@ body .ai-note {
   body .upload {
     font-size: 15px;
     margin-block: 12px;
+  }
+}
+@media (max-width: 760px) and (max-height: 740px) {
+  body .hero {
+    padding-top: 15px;
+  }
+  body .hero .tagline {
+    margin-block: 6px 11px;
+  }
+  body .hero .estimate .drop-zone:not(.optional-file) {
+    padding-block: 12px;
+  }
+  body .hero .drop-zone img {
+    display: none;
+  }
+  body .hero .upload {
+    margin-block: 10px;
+  }
+  body .hero .estimate .language-row {
+    padding-block: 6px;
   }
 }
 .staff-offer,

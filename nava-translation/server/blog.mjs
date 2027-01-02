@@ -1,3 +1,4 @@
+import { guides } from '../shared/guides.js'
 import { posts } from '../shared/posts.js'
 import { HttpError, field, readJson } from './api.mjs'
 import { currentUser } from './auth.mjs'
@@ -30,11 +31,15 @@ function validateSlug(value) {
 }
 
 export function setupBlog(db) {
-  // Seed exactly once, even if an administrator later removes every article.
+  // An existing installation receives only this edition of the guides.
+  // Mark its installation independently of the articles themselves so an
+  // editor can delete every post without the next restart restoring them.
   const init = () => {
-    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='blogPosts'").get()) return
+    const existing = db
+      .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='blogPosts'")
+      .get()
     db.exec(`
-      CREATE TABLE blogPosts (
+      CREATE TABLE IF NOT EXISTS blogPosts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         slug TEXT NOT NULL UNIQUE,
         revision INTEGER NOT NULL DEFAULT 1,
@@ -44,13 +49,18 @@ export function setupBlog(db) {
         updatedAt TEXT,
         editedAt TEXT NOT NULL
       ) STRICT;
-      CREATE INDEX blogPublication ON blogPosts(publishedAt DESC,id DESC) WHERE live IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS blogPublication ON blogPosts(publishedAt DESC,id DESC) WHERE live IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS blogEditions (edition TEXT PRIMARY KEY) STRICT;
     `)
+    const installed = db
+      .prepare('INSERT INTO blogEditions (edition) VALUES (?) ON CONFLICT(edition) DO NOTHING')
+      .run('translation-guides-1')
+    if (!installed.changes) return
     const insert = db.prepare(
-      'INSERT INTO blogPosts (slug,draft,live,publishedAt,updatedAt,editedAt) VALUES (?,?,?,?,?,?)',
+      'INSERT INTO blogPosts (slug,draft,live,publishedAt,updatedAt,editedAt) VALUES (?,?,?,?,?,?) ON CONFLICT(slug) DO NOTHING',
     )
     const time = new Date().toISOString()
-    for (const entry of [...posts].reverse()) {
+    for (const entry of [...(existing ? guides : posts)].reverse()) {
       const data = content(entry, true)
       insert.run(validateSlug(entry.slug), data, data, time, time, time)
     }
@@ -147,4 +157,53 @@ export async function blogAdmin(db, req, path, user) {
     if (!actor?.admin || actor.id !== user.id) throw new HttpError(403, 'Administrator access required.')
     return save(db, create ? null : match[1], input, user.id)
   })
+}
+
+// Topic clusters link related guides even when a newer article pushes them
+// down the index. Only the current public list can supply a suggestion.
+const clusters = [
+  [
+    'italian-to-spanish-ecommerce-translation',
+    'multilingual-seo-keyword-localization',
+    'mobile-app-localization-plurals-placeholders',
+    'english-to-persian-tone',
+  ],
+  [
+    'certified-sworn-translation-apostille',
+    'academic-transcript-translation-university-applications',
+    'prepare-persian-documents-for-english-translation',
+    'scanned-pdf-translation-ocr-privacy',
+  ],
+  [
+    'translate-invoices-vat-currency-dates',
+    'chinese-japanese-translation-word-count',
+    'translation-price-word-count',
+    'scanned-pdf-translation-ocr-privacy',
+  ],
+  [
+    'ai-translation-quality-checklist',
+    'srt-subtitle-translation-reading-speed',
+    'mobile-app-localization-plurals-placeholders',
+    'persian-rtl-document-formatting',
+  ],
+]
+
+export function relatedArticles(published, article) {
+  const relevant = new Set(
+    article
+      ? clusters.filter((group) => group.includes(article.slug)).flat()
+      : [
+          'english-to-persian-tone',
+          'persian-rtl-document-formatting',
+          'prepare-persian-documents-for-english-translation',
+        ],
+  )
+  const rank = (post) => {
+    if (article && post.topicEn === article.topicEn) return 2
+    return relevant.has(post.slug) ? 1 : 0
+  }
+  return published
+    .filter((post) => post.slug !== article?.slug)
+    .sort((a, b) => rank(b) - rank(a))
+    .slice(0, 3)
 }

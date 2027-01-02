@@ -354,16 +354,18 @@ export const languages = Object.freeze(
     return Object.freeze({ code, en, fa, native })
   }),
 )
-export function initialPair(settings, reverse = false) {
+// The selected interface language and currency never set the document languages.
+export function initialPair(settings, route = '/') {
+  const preferred =
+    route === '/persian-to-english'
+      ? ['fa', 'en']
+      : route === '/english-to-persian'
+        ? ['en', 'fa']
+        : ['it', 'es']
   const enabled = languages
     .map((l) => l.code)
     .filter((code) => !settings.disabledLanguages?.includes(code))
-  const codes = [
-    ...new Set([
-      ...(reverse ? ['fa', 'en'] : ['en', 'fa']).filter((k) => enabled.includes(k)),
-      ...enabled,
-    ]),
-  ]
+  const codes = [...new Set([...preferred.filter((k) => enabled.includes(k)), ...enabled])]
   return codes.slice(0, 2).join('-')
 }
 

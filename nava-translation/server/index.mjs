@@ -46,6 +46,8 @@ async function serveApp(req, res, dist, path, publicPages) {
   const file = resolve(dist, '.' + path)
   if (!file.startsWith(dist + sep) || extname(file) === '.html') throw new HttpError(404, 'Not found.')
   const info = await stat(file).catch(() => null)
+  // The client may navigate away while the filesystem lookup is pending.
+  if (res.destroyed || res.writableEnded || req.aborted) return
   if (!info?.isFile()) throw new HttpError(404, 'Not found.')
   const extension = extname(file)
   const compress = ['.js', '.css', '.svg', '.json'].includes(extension) && info.size > 1024

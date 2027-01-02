@@ -23,12 +23,13 @@ test('every selectable language has a valid source and target rate and disabled 
     assert.ok(price(code + '-' + other) > 0)
     assert.ok(price(other + '-' + code) > 0)
   }
-  assert.equal(initialPair({}), 'en-fa')
-  assert.equal(initialPair({}, true), 'fa-en')
+  assert.equal(initialPair({}), 'it-es')
+  assert.equal(initialPair({}, '/english-to-persian'), 'en-fa')
+  assert.equal(initialPair({}, '/persian-to-english'), 'fa-en')
   assert.equal(
-    initialPair({ disabledLanguages: ['fa', 'en'] })
+    initialPair({ disabledLanguages: ['it', 'es'] })
       .split('-')
-      .some((v) => ['fa', 'en'].includes(v)),
+      .some((v) => ['it', 'es'].includes(v)),
     false,
   )
   assert.equal(price('en-fa'), 5000)
